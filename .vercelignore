@@ -1,0 +1,11 @@
+node_modules
+Docs
+backup
+plates-review
+*.zip
+*.log
+web/node_modules
+web/dist
+web/.angular
+web/.vscode
+.claude

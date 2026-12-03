@@ -55,19 +55,25 @@ npm run preview    # prueba esa carpeta en http://localhost:4300
 
 ## Publicar (Vercel)
 
-La web está en **https://touge-spirit.vercel.app** (proyecto `touge-spirit` en Vercel).
-La carpeta `web/` ya está vinculada (`web/.vercel/`) y `web/vercel.json` le dice a
-Vercel cómo compilarla (Node 24, `npm run build`, salida `dist/touge-spirit/browser`)
-y qué caché usar.
+La web está en **https://touge-spirit.vercel.app** (proyecto `touge-spirit` en Vercel)
+y el código en GitHub (repo privado `RobNotBot/touge-spirit`).
+
+**Se publica sola:** Vercel está conectado al repo. Cada commit que llega a la rama
+`main` de GitHub (`git push`) se compila y se pone en producción en uno o dos
+minutos. Si la compilación falla, la web sigue con la versión anterior y Vercel
+avisa por email. Los commits a otras ramas crean una vista previa (URL aparte, solo
+visible con tu cuenta de Vercel), sin tocar la web pública.
+
+Ajustes del proyecto en Vercel: carpeta raíz `web`, Node 24, y `web/vercel.json`
+(`npm run build`, salida `dist/touge-spirit/browser`, caché).
+
+Vercel compila lo que hay **en GitHub**: si actualizas el garaje (`npm run sync`),
+haz commit y push de los cambios. Para desplegar a mano sin pasar por GitHub
+(desde la raíz del repo, que está vinculada en `.vercel/`):
 
 ```powershell
-npm run deploy     # sube web/ a Vercel, la compila allí y la pone en producción
+npm run deploy
 ```
-
-Vercel compila con lo que hay en `web/` en tu ordenador: si has actualizado el
-garaje (`npm run sync`), despliega después. Para probar sin tocar la web pública:
-`cd web; npx vercel@latest deploy` (crea una URL de vista previa, solo visible
-con tu cuenta de Vercel).
 
 También vale cualquier hosting estático (Netlify, Cloudflare Pages…): directorio
 base `web`, comando `npm run build`, carpeta de publicación `dist/touge-spirit/browser`.

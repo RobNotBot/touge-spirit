@@ -11,7 +11,7 @@
     "sync": "node scripts/sync-garage.mjs && node scripts/build-catalog.mjs",
     "plates": "node scripts/plates-sheet.mjs",
     "assets": "node scripts/build-assets.mjs",
-    "deploy": "cd web && npx --yes vercel@latest deploy --prod",
+    "deploy": "npx --yes vercel@latest deploy --prod",
     "test:pase": "node scripts/test-pase.mjs",
     "catalog": "node scripts/build-catalog.mjs"
   },
