@@ -1,0 +1,12 @@
+*.zip
+.claude/settings.local.json
+backup/
+Docs/
+node_modules/
+plates-review/
+web/.angular/
+web/dist/
+web/node_modules/
+web/.vercel/
+.env*
+*.log

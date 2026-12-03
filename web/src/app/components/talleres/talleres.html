@@ -1,0 +1,152 @@
+<section class="section talleres" id="talleres" aria-labelledby="talleres-title">
+  <div class="container">
+    <header class="section-head reveal">
+      <p class="section-head__num">提携ガレージ</p>
+      <h2 id="talleres-title" class="section-head__title">Talleres <em>afiliados</em></h2>
+      <p class="section-head__lead">Talleres de confianza del club. Si has pasado por alguno, deja tu reseña con tu coche y lo que te hicieron: así el resto sabe a dónde ir.</p>
+    </header>
+
+    <div class="shops">
+      @for (s of shops; track s.id) {
+        @let info = byShop()[s.id];
+        <article class="shop reveal" [attr.aria-labelledby]="'shop-' + s.id">
+          <header class="shop__head">
+            <p class="eyebrow">Taller afiliado</p>
+            <h3 class="shop__name" [id]="'shop-' + s.id">{{ s.name }}</h3>
+            <p class="shop__where"><i appIcon="location"></i>{{ s.address || s.area }}</p>
+            @if (pass.status() === 'ready') {
+              <p class="shop__score">
+                @if (info.count) {
+                  <strong>{{ avgText(info.avg) }}</strong>
+                  <span class="stars" role="img" [attr.aria-label]="avgText(info.avg) + ' de 5 estrellas'">
+                    @for (n of stars; track n) { <span [class.is-on]="n <= info.avg + 0.25" [class.is-half]="n > info.avg + 0.25 && n <= info.avg + 0.75"></span> }
+                  </span>
+                  <small>{{ info.count }} {{ info.count === 1 ? 'reseña' : 'reseñas' }}</small>
+                } @else {
+                  <small>Sin reseñas todavía</small>
+                }
+              </p>
+            }
+          </header>
+
+          <p class="shop__booking"><span>Cita</span>{{ s.booking }}</p>
+          <div class="shop__actions">
+            @if (s.whatsapp) {
+              <a class="btn btn--primary btn--sm" [href]="'https://wa.me/' + s.whatsapp" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i><span>WhatsApp</span></a>
+            }
+            @if (s.phone) {
+              <a class="btn btn--sm" [class.btn--primary]="!s.whatsapp" [class.btn--ghost]="!!s.whatsapp" [href]="telUrl(s)"><i appIcon="phone"></i><span>{{ s.phone }}</span></a>
+            }
+            @if (s.instagram) {
+              <a class="btn btn--ghost btn--sm" [href]="'https://www.instagram.com/' + s.instagram + '/'" target="_blank" rel="noopener noreferrer"><i appIcon="instagram"></i><span>&#64;{{ s.instagram }}</span></a>
+            }
+            <a class="btn btn--ghost btn--sm" [href]="mapsUrl(s)" target="_blank" rel="noopener noreferrer"><i appIcon="location"></i><span>Cómo llegar</span></a>
+          </div>
+
+          <div class="shop__reviews">
+            <div class="shop__reviews-head">
+              <p class="cm__section-title">Reseñas del club</p>
+              @if (pass.status() === 'ready') {
+                @if (pass.userId()) {
+                  <button class="link-btn" type="button" [attr.aria-expanded]="openForm() === s.id" [attr.aria-controls]="'form-' + s.id" (click)="toggleForm(s.id)">
+                    <i appIcon="pen"></i>{{ openForm() === s.id ? 'Cancelar' : info.mine ? 'Editar mi reseña' : 'Escribir reseña' }}
+                  </button>
+                } @else {
+                  <a class="link-btn" href="#pase"><i appIcon="user"></i>Entra para opinar</a>
+                }
+              }
+            </div>
+
+            @switch (pass.status()) {
+              @case ('closed') {
+                <p class="shop__empty">Las reseñas se abren junto con las cuentas del <a href="#pase">pase de temporada</a>: con la misma cuenta podrás opinar de cada taller.</p>
+              }
+              @case ('loading') {
+                <p class="shop__empty" role="status">Cargando reseñas…</p>
+              }
+              @case ('error') {
+                <p class="shop__empty">No hemos podido cargar las reseñas. Recarga la página en un rato.</p>
+              }
+              @case ('ready') {
+                @if (openForm() === s.id) {
+                  <form class="pass-form review-form" [id]="'form-' + s.id" (submit)="onSubmit($event, s.id)">
+                    <fieldset class="rate">
+                      <legend>Nota</legend>
+                      <div class="rate__stars">
+                        @for (n of stars; track n) {
+                          <label [class.is-on]="n <= rating()">
+                            <input type="radio" [name]="'rating-' + s.id" [value]="n" [checked]="n === rating()" (change)="rating.set(n)">
+                            <span class="visually-hidden">{{ n }} {{ n === 1 ? 'estrella' : 'estrellas' }}</span>
+                          </label>
+                        }
+                      </div>
+                    </fieldset>
+                    <div class="review-form__row">
+                      <label>Tu coche
+                        <input name="car" type="text" maxlength="60" minlength="2" required [attr.list]="'cars-' + s.id" placeholder="Ej.: Toyota Celica T23" [value]="info.mine?.car ?? ''">
+                      </label>
+                      <label>Servicio
+                        <span class="select">
+                          <select name="service" required>
+                            <option value="" disabled [selected]="!info.mine">Elige uno</option>
+                            @for (o of services; track o.id) { <option [value]="o.id" [selected]="info.mine?.service === o.id">{{ o.label }}</option> }
+                          </select>
+                        </span>
+                      </label>
+                    </div>
+                    <datalist [id]="'cars-' + s.id">
+                      @for (c of carNames(); track c) { <option [value]="c"></option> }
+                    </datalist>
+                    <label><span>Mes de la visita <small>(opcional)</small></span>
+                      <input name="visited" type="month" min="2000-01" [max]="maxMonth" [value]="info.mine?.visitedOn?.slice(0, 7) ?? ''">
+                    </label>
+                    <label><span>Tu experiencia <small>({{ bodyLen() }}/1000, mínimo 20)</small></span>
+                      <textarea name="body" rows="4" minlength="20" maxlength="1000" required (input)="bodyLen.set($any($event.target).value.length)"
+                                placeholder="Qué te hicieron, trato, plazo, precio…">{{ info.mine?.body ?? '' }}</textarea>
+                    </label>
+                    <p class="pass-card__note">Se publica con tu apodo <strong>{{ pass.profile()?.alias }}</strong>. Cuenta tu experiencia con respeto y sin datos personales de nadie; los administradores pueden ocultar reseñas que no cumplan el reglamento.</p>
+                    <div class="review-form__foot">
+                      <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ info.mine ? 'Guardar cambios' : 'Publicar reseña' }}</span></button>
+                      @if (info.mine) {
+                        <button class="link-btn link-btn--danger" type="button" [disabled]="busy()" (click)="onDelete(s.id)"><i appIcon="trash"></i>Borrar mi reseña</button>
+                      }
+                    </div>
+                  </form>
+                }
+                @if (msg(); as m) {
+                  @if (m.shop === s.id) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+                }
+
+                @if (info.list.length) {
+                  <ul class="reviews">
+                    @for (r of shown(s.id); track r.id) {
+                      <li class="review" [class.is-mine]="r.isMine">
+                        <div class="review__head">
+                          <span class="stars stars--sm" role="img" [attr.aria-label]="r.rating + ' de 5 estrellas'">
+                            @for (n of stars; track n) { <span [class.is-on]="n <= r.rating"></span> }
+                          </span>
+                          <strong class="review__alias">{{ r.alias }}@if (r.isMine) { <small>(tú)</small> }</strong>
+                          <span class="review__when">{{ whenText(r) }}@if (edited(r)) { · editada }</span>
+                        </div>
+                        <p class="review__meta"><i appIcon="car-side"></i>{{ r.car }} <span>·</span> {{ serviceLabel[r.service] || r.service }}</p>
+                        <p class="review__body">{{ r.body }}</p>
+                        @if (r.isHidden) { <p class="review__hidden">Un administrador ha ocultado esta reseña: solo la ves tú.</p> }
+                      </li>
+                    }
+                  </ul>
+                  @if (info.list.length > preview) {
+                    <button class="link-btn" type="button" (click)="toggleAll(s.id)">{{ expanded().includes(s.id) ? 'Ver menos' : 'Ver todas (' + info.list.length + ')' }}</button>
+                  }
+                } @else if (openForm() !== s.id) {
+                  <p class="shop__empty">Nadie ha opinado todavía. ¿Has llevado tu coche? Sé el primero.</p>
+                }
+              }
+            }
+          </div>
+        </article>
+      }
+    </div>
+
+    <p class="shops__note reveal">¿Tienes un taller o conoces uno que debería estar aquí? Háblalo con los administradores en el grupo.</p>
+  </div>
+</section>

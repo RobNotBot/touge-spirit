@@ -1,0 +1,103 @@
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { JOIN_LINK } from '../../config';
+import { ScrollService } from '../../services/scroll.service';
+
+const LINKS = [
+  { href: '#evento', label: 'Evento' },
+  { href: '#garaje', label: 'El Garaje' },
+  { href: '#rutas', label: 'Rutas' },
+  { href: '#pase', label: 'Pase' },
+  { href: '#talleres', label: 'Talleres' },
+  { href: '#reglamento', label: 'Reglamento' },
+  { href: '#comunidad', label: 'Comunidad' },
+];
+
+/** Cabecera fija, barra de progreso y menú móvil. */
+@Component({
+  selector: 'app-nav',
+  templateUrl: './nav.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:scroll)': 'onScroll()',
+    '(document:keydown.escape)': 'onEscape()',
+  },
+})
+export class Nav {
+  protected readonly scroll = inject(ScrollService);
+  protected readonly links = LINKS;
+  protected readonly join = JOIN_LINK;
+
+  protected readonly progress = signal(0);
+  protected readonly scrolled = signal(false);
+  protected readonly hidden = signal(false);
+  protected readonly active = signal('');
+  /** El menú se oculta del todo (atributo hidden) un poco después de cerrarse, para que se vea el fundido. */
+  protected readonly menuMounted = signal(false);
+  protected readonly menuVisible = signal(false);
+
+  private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
+  private readonly burger = viewChild.required<ElementRef<HTMLButtonElement>>('burger');
+  private readonly menuFirstLink = viewChild<ElementRef<HTMLAnchorElement>>('firstLink');
+  private lastY = 0;
+  private ticking = false;
+  private hideTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    afterNextRender(() => {
+      this.scroll.registerHeader(this.header().nativeElement);
+      this.update();
+      // Enlace activo según la sección que está en el centro de la pantalla
+      const io = new IntersectionObserver(
+        (entries) => entries.forEach((e) => e.isIntersecting && this.active.set(`#${e.target.id}`)),
+        { rootMargin: '-45% 0px -50% 0px' },
+      );
+      document.querySelectorAll('main section[id]').forEach((s) => io.observe(s));
+      window.matchMedia('(min-width: 961px)').addEventListener('change', (e) => e.matches && this.scroll.menuOpen.set(false));
+    });
+
+    effect(() => {
+      const open = this.scroll.menuOpen();
+      if (!this.scroll.isBrowser) return;
+      clearTimeout(this.hideTimer);
+      this.hidden.set(false);
+      if (open) {
+        this.menuMounted.set(true);
+        requestAnimationFrame(() => {
+          this.menuVisible.set(true);
+          this.menuFirstLink()?.nativeElement.focus({ preventScroll: true });
+        });
+      } else {
+        this.menuVisible.set(false);
+        this.hideTimer = setTimeout(() => this.menuMounted.set(false), 350);
+      }
+    });
+  }
+
+  protected onScroll() {
+    if (this.ticking) return;
+    this.ticking = true;
+    requestAnimationFrame(() => this.update());
+  }
+
+  private update() {
+    const y = window.scrollY;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    this.progress.set(max > 0 ? y / max : 0);
+    this.scrolled.set(y > 24);
+    const canHide = !this.scroll.jumping() && !this.scroll.menuOpen() && y > window.innerHeight * 0.9;
+    if (canHide && y > this.lastY + 4) this.hidden.set(true);
+    if (y < this.lastY - 4 || this.scroll.jumping()) this.hidden.set(false);
+    this.lastY = y;
+    this.ticking = false;
+  }
+
+  protected toggleMenu() {
+    this.scroll.menuOpen.update((v) => !v);
+  }
+
+  protected onEscape() {
+    if (!this.scroll.menuOpen()) return;
+    this.scroll.menuOpen.set(false);
+    this.burger().nativeElement.focus();
+  }
+}

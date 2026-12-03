@@ -1,0 +1,58 @@
+{
+  "_ayuda": "Correcciones manuales que se aplican en cada 'npm run sync'. 'hide': ids que no se publican. 'cars': campos a sobrescribir por id (owner, alias, brand, model, year, engine, cv, cvApprox, stock, mods, modsText, instagram, tiktok, cover, madeIn = país de fabricación, role = papel en la comunidad, factory/facts = fábrica y curiosidades). 'add': coches enviados fuera del canal, con los campos de la plantilla (owner, brand, model, year, engine, power, mods, instagram, tiktok), 'joined' (fecha AAAA-MM-DD) y 'photos' (archivos en Docs/garage-manual, con su matrícula revisada en data/plates.json). Los ids están en web/public/data/garage.json.",
+  "hide": [],
+  "cars": {
+    "toyota-gr86-gabi": {
+      "model": "GR Yaris",
+      "engine": "1.6 turbo 3 cilindros (G16E-GTS)"
+    },
+    "honda-s20000-david": {
+      "model": "S2000"
+    },
+    "audi-sline-a4-b7-francis": {
+      "model": "A4 B7 S line"
+    },
+    "toyota-celica-gt-i-at160-luis": {
+      "model": "Celica GT-i AT160"
+    },
+    "mercedes-benz-w203-c-sporcoupe-david": {
+      "model": "C200 Kompressor Sportcoupé",
+      "engine": "M111.955"
+    },
+    "hyundai-i20-n-rob": {
+      "role": "Desarrollador web"
+    }
+  },
+  "add": [
+    {
+      "owner": "Ghosty",
+      "brand": "Toyota",
+      "id": "toyota-celica-t23-ghosty",
+      "model": "Celica T23 (7ª gen)",
+      "year": 1999,
+      "engine": "1.8 VVT-i 1ZZ-FE",
+      "power": "143cv",
+      "mods": "Suspensiones BC Racing, escape Duramás, alerón con luz de freno, bodykit Veilside Japan, luces inferiores, motor reconstruido.",
+      "instagram": "https://instagram.com/ghostcelica_?exln=cjliaDRsN3pkZjF4",
+      "joined": "2026-12-03",
+      "photos": [
+        "ghosty-celica-t23.webp"
+      ],
+      "role": "Fundador"
+    },
+    {
+      "owner": "Juan/Zeddexx",
+      "brand": "Mazda",
+      "model": "MX5 ND3",
+      "year": 2026,
+      "engine": "1.5 Skyactiv-G",
+      "power": "132cv",
+      "mods": "De serie",
+      "instagram": "https://www.instagram.com/zdx_mx5?cplk=Nm9sZ2p2dHdqMG5v&utm_source=qr",
+      "joined": "2026-12-03",
+      "photos": [
+        "zeddexx-mx5-nd3.webp"
+      ]
+    }
+  ]
+}

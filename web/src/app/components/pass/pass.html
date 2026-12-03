@@ -1,0 +1,185 @@
+<section class="section pass" id="pase" aria-labelledby="pass-title">
+  <div class="container">
+    <header class="section-head reveal">
+      <p class="section-head__num">シーズンパス</p>
+      <h2 id="pass-title" class="section-head__title">Pase de <em>temporada</em></h2>
+      <p class="section-head__lead">Cada ruta, quedada o evento al que vienes suma puntos. Con los puntos subes de nivel y desbloqueas insignias, premios y ventajas en los eventos. Aquí se gana viniendo y respetando el reglamento, <strong>nunca por velocidad</strong>.</p>
+    </header>
+
+    <ol class="pass-steps reveal">
+      <li><i appIcon="user"></i><strong>Crea tu cuenta</strong><span>Con tu email y el apodo que saldrá en el ranking.</span></li>
+      <li><i appIcon="route"></i><strong>Ven a la ruta</strong><span>Al llegar, el organizador da un código. Solo vale ese día.</span></li>
+      <li><i appIcon="ticket"></i><strong>Mete el código</strong><span>Aquí, desde el móvil, y los puntos se suman a tu pase.</span></li>
+    </ol>
+
+    <div class="pass-grid">
+      <div class="pass-levels reveal">
+        <p class="eyebrow">Niveles y recompensas</p>
+        <ol class="levels">
+          @for (l of levels; track l.level) {
+            <li class="level" [class.is-reached]="pass.userId() && pass.mine().points >= l.points" [class.is-current]="pass.userId() && pass.level().current.level === l.level">
+              <span class="level__badge" aria-hidden="true">{{ l.level }}</span>
+              <span class="level__head">
+                <span class="level__name">{{ l.name }} <small lang="ja">{{ l.jp }}</small></span>
+                <span class="level__pts">{{ l.points }} pts</span>
+              </span>
+              <ul class="level__rewards">
+                @for (r of l.rewards; track r.text) {
+                  <li [class]="'reward reward--' + r.type"><i [appIcon]="rewardIcon[r.type]"></i><span class="visually-hidden">{{ rewardLabel[r.type] }}: </span>{{ r.text }}</li>
+                }
+              </ul>
+            </li>
+          }
+        </ol>
+      </div>
+
+      <aside class="pass-card reveal" aria-labelledby="pass-card-title">
+        @switch (pass.status()) {
+          @case ('closed') {
+            <p class="eyebrow" id="pass-card-title">Tu pase</p>
+            <h3 class="pass-card__title">El pase abre pronto</h3>
+            <p class="pass-card__text">Estamos preparando las cuentas y los check-in. Avisaremos por el grupo cuando puedas crear tu cuenta y empezar a sumar puntos.</p>
+            @if (whatsapp) {
+              <a class="btn btn--primary btn--sm" [href]="whatsapp" target="_blank" rel="noopener"><i appIcon="whatsapp"></i><span>Únete al grupo</span></a>
+            }
+          }
+          @case ('loading') {
+            <p class="eyebrow" id="pass-card-title">Tu pase</p>
+            <p class="pass-card__text" role="status">Cargando el pase…</p>
+          }
+          @case ('error') {
+            <p class="eyebrow" id="pass-card-title">Tu pase</p>
+            <h3 class="pass-card__title">No hemos podido cargar el pase</h3>
+            <p class="pass-card__text">Revisa tu conexión y recarga la página. Si sigue fallando, avisa a un administrador.</p>
+          }
+          @case ('ready') {
+            @if (pass.demo()) { <p class="pass-card__demo">Modo demo · código de prueba: DEMO1</p> }
+
+            @if (pass.recovering()) {
+              <p class="eyebrow" id="pass-card-title">Tu pase</p>
+              <h3 class="pass-card__title">Nueva contraseña</h3>
+              <form class="pass-form" (submit)="onNewPassword($event)">
+                <label>Contraseña nueva<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Guardar</span></button>
+              </form>
+            } @else if (pass.userId()) {
+              <div class="me">
+                <p class="eyebrow" id="pass-card-title">Tu pase · {{ pass.season()?.name }}</p>
+                <h3 class="pass-card__title">{{ pass.profile()?.alias }}</h3>
+                <div class="me__stats">
+                  <div><strong>{{ pass.mine().points }}</strong><span>puntos</span></div>
+                  <div><strong>{{ pass.level().current.level }}</strong><span>{{ pass.level().current.name }}</span></div>
+                  <div><strong>{{ myRank() ? '#' + myRank() : '—' }}</strong><span>ranking</span></div>
+                </div>
+                <div class="me__progress">
+                  <div class="me__bar" role="progressbar" [attr.aria-valuenow]="pass.level().progress" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso hacia el siguiente nivel">
+                    <span [style.--w]="pass.level().progress + '%'"></span>
+                  </div>
+                  <p>
+                    @if (pass.level().next; as next) { Te faltan <strong>{{ pass.level().missing }} pts</strong> para {{ next.name }}. }
+                    @else { Has llegado al nivel máximo. }
+                  </p>
+                </div>
+              </div>
+
+              <form class="pass-form pass-form--code" (submit)="onCheckIn($event)">
+                <label>Código de la ruta<input name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="Ej.: TOUGE7" required></label>
+                <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><i appIcon="ticket"></i><span>Sumar</span></button>
+              </form>
+              @if (checkMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+
+              @if (pass.mine().routes.length) {
+                <p class="pass-card__sub">Tus rutas esta temporada</p>
+                <ul class="my-routes">
+                  @for (r of pass.mine().routes; track r.title + r.date) {
+                    <li><span>{{ dayOf(r.date) }}</span>{{ r.title }}<strong>+{{ r.points }}</strong></li>
+                  }
+                </ul>
+              }
+
+              <button class="btn btn--ghost btn--sm me__garage" type="button" (click)="account.show()"><i appIcon="car-side"></i><span>Mi garaje ({{ pass.myCars().length }})</span></button>
+
+              <div class="me__foot">
+                <label class="switch">
+                  <input type="checkbox" [checked]="pass.profile()?.isPublic ?? true" (change)="onTogglePublic($event)">
+                  <span>Aparecer en el ranking</span>
+                </label>
+                <button class="link-btn" type="button" (click)="onSignOut()" [disabled]="busy()"><i appIcon="logout"></i> Salir</button>
+              </div>
+            } @else {
+              <p class="eyebrow" id="pass-card-title">Tu pase</p>
+              <div class="auth-tabs" role="group" aria-label="Acceso">
+                <button type="button" [attr.aria-pressed]="mode() === 'signin'" (click)="setMode('signin')">Entrar</button>
+                <button type="button" [attr.aria-pressed]="mode() === 'signup'" (click)="setMode('signup')">Crear cuenta</button>
+              </div>
+
+              @switch (mode()) {
+                @case ('signin') {
+                  <form class="pass-form" (submit)="onSignIn($event)">
+                    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+                    <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Entrar</span></button>
+                    <button class="link-btn" type="button" (click)="setMode('reset')">He olvidado la contraseña</button>
+                  </form>
+                }
+                @case ('signup') {
+                  <form class="pass-form" (submit)="onSignUp($event)">
+                    <label>Apodo <small>(sale en el ranking)</small><input name="alias" type="text" autocomplete="nickname" minlength="3" maxlength="24" required></label>
+                    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+                    <label>Contraseña <small>(mínimo 8 caracteres)</small><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Crear cuenta</span></button>
+                    <p class="pass-card__note">Tu email solo se usa para tu cuenta del pase. En el ranking sale tu apodo, y puedes ocultarte cuando quieras. Para borrar tu cuenta, pídeselo a un administrador.</p>
+                  </form>
+                }
+                @case ('reset') {
+                  <form class="pass-form" (submit)="onReset($event)">
+                    <label>Email de tu cuenta<input name="email" type="email" autocomplete="email" required></label>
+                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Enviar enlace</span></button>
+                    <button class="link-btn" type="button" (click)="setMode('signin')">Volver</button>
+                  </form>
+                }
+              }
+            }
+            @if (authMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+          }
+        }
+      </aside>
+    </div>
+
+    @if (pass.status() === 'ready') {
+      <div class="pass-board reveal">
+        <div class="ranking">
+          <p class="eyebrow">Ranking · {{ pass.season()?.name }}</p>
+          @if (pass.ranking().length) {
+            <table class="ranking__table">
+              <thead><tr><th scope="col">#</th><th scope="col">Piloto</th><th scope="col">Rutas</th><th scope="col">Puntos</th></tr></thead>
+              <tbody>
+                @for (r of pass.ranking(); track r.alias; let i = $index) {
+                  <tr [class.is-me]="r.isMe"><td>{{ i + 1 }}</td><td>{{ r.alias }}@if (r.isMe) { <small>(tú)</small> }</td><td>{{ r.routes }}</td><td><strong>{{ r.points }}</strong></td></tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="pass-card__text">Todavía nadie ha sumado puntos esta temporada. ¡La primera ruta lo cambia!</p>
+          }
+        </div>
+        <div class="season-routes">
+          <p class="eyebrow">Rutas de la temporada</p>
+          @if (routeRows().length) {
+            <ul>
+              @for (r of routeRows(); track r.title + r.date) {
+                <li [class]="'is-' + r.state">
+                  <span class="season-routes__day">{{ r.day }}</span>
+                  <span class="season-routes__title">{{ r.title }}<small>{{ kindLabel[r.kind] }} · {{ r.points }} pts</small></span>
+                  <span class="season-routes__state">{{ r.state === 'abierta' ? 'Check-in abierto' : r.state === 'proxima' ? 'Próximamente' : 'Cerrada' }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="pass-card__text">Las rutas de la temporada aparecerán aquí cuando se anuncien.</p>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</section>

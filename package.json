@@ -1,0 +1,23 @@
+{
+  "name": "touge-spirit-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web de Touge Spirit · Almería Motor Club (Angular 22) y scripts del garaje",
+  "type": "module",
+  "scripts": {
+    "dev": "npm --prefix web start",
+    "build": "npm --prefix web run build",
+    "preview": "node scripts/serve.mjs",
+    "sync": "node scripts/sync-garage.mjs && node scripts/build-catalog.mjs",
+    "plates": "node scripts/plates-sheet.mjs",
+    "assets": "node scripts/build-assets.mjs",
+    "deploy": "cd web && npx --yes vercel@latest deploy --prod",
+    "test:pase": "node scripts/test-pase.mjs",
+    "catalog": "node scripts/build-catalog.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "adm-zip": "^0.6.1",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,1950 @@
+{
+  "_ayuda": "Fichas técnicas completas por versión (pestaña Técnica). 'coches': ids del garaje a los que se aplica (los ids están en web/public/data/garage.json). 'version': versión de referencia de la fuente; 'fuente': URL de donde salen los datos; 'nota': aviso opcional. Secciones libres: cada una es un objeto { dato: valor }. Un coche sin ficha aquí muestra solo los datos generales del modelo (data/modelos.json). Los datos están sacados de las fuentes indicadas: no añadas datos sin fuente.",
+  "fichas": [
+    {
+      "coches": [
+        "toyota-celica-t23-ghosty"
+      ],
+      "version": "Toyota Celica 1.8 VVT-i (2000)",
+      "fuente": "https://www.km77.com/coches/toyota/celica/2000/estandar/estandar/celica-18-vvt-i/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.794 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección indirecta",
+        "Potencia máxima": "143 CV (105 kW) a 6.400 rpm",
+        "Par máximo": "170 Nm a 4.200 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "205 km/h",
+        "Aceleración 0-100 km/h": "8,7 s",
+        "Consumo medio": "7,7 l/100 km (NEDC; urbano 10,3, extraurbano 6,2)"
+      },
+      "Dimensiones y peso": {
+        "Longitud": "4.335 mm",
+        "Anchura": "1.735 mm",
+        "Altura": "1.315 mm",
+        "Batalla": "2.600 mm",
+        "Peso": "1.100 kg",
+        "Maletero": "365 l",
+        "Depósito": "55 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Neumáticos": "205/50 R16 V"
+      }
+    },
+    {
+      "coches": [
+        "mazda-mx5-nd3-juan"
+      ],
+      "version": "Mazda MX-5 Soft Top 1.5 Skyactiv-G 97 kW (132 CV) Prime-Line (2022-2026)",
+      "fuente": "https://www.km77.com/coches/mazda/mx-5/2019/roadster/estandar/mx-5-soft-top-15-skyactiv-g-97-kw-132-cv-prime-line/datos",
+      "nota": "Ficha del MX-5 de lona; el RF (techo duro retráctil) pesa algo más.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.496 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Relación de compresión": "13 a 1",
+        "Potencia máxima": "132 CV (97 kW) a 7.000 rpm",
+        "Par máximo": "152 Nm a 4.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "204 km/h",
+        "Aceleración 0-100 km/h": "8,3 s",
+        "Consumo medio": "6,3 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "142 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Descapotable",
+        "Puertas y plazas": "2 puertas, 2 plazas",
+        "Longitud": "3.915 mm",
+        "Anchura": "1.735 mm",
+        "Altura": "1.225 mm",
+        "Batalla": "2.310 mm",
+        "Peso": "1.076 kg",
+        "Maletero": "130 l",
+        "Depósito": "45 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado de 258 mm",
+        "Frenos traseros": "Disco de 255 mm",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 14,5",
+        "Neumáticos": "195/50 R16 84V"
+      }
+    },
+    {
+      "coches": [
+        "mazda-mx-5-nd1-david"
+      ],
+      "version": "Mazda MX-5 Soft Top Pulse 1.5 131 CV (2017-2018)",
+      "fuente": "https://www.km77.com/coches/mazda/mx-5/2015/roadster/pulse/mx-5-soft-top-pulse-15-131-cv/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.496 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Relación de compresión": "13 a 1",
+        "Potencia máxima": "131 CV (96 kW) a 7.000 rpm",
+        "Par máximo": "150 Nm a 4.800 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "204 km/h",
+        "Aceleración 0-100 km/h": "8,3 s",
+        "Consumo medio": "6 l/100 km (NEDC; urbano 7,9, extraurbano 4,9)",
+        "Emisiones de CO₂": "139 g/km"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Descapotable",
+        "Puertas y plazas": "2 puertas, 2 plazas",
+        "Longitud": "3.915 mm",
+        "Anchura": "1.735 mm",
+        "Altura": "1.230 mm",
+        "Batalla": "2.310 mm",
+        "Peso": "1.050 kg",
+        "Maletero": "130 l",
+        "Depósito": "45 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "Paralelogramo deformable, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 258 mm",
+        "Frenos traseros": "Disco de 255 mm",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 15,5",
+        "Neumáticos": "195/50 R16"
+      }
+    },
+    {
+      "coches": [
+        "mazda-3-kino"
+      ],
+      "version": "Mazda3 Sedán 2.5 e-Skyactiv G 140 CV Prime-Line (2024)",
+      "fuente": "https://www.km77.com/coches/mazda/mazda3/2019/sedan/estandar/mazda3-sedan-25-e-skyactiv-g-140-cv/datos",
+      "nota": "Ficha de la carrocería sedán; el de 5 puertas cambia en medidas, peso y maletero.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "2.488 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Relación de compresión": "13 a 1",
+        "Potencia máxima": "140 CV (103 kW) a 5.000 rpm",
+        "Par máximo": "238 Nm a 3.300 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "209 km/h",
+        "Aceleración 0-100 km/h": "9,5 s",
+        "Consumo medio": "5,9 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "130 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Sedán",
+        "Puertas y plazas": "4 puertas, 5 plazas",
+        "Longitud": "4.660 mm",
+        "Anchura": "1.795 mm",
+        "Altura": "1.440 mm",
+        "Batalla": "2.725 mm",
+        "Peso": "1.420 kg",
+        "Maletero": "450 l",
+        "Depósito": "51 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Eje torsional, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 295 mm",
+        "Frenos traseros": "Disco de 265 mm",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "205/60 R16"
+      }
+    },
+    {
+      "coches": [
+        "mazda-mx3-presso-alba"
+      ],
+      "version": "Mazda MX-3 1.6 (motor B6)",
+      "fuente": "https://en.wikipedia.org/wiki/Mazda_MX-3",
+      "nota": "Ficha parcial: hubo dos 1.6 (B6-ME de 1992-1993 y B6-D de 1994-1998).",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "B6-ME: un árbol de levas · B6-D: dos árboles de levas",
+        "Potencia máxima": "B6-ME: 88 hp (66 kW) a 5.000 rpm · B6-D: 106 hp (79 kW)",
+        "Par máximo": "B6-ME: 133 Nm a 4.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 5 velocidades o automática de 4"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé 2+2",
+        "Puertas y plazas": "3 puertas, 2+2 plazas",
+        "Longitud": "4.208 mm",
+        "Anchura": "1.695 mm",
+        "Altura": "1.280-1.321 mm",
+        "Batalla": "2.455 mm"
+      }
+    },
+    {
+      "coches": [
+        "toyota-yaris-iker"
+      ],
+      "version": "Toyota Yaris 5p 110 Active (2017-2018)",
+      "fuente": "https://www.km77.com/coches/toyota/yaris/2017/5-puertas/active/yaris-5p-110-active/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.496 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección indirecta",
+        "Relación de compresión": "13,5 a 1",
+        "Potencia máxima": "111 CV (82 kW) a 6.000 rpm",
+        "Par máximo": "136 Nm a 4.400 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "175 km/h",
+        "Aceleración 0-100 km/h": "11 s",
+        "Consumo medio": "4,8 l/100 km (NEDC; urbano 6,2, extraurbano 4)",
+        "Emisiones de CO₂": "109 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "3.945 mm",
+        "Anchura": "1.695 mm",
+        "Altura": "1.510 mm",
+        "Batalla": "2.510 mm",
+        "Peso": "1.115 kg",
+        "Maletero": "286 l",
+        "Depósito": "42 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Eje torsional, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 280 mm",
+        "Frenos traseros": "Disco de 278 mm",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "175/65 R15 84H"
+      }
+    },
+    {
+      "coches": [
+        "toyota-yaris-gr-sport-cami"
+      ],
+      "version": "Toyota Yaris Hybrid 130 GR Sport (2026)",
+      "fuente": "https://www.km77.com/coches/toyota/yaris/2020/5-puertas/hybrid/yaris-hybrid-130-gr-sport/datos",
+      "Motor": {
+        "Combustible": "Híbrido (gasolina y eléctrico)",
+        "Cilindrada": "1.490 cm³",
+        "Cilindros": "3 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Relación de compresión": "14 a 1",
+        "Potencia máxima": "131 CV (96 kW) del sistema híbrido · motor térmico 92 CV a 5.500 rpm · eléctrico 84 CV",
+        "Par máximo": "Motor térmico 120 Nm a 3.600-4.800 rpm · eléctrico 185 Nm",
+        "Batería": "0,76 kWh"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Automática (epicicloidal)"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "175 km/h",
+        "Aceleración 0-100 km/h": "9,2 s",
+        "Consumo medio": "4,4 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "101 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "3.940 mm",
+        "Anchura": "1.745 mm",
+        "Altura": "1.500 mm",
+        "Batalla": "2.560 mm",
+        "Peso": "1.175 kg",
+        "Maletero": "270 l",
+        "Depósito": "36 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Eje torsional, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "215/40 R18 89Y"
+      }
+    },
+    {
+      "coches": [
+        "toyota-gr86-gabi"
+      ],
+      "version": "Toyota GR Yaris RZ 6MT (2024)",
+      "fuente": "https://www.km77.com/coches/toyota/yaris/2024/3-puertas/gr/gr-yaris/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.618 cm³",
+        "Cilindros": "3 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección mixta directa/indirecta",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Potencia máxima": "280 CV (206 kW) a 6.500 rpm",
+        "Par máximo": "390 Nm a 3.250-4.600 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Total",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "230 km/h",
+        "Aceleración 0-100 km/h": "5,2 s",
+        "Consumo medio": "8,7 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "197 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "3 puertas, 4 plazas",
+        "Longitud": "3.995 mm",
+        "Anchura": "1.805 mm",
+        "Altura": "1.455 mm",
+        "Batalla": "2.560 mm",
+        "Peso": "1.355 kg",
+        "Maletero": "174 l",
+        "Depósito": "50 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 356 mm",
+        "Frenos traseros": "Disco ventilado de 297 mm",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "225/40 R18 92Y"
+      }
+    },
+    {
+      "coches": [
+        "lexus-is200-dani",
+        "lexus-is200-luis",
+        "lexus-is200-ruben"
+      ],
+      "version": "Lexus IS 200 (1999-2005)",
+      "fuente": "https://www.km77.com/coches/lexus/is/1999/estandar/estandar/is-200/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.988 cm³",
+        "Cilindros": "6 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección indirecta, admisión variable",
+        "Relación de compresión": "10,1 a 1",
+        "Potencia máxima": "155 CV (114 kW) a 6.200 rpm",
+        "Par máximo": "195 Nm a 4.600 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "215 km/h",
+        "Aceleración 0-100 km/h": "9,5 s"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Berlina",
+        "Puertas y plazas": "4 puertas, 5 plazas",
+        "Longitud": "4.400 mm",
+        "Anchura": "1.720 mm",
+        "Altura": "1.420 mm",
+        "Batalla": "2.670 mm",
+        "Peso": "1.435 kg",
+        "Maletero": "400 l",
+        "Depósito": "70 l"
+      },
+      "Chasis": {
+        "Frenos delanteros": "Disco ventilado de 296 mm",
+        "Frenos traseros": "Disco de 307 mm",
+        "Dirección": "Cremallera",
+        "Neumáticos": "215/45 R17"
+      }
+    },
+    {
+      "coches": [
+        "toyota-celica-gt-i-at160-luis"
+      ],
+      "version": "Toyota Celica 1.6 GT (AT160, 4A-GE 16V)",
+      "fuente": "https://en.wikipedia.org/wiki/Toyota_Celica",
+      "nota": "Ficha parcial, de la tabla de versiones europeas de esta generación.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.587 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro (16V)",
+        "Potencia máxima": "125 CV (92 kW) a 6.600 rpm",
+        "Par máximo": "142 Nm a 5.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "205 km/h",
+        "Aceleración 0-100 km/h": "8,9 s"
+      },
+      "Dimensiones y peso": {
+        "Peso": "1.060 kg"
+      }
+    },
+    {
+      "coches": [
+        "toyota-celica-at200-manuel"
+      ],
+      "version": "Toyota Celica T200 1.8 (1993-1999)",
+      "fuente": "https://en.wikipedia.org/wiki/Toyota_Celica",
+      "nota": "Ficha parcial de la generación: la fuente no da la potencia de la versión europea del 1.8.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1,8 l (7A-FE)",
+        "Cilindros": "4 en línea"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 5 velocidades"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Liftback 3 puertas (también coupé y descapotable)",
+        "Longitud": "4.420-4.435 mm (liftback)",
+        "Anchura": "1.750 mm",
+        "Altura": "1.305 mm (liftback)",
+        "Batalla": "2.535 mm",
+        "Peso": "1.160-1.390 kg (liftback, según versión)"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson en la mayoría de mercados europeos (Super-Strut en algunos)"
+      }
+    },
+    {
+      "coches": [
+        "toyota-paseo-luis"
+      ],
+      "version": "Toyota Paseo 1.5 5E-FE (2ª generación, 1996-1999)",
+      "fuente": "https://es.wikipedia.org/wiki/Toyota_Paseo",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1,5 l",
+        "Cilindros": "4 en línea",
+        "Potencia máxima": "93 CV (69 kW)",
+        "Par máximo": "163 Nm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 5 velocidades"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé o descapotable de 2 puertas",
+        "Longitud": "4.155 mm",
+        "Anchura": "1.660 mm",
+        "Altura": "1.295 mm",
+        "Batalla": "2.380 mm",
+        "Peso": "910-1.000 kg"
+      },
+      "nota": "Ficha parcial. La potencia y el par de la fuente son los de la especificación de EE. UU.; la versión europea anunciaba unos 90 CV."
+    },
+    {
+      "coches": [
+        "honda-civic-fk6-juandi"
+      ],
+      "version": "Honda Civic 5p 1.0 Turbo VTEC Comfort (2017-2018)",
+      "fuente": "https://www.km77.com/coches/honda/civic/2017/5-puertas/comfort/civic-5p-10-turbo-vtec-comfort/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "988 cm³",
+        "Cilindros": "3 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Relación de compresión": "10 a 1",
+        "Potencia máxima": "129 CV (95 kW) a 5.500 rpm",
+        "Par máximo": "200 Nm a 2.250 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "203 km/h",
+        "Aceleración 0-100 km/h": "10,8 s",
+        "Consumo medio": "5,9 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "134 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.518 mm",
+        "Anchura": "1.799 mm",
+        "Altura": "1.434 mm",
+        "Batalla": "2.697 mm",
+        "Peso": "1.350 kg",
+        "Maletero": "478 l",
+        "Depósito": "46 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "215/55 R16"
+      }
+    },
+    {
+      "coches": [
+        "nissan-juke-abi"
+      ],
+      "version": "Nissan Juke DIG-T 84 kW (114 CV) Acenta (2024)",
+      "fuente": "https://www.km77.com/coches/nissan/juke/2024/estandar/estandar/juke-dig-t-84-kw-114-cv/datos",
+      "nota": "Ficha del Juke actualizado en 2024; el de 2019-2023 tiene el mismo motor.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "999 cm³",
+        "Cilindros": "3 en línea",
+        "Válvulas": "4 por cilindro",
+        "Alimentación": "Inyección directa",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Relación de compresión": "10,5 a 1",
+        "Potencia máxima": "114 CV (84 kW) a 5.000 rpm",
+        "Par máximo": "200 Nm a 3.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "180 km/h",
+        "Aceleración 0-100 km/h": "10,7 s",
+        "Consumo medio": "5,8 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "131 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "SUV",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.210 mm",
+        "Anchura": "1.800 mm",
+        "Altura": "1.593 mm",
+        "Batalla": "2.636 mm",
+        "Peso": "1.274 kg",
+        "Maletero": "422 l",
+        "Depósito": "46 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Eje torsional, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "215/60 R17 96H"
+      }
+    },
+    {
+      "coches": [
+        "nissan-350z-alejandro"
+      ],
+      "version": "Nissan 350Z Coupé 3.5 V6 (2004-2005)",
+      "fuente": "https://www.km77.com/coches/nissan/350z/2003/coupe/estandar/350z/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "3.498 cm³",
+        "Cilindros": "6 en V",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en cada culata",
+        "Alimentación": "Inyección indirecta",
+        "Relación de compresión": "10,3 a 1",
+        "Potencia máxima": "280 CV (206 kW) a 6.200 rpm",
+        "Par máximo": "363 Nm a 4.800 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "250 km/h",
+        "Aceleración 0-100 km/h": "5,9 s",
+        "Consumo medio": "11,4 l/100 km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "3 puertas, 2 plazas",
+        "Longitud": "4.310 mm",
+        "Anchura": "1.815 mm",
+        "Altura": "1.315 mm",
+        "Batalla": "2.649 mm",
+        "Peso": "1.600 kg",
+        "Maletero": "235 l",
+        "Depósito": "80 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "Paralelogramo deformable, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 324 mm",
+        "Frenos traseros": "Disco ventilado de 322 mm",
+        "Dirección": "Cremallera",
+        "Neumáticos": "Delante 225/45 R18 · detrás 245/45 R18"
+      }
+    },
+    {
+      "coches": [
+        "nissan-370z-nismo-fer"
+      ],
+      "version": "Nissan 370Z NISMO (2015-2018)",
+      "fuente": "https://www.km77.com/coches/nissan/370z/2015/coupe/nismo/370z-nismo2/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "3.696 cm³",
+        "Cilindros": "6 en V",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en cada culata",
+        "Alimentación": "Inyección indirecta",
+        "Relación de compresión": "11 a 1",
+        "Potencia máxima": "344 CV (253 kW) a 7.400 rpm",
+        "Par máximo": "371 Nm a 5.200 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "250 km/h",
+        "Aceleración 0-100 km/h": "5,2 s",
+        "Consumo medio": "10,6 l/100 km (NEDC)",
+        "Emisiones de CO₂": "248 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "3 puertas, 2 plazas",
+        "Longitud": "4.330 mm",
+        "Anchura": "1.870 mm",
+        "Altura": "1.315 mm",
+        "Batalla": "2.550 mm",
+        "Peso": "1.610 kg",
+        "Maletero": "235 l",
+        "Depósito": "72 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "Paralelogramo deformable, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 355 mm",
+        "Frenos traseros": "Disco ventilado de 350 mm",
+        "Dirección": "Cremallera, asistencia hidráulica",
+        "Neumáticos": "Delante 245/40 R19 · detrás 285/35 R19"
+      }
+    },
+    {
+      "coches": [
+        "hyundai-i20-n-rob"
+      ],
+      "version": "Hyundai i20 N 1.6 T-GDi 204 PS, manual de 6",
+      "fuente": "https://www.hyundai.news/eu/models/performance/i20-n.html",
+      "nota": "Ficha parcial: son los datos que publica Hyundai Europa; km77 no tiene ficha del i20 N.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1,6 l",
+        "Alimentación": "Inyección directa (T-GDi)",
+        "Sobrealimentación": "Turbo",
+        "Potencia máxima": "204 PS",
+        "Par máximo": "275 Nm"
+      },
+      "Transmisión": {
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Consumo medio": "6,9 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "158 g/km (WLTP combinado)"
+      }
+    },
+    {
+      "coches": [
+        "hyundai-ix35-falcones"
+      ],
+      "version": "Hyundai ix35 4x2 2.0 CRDi 136 CV Classic (2010-2012)",
+      "fuente": "https://www.km77.com/coches/hyundai/ix35/2010/estandar/classic/ix35-4x2-20-crdi-136-cv-classic/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.995 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "16,5 a 1",
+        "Potencia máxima": "136 CV (100 kW) a 4.000 rpm",
+        "Par máximo": "320 Nm a 1.800-2.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "182 km/h",
+        "Aceleración 0-100 km/h": "10,8 s",
+        "Consumo medio": "5,5 l/100 km (NEDC)",
+        "Emisiones de CO₂": "147 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "SUV",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.410 mm",
+        "Anchura": "1.820 mm",
+        "Altura": "1.660 mm",
+        "Batalla": "2.640 mm",
+        "Peso": "1.533 kg",
+        "Maletero": "465 l",
+        "Depósito": "58 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera, asistencia eléctrica (giro 10,6 m)",
+        "Neumáticos": "225/60 R17"
+      }
+    },
+    {
+      "coches": [
+        "jeep-grand-cherokee-wj-marco-fabrega"
+      ],
+      "version": "Jeep Grand Cherokee WJ 2.7 CRD",
+      "fuente": "https://en.wikipedia.org/wiki/Jeep_Grand_Cherokee_(WJ)",
+      "nota": "Ficha parcial: medidas y depósito son de la generación WJ en general.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "2,7 l",
+        "Cilindros": "5 en línea",
+        "Alimentación": "Inyección directa por conducto común (CRD)",
+        "Sobrealimentación": "Turbo",
+        "Potencia máxima": "163 CV (122 kW)",
+        "Par máximo": "400 Nm"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "SUV / todoterreno",
+        "Puertas y plazas": "5 puertas",
+        "Longitud": "4.613 mm",
+        "Anchura": "1.844 mm",
+        "Altura": "1.786 mm",
+        "Batalla": "2.690 mm",
+        "Depósito": "78 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "Eje rígido con brazos longitudinales"
+      }
+    },
+    {
+      "coches": [
+        "ford-mustang-s197-adrian"
+      ],
+      "version": "Ford Mustang V6 4.0 (S197, 2005-2009)",
+      "fuente": "https://en.wikipedia.org/wiki/Ford_Mustang_(fifth_generation)",
+      "nota": "Ficha parcial: este Mustang no se vendió oficialmente en España.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "4,0 l",
+        "Cilindros": "6 en V",
+        "Distribución": "Un árbol de levas en cada culata",
+        "Potencia máxima": "210 CV (157 kW) a 5.300 rpm",
+        "Par máximo": "325 Nm a 3.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 5 velocidades (Tremec T-5) o automática de 5"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé o descapotable",
+        "Puertas y plazas": "2 puertas, 4 plazas",
+        "Longitud": "4.770 mm",
+        "Anchura": "1.870 mm",
+        "Altura": "1.380 mm",
+        "Batalla": "2.720 mm",
+        "Peso": "1.520-1.551 kg (coupé V6)"
+      }
+    },
+    {
+      "coches": [
+        "yamaha-fazer-juan"
+      ],
+      "version": "Yamaha FZS600 Fazer (1998-2003)",
+      "fuente": "https://en.wikipedia.org/wiki/Yamaha_FZS600_Fazer",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "599 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Relación de compresión": "12 a 1",
+        "Potencia máxima": "95 CV (declarada)",
+        "Par máximo": "61 Nm (declarado)"
+      },
+      "Transmisión": {
+        "Transmisión final": "Cadena",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "217 km/h",
+        "Consumo medio": "5,1 l/100 km (según Motor Cycle News)"
+      },
+      "Dimensiones y peso": {
+        "Longitud": "2.080 mm",
+        "Anchura": "710 mm",
+        "Altura": "1.170 mm",
+        "Distancia entre ejes": "1.415 mm",
+        "Altura del asiento": "790 mm",
+        "Peso en seco": "189 kg",
+        "Depósito": "18 l (20 l desde 2000)"
+      },
+      "Chasis": {
+        "Cuadro": "Doble cuna tubular de acero",
+        "Suspensión delantera": "Horquilla telescópica",
+        "Suspensión trasera": "Basculante con amortiguador",
+        "Frenos delanteros": "Dos discos de 298 mm",
+        "Frenos traseros": "Disco de 245 mm",
+        "Neumáticos": "Delante 110/70 ZR17 · detrás 160/60 ZR17"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e46-m3-dany"
+      ],
+      "version": "BMW M3 E46 coupé (motor S54)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_M54",
+      "nota": "Ficha parcial: datos del motor S54 y de la transmisión.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "3.246 cm³",
+        "Cilindros": "6 en línea",
+        "Distribución": "Dos árboles de levas con VANOS",
+        "Alimentación": "Inyección con seis mariposas individuales",
+        "Relación de compresión": "11,5 a 1",
+        "Potencia máxima": "343 CV a 7.900 rpm",
+        "Par máximo": "365 Nm a 4.900 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades (Getrag) o SMG-II secuencial de 6"
+      }
+    },
+    {
+      "coches": [
+        "bmw-330cd-danilo"
+      ],
+      "version": "BMW 330Cd E46 coupé (M57D30TÜ, 2003-2005)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_3_Series_(E46)",
+      "nota": "Medidas y peso: rangos de toda la carrocería coupé E46.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "2.993 cm³",
+        "Cilindros": "6 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas, por cadena",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo Garrett GT2260V",
+        "Potencia máxima": "204 CV (150 kW) a 4.000 rpm",
+        "Par máximo": "410 Nm a 1.500-3.250 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades (ZF S6-53)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "2 puertas",
+        "Longitud": "4.490 mm",
+        "Anchura": "1.760-1.780 mm",
+        "Altura": "1.360-1.370 mm",
+        "Batalla": "2.725 mm",
+        "Peso": "1.285-1.555 kg"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e46-320ci-isaac"
+      ],
+      "version": "BMW 320Ci E46 coupé (M54B22)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_M54",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "2.171 cm³",
+        "Cilindros": "6 en línea",
+        "Distribución": "Dos árboles de levas con doble VANOS",
+        "Alimentación": "Inyección, mariposa electrónica",
+        "Relación de compresión": "10,8 a 1",
+        "Potencia máxima": "170 CV (125 kW) a 6.100 rpm",
+        "Par máximo": "210 Nm a 3.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 5 velocidades (Getrag 250G, la del 320i)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "2 puertas"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e46-330d-angel"
+      ],
+      "version": "BMW 330d E46 berlina (M57D30, 1999-2003)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_3_Series_(E46)",
+      "nota": "Medidas y peso: rangos de toda la berlina E46.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "2.926 cm³",
+        "Cilindros": "6 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas, por cadena",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo Garrett GT2556V",
+        "Potencia máxima": "184 CV (135 kW) a 4.000 rpm",
+        "Par máximo": "390 Nm a 1.750-3.200 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades (ZF S6-53)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Berlina",
+        "Puertas y plazas": "4 puertas",
+        "Longitud": "4.470 mm",
+        "Anchura": "1.740 mm",
+        "Altura": "1.410-1.430 mm",
+        "Batalla": "2.725 mm",
+        "Peso": "1.285-1.655 kg"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e46-richi"
+      ],
+      "version": "BMW 330d E46 berlina (M57D30TÜ, 2003-2005)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_3_Series_(E46)",
+      "nota": "Medidas y peso: rangos de toda la berlina E46. Con cambio automático el par está limitado a 390 Nm.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "2.993 cm³",
+        "Cilindros": "6 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas, por cadena",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo Garrett GT2260V",
+        "Potencia máxima": "204 CV (150 kW) a 4.000 rpm",
+        "Par máximo": "410 Nm a 1.500-3.250 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades (ZF S6-53)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Berlina",
+        "Puertas y plazas": "4 puertas",
+        "Longitud": "4.470 mm",
+        "Anchura": "1.740 mm",
+        "Altura": "1.410-1.430 mm",
+        "Batalla": "2.725 mm",
+        "Peso": "1.285-1.655 kg"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e46-pedro"
+      ],
+      "version": "BMW 330xd E46 (M57D30, 1999-2003)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_M57",
+      "nota": "Medidas y peso: rangos de toda la gama E46.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "2.926 cm³",
+        "Cilindros": "6 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas, por cadena",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo Garrett GT2556V",
+        "Potencia máxima": "184 CV (135 kW) a 4.000 rpm",
+        "Par máximo": "390 Nm a 1.750-3.200 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Total",
+        "Caja de cambios": "Manual de 6 velocidades (ZF S6-53)"
+      },
+      "Dimensiones y peso": {
+        "Longitud": "4.470 mm",
+        "Anchura": "1.740 mm",
+        "Altura": "1.410-1.430 mm",
+        "Batalla": "2.725 mm",
+        "Peso": "1.285-1.655 kg"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e46-compact-alejandriyo"
+      ],
+      "version": "BMW 320td Compact E46 (M47TÜD20)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_3_Series_(E46)",
+      "nota": "Ficha parcial.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "2,0 l",
+        "Cilindros": "4 en línea",
+        "Potencia máxima": "150 CV (110 kW)",
+        "Par máximo": "330 Nm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades (ZF S6-37)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Compacto",
+        "Puertas y plazas": "3 puertas"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e92-alejandriyo"
+      ],
+      "version": "BMW 330xd E92 coupé (M57D30TÜ2, 2005-2008)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_3_Series_(E90)",
+      "nota": "170 kW equivalen a unos 231 CV. Medidas y peso: rangos de toda la familia E90/E92.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "3,0 l",
+        "Cilindros": "6 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas, por cadena",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo Garrett GTB2260VK",
+        "Potencia máxima": "231 CV (170 kW) a 4.000 rpm",
+        "Par máximo": "500 Nm a 1.750-3.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Total (xDrive)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "2 puertas",
+        "Longitud": "4.520-4.610 mm",
+        "Anchura": "1.780-1.820 mm",
+        "Altura": "1.380-1.420 mm",
+        "Batalla": "2.760 mm",
+        "Peso": "1.425-1.825 kg"
+      }
+    },
+    {
+      "coches": [
+        "bmw-e39-lucia"
+      ],
+      "version": "BMW 520i E39 berlina (M52B20, 1995-2000)",
+      "fuente": "https://en.wikipedia.org/wiki/BMW_5_Series_(E39)",
+      "nota": "Medidas, peso y chasis: de toda la generación E39.",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.991 cm³",
+        "Cilindros": "6 en línea",
+        "Distribución": "Dos árboles de levas (doble VANOS desde 1998)",
+        "Potencia máxima": "150 CV (110 kW) a 5.900 rpm",
+        "Par máximo": "190 Nm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 5 velocidades"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Berlina",
+        "Puertas y plazas": "4 puertas",
+        "Longitud": "4.775-4.805 mm",
+        "Anchura": "1.800 mm",
+        "Altura": "1.435-1.445 mm",
+        "Batalla": "2.830 mm",
+        "Peso": "1.500-1.845 kg"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson de doble articulación, brazos de aluminio",
+        "Suspensión trasera": "Multibrazo de 4 brazos",
+        "Dirección": "Cremallera"
+      }
+    },
+    {
+      "coches": [
+        "bmw-f36-lorenzo"
+      ],
+      "version": "BMW 420d Gran Coupé (2017)",
+      "fuente": "https://www.km77.com/coches/bmw/serie-4/2017/gran-coupe/estandar/420d-gran-coupe/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.995 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "16,5 a 1",
+        "Potencia máxima": "190 CV a 4.000 rpm",
+        "Par máximo": "400 Nm a 1.750-2.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "240 km/h",
+        "Aceleración 0-100 km/h": "7,5 s",
+        "Consumo medio": "4,2 l/100 km (NEDC)",
+        "Emisiones de CO₂": "111 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Gran Coupé",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.640 mm",
+        "Anchura": "1.825 mm",
+        "Altura": "1.389 mm",
+        "Batalla": "2.810 mm",
+        "Peso": "1.595 kg",
+        "Maletero": "480 l",
+        "Depósito": "57 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco ventilado",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 15",
+        "Neumáticos": "225/50 R17 94W"
+      }
+    },
+    {
+      "coches": [
+        "bmw-420i-javier"
+      ],
+      "version": "BMW 420i Coupé (2020-2024)",
+      "fuente": "https://www.km77.com/coches/bmw/serie-4/2021/coupe/estandar/420i-coupe/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.998 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Relación de compresión": "11 a 1",
+        "Potencia máxima": "184 CV a 5.000-6.500 rpm",
+        "Par máximo": "300 Nm a 1.350-4.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Automática de 8 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "240 km/h",
+        "Aceleración 0-100 km/h": "7,5 s",
+        "Consumo medio": "6,3 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "143 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "2 puertas, 4 plazas",
+        "Longitud": "4.768 mm",
+        "Anchura": "1.852 mm",
+        "Altura": "1.383 mm",
+        "Batalla": "2.851 mm",
+        "Peso": "1.600 kg",
+        "Maletero": "440 l",
+        "Depósito": "59 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco ventilado",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 14,1",
+        "Neumáticos": "225/50 R17 98Y"
+      }
+    },
+    {
+      "coches": [
+        "bmw-serie-1-118d-german"
+      ],
+      "version": "BMW 118d 5p (2012)",
+      "fuente": "https://www.km77.com/coches/bmw/serie-1/2012/5-puertas/estandar/118d/datos",
+      "nota": "Ficha del Serie 1 F20 (desde finales de 2011). Si el coche es del modelo anterior (E87), cambian medidas y prestaciones.",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.995 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "16,5 a 1",
+        "Potencia máxima": "143 CV a 4.000 rpm",
+        "Par máximo": "320 Nm a 1.750-2.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "212 km/h",
+        "Aceleración 0-100 km/h": "8,9 s",
+        "Consumo medio": "4,4 l/100 km (NEDC)",
+        "Emisiones de CO₂": "115 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.324 mm",
+        "Anchura": "1.765 mm",
+        "Altura": "1.421 mm",
+        "Batalla": "2.690 mm",
+        "Peso": "1.395 kg",
+        "Maletero": "360 l",
+        "Depósito": "52 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 15",
+        "Neumáticos": "195/55 R16 87V"
+      }
+    },
+    {
+      "coches": [
+        "bmw-116d-mode"
+      ],
+      "version": "BMW 116d 5p (2012)",
+      "fuente": "https://www.km77.com/coches/bmw/serie-1/2012/5-puertas/estandar/116d-5p/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.995 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "16,5 a 1",
+        "Potencia máxima": "116 CV a 4.000 rpm",
+        "Par máximo": "260 Nm a 1.750-2.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "200 km/h",
+        "Aceleración 0-100 km/h": "10,3 s",
+        "Consumo medio": "4,3 l/100 km (NEDC)",
+        "Emisiones de CO₂": "114 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.324 mm",
+        "Anchura": "1.765 mm",
+        "Altura": "1.421 mm",
+        "Batalla": "2.690 mm",
+        "Peso": "1.385 kg",
+        "Maletero": "360 l",
+        "Depósito": "52 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 15",
+        "Neumáticos": "195/55 R16 87H"
+      }
+    },
+    {
+      "coches": [
+        "bmw-118d-paquete-m-pro-carmen"
+      ],
+      "version": "BMW 118d (F40, 2020)",
+      "fuente": "https://www.km77.com/coches/bmw/serie-1/2020/5-puertas/estandar/118d/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.995 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "16,5 a 1",
+        "Potencia máxima": "150 CV a 2.500-4.000 rpm",
+        "Par máximo": "350 Nm a 1.750-4.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "218 km/h",
+        "Aceleración 0-100 km/h": "8,5 s",
+        "Consumo medio": "4,7 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "122 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.319 mm",
+        "Anchura": "1.799 mm",
+        "Altura": "1.434 mm",
+        "Batalla": "2.670 mm",
+        "Peso": "1.475 kg",
+        "Maletero": "380 l",
+        "Depósito": "42 l (más 20,5 l de AdBlue)"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco ventilado",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 15",
+        "Neumáticos": "205/55 R16 91W"
+      }
+    },
+    {
+      "coches": [
+        "bmw-x1-sdrive18d-andrei"
+      ],
+      "version": "BMW X1 sDrive18d (F48, 2015)",
+      "fuente": "https://www.km77.com/coches/bmw/x1/2015/estandar/estandar/x1-2015/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.995 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "16,5 a 1",
+        "Potencia máxima": "150 CV a 4.000 rpm",
+        "Par máximo": "330 Nm a 1.750 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "205 km/h",
+        "Aceleración 0-100 km/h": "9,2 s",
+        "Consumo medio": "4,1 l/100 km (NEDC)",
+        "Emisiones de CO₂": "109 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "SUV",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.439 mm",
+        "Anchura": "1.821 mm",
+        "Altura": "1.598 mm",
+        "Batalla": "2.670 mm",
+        "Peso": "1.505 kg",
+        "Maletero": "505 l",
+        "Depósito": "51 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco ventilado",
+        "Dirección": "Cremallera, asistencia eléctrica, desmultiplicación 16",
+        "Neumáticos": "225/55 R17 97W"
+      }
+    },
+    {
+      "coches": [
+        "mercedes-benz-clase-c-320-manu"
+      ],
+      "version": "Mercedes-Benz C 320 CDI Berlina (2007)",
+      "fuente": "https://www.km77.com/coches/mercedes/clase-c/2007/berlina/estandar/c-320-cdi-berlina/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "2.987 cm³",
+        "Cilindros": "6 en V",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en cada culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "17,7 a 1",
+        "Potencia máxima": "224 CV a 3.800 rpm",
+        "Par máximo": "510 Nm a 1.600-2.800 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "250 km/h",
+        "Aceleración 0-100 km/h": "7,7 s",
+        "Consumo medio": "6,9 l/100 km (NEDC)",
+        "Emisiones de CO₂": "182 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Berlina",
+        "Puertas y plazas": "4 puertas, 5 plazas",
+        "Longitud": "4.581 mm",
+        "Anchura": "1.770 mm",
+        "Altura": "1.448 mm",
+        "Batalla": "2.760 mm",
+        "Peso": "1.700 kg",
+        "Maletero": "475 l",
+        "Depósito": "66 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado de 322 mm",
+        "Frenos traseros": "Disco ventilado de 300 mm",
+        "Dirección": "Cremallera",
+        "Neumáticos": "225/45 R17 91W"
+      }
+    },
+    {
+      "coches": [
+        "mercedes-benz-w203-c-sporcoupe-david"
+      ],
+      "version": "Mercedes-Benz C 200 K Sportcoupé (carrocería CL203)",
+      "fuente": "https://www.km77.com/coches/mercedes/clase-c/2004/sportcoupe/estandar/c-200-k-sportcoupe/datos",
+      "nota": "Carrocería, medidas y chasis del Sportcoupé. El motor de la ficha de la fuente es el 1.8 de 2004; el de este coche (M111.955) es el 2.0 anterior, así que no se muestran motor ni prestaciones.",
+      "Transmisión": {
+        "Tracción": "Trasera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Sportcoupé",
+        "Puertas y plazas": "3 puertas, 4 plazas",
+        "Longitud": "4.343 mm",
+        "Anchura": "1.728 mm",
+        "Altura": "1.406 mm",
+        "Batalla": "2.715 mm",
+        "Maletero": "310 l",
+        "Depósito": "62 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal, barra estabilizadora",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal, barra estabilizadora",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera",
+        "Neumáticos": "205/55 R16"
+      }
+    },
+    {
+      "coches": [
+        "volkswagen-golf-gti-7-5-dani",
+        "volkswagen-golf-gti-7-5-juanmilla",
+        "volkswagen-golf-7-5-gti-raymond-granados",
+        "volkswagen-golf-gti-7-5-david"
+      ],
+      "version": "Volkswagen Golf 5p GTI Performance 2.0 TSI 180 kW (245 CV) (2017-2019)",
+      "fuente": "https://www.km77.com/coches/volkswagen/golf/2017/5-puertas/gti-performance/golf-5p-gti-performance-20-tsi-180-kw-245-cv-bmt/datos",
+      "nota": "Ficha de serie del GTI Performance; la potencia de cada coche puede ser otra (versión de 230 CV o modificaciones).",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.984 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección mixta directa/indirecta",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Relación de compresión": "9,6 a 1",
+        "Potencia máxima": "245 CV (180 kW) a 5.000-6.700 rpm",
+        "Par máximo": "370 Nm a 1.600-4.300 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "250 km/h",
+        "Aceleración 0-100 km/h": "6,2 s",
+        "Consumo medio": "6,5 l/100 km (NEDC; urbano 8,6, extraurbano 5,3)",
+        "Emisiones de CO₂": "148 g/km"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.268 mm",
+        "Anchura": "1.790 mm",
+        "Altura": "1.482 mm",
+        "Batalla": "2.626 mm",
+        "Maletero": "380 l",
+        "Depósito": "50 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 340 mm",
+        "Frenos traseros": "Disco de 312 mm",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "225/40 R18 92Y"
+      }
+    },
+    {
+      "coches": [
+        "volkswagen-golf-cristian"
+      ],
+      "version": "Volkswagen Golf Style 1.5 eTSI 85 kW (116 CV) DSG (2024)",
+      "fuente": "https://www.km77.com/coches/volkswagen/golf/2024/5-puertas/estandar/golf-style-15-etsi-85-kw-115-cv-dsg/datos",
+      "Motor": {
+        "Combustible": "Gasolina (microhíbrido de 48 V)",
+        "Cilindrada": "1.498 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Potencia máxima": "116 CV (85 kW) a 5.000-6.000 rpm",
+        "Par máximo": "220 Nm a 1.500-3.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Automática de doble embrague (DSG) de 7 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "203 km/h",
+        "Aceleración 0-100 km/h": "9,9 s",
+        "Consumo medio": "5,1 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "116 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.282 mm",
+        "Anchura": "1.789 mm",
+        "Altura": "1.483 mm",
+        "Batalla": "2.620 mm",
+        "Peso": "1.332 kg",
+        "Maletero": "381 l",
+        "Depósito": "45 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "225/45 R17 91W"
+      }
+    },
+    {
+      "coches": [
+        "volkswagen-polo-nabil"
+      ],
+      "version": "Volkswagen Polo 3p 1.9 SDI 64 CV Conceptline (2002-2004)",
+      "fuente": "https://www.km77.com/coches/volkswagen/polo/2002/3-puertas/conceptline/polo-3p-19-sdi-64-cv-conceptline/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.896 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "2 por cilindro",
+        "Distribución": "Un árbol de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Relación de compresión": "19,5 a 1",
+        "Potencia máxima": "64 CV (47 kW) a 4.000 rpm",
+        "Par máximo": "125 Nm a 2.200-2.600 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 5 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "160 km/h",
+        "Aceleración 0-100 km/h": "17 s",
+        "Consumo medio": "4,7 l/100 km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "3 puertas, 5 plazas",
+        "Longitud": "3.897 mm",
+        "Anchura": "1.650 mm",
+        "Altura": "1.465 mm",
+        "Batalla": "2.460 mm",
+        "Peso": "1.085 kg",
+        "Maletero": "270 l",
+        "Depósito": "45 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Eje torsional, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 256 mm",
+        "Frenos traseros": "Tambor de 200 mm",
+        "Dirección": "Cremallera",
+        "Neumáticos": "165/70 R14 T"
+      }
+    },
+    {
+      "coches": [
+        "volkswagen-scirocco-iii-ruben"
+      ],
+      "version": "Volkswagen Scirocco 1.4 TSI 160 CV (2008-2010)",
+      "fuente": "https://www.km77.com/coches/volkswagen/scirocco/2008/estandar/estandar/scirocco-14-tsi-160-cv/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.390 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Sobrealimentación": "Turbo y compresor, con intercooler",
+        "Relación de compresión": "10 a 1",
+        "Potencia máxima": "160 CV (118 kW) a 5.800 rpm",
+        "Par máximo": "240 Nm a 1.500-4.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "218 km/h",
+        "Aceleración 0-100 km/h": "8 s",
+        "Consumo medio": "6,6 l/100 km (NEDC)",
+        "Emisiones de CO₂": "154 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "3 puertas, 4 plazas",
+        "Longitud": "4.256 mm",
+        "Anchura": "1.810 mm",
+        "Altura": "1.404 mm",
+        "Batalla": "2.578 mm",
+        "Peso": "1.346 kg",
+        "Maletero": "292 l",
+        "Depósito": "55 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 312 mm",
+        "Frenos traseros": "Disco de 253 mm",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "225/45 R17"
+      }
+    },
+    {
+      "coches": [
+        "volkswagen-scirocco-iii-ruben-2"
+      ],
+      "version": "Volkswagen Scirocco 1.4 TSI 122 CV (2008-2010)",
+      "fuente": "https://www.km77.com/coches/volkswagen/scirocco/2008/estandar/estandar/scirocco-14-tsi-122-cv/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.390 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Relación de compresión": "10 a 1",
+        "Potencia máxima": "122 CV (90 kW) a 5.000 rpm",
+        "Par máximo": "200 Nm a 1.500-4.000 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "200 km/h",
+        "Aceleración 0-100 km/h": "9,7 s",
+        "Consumo medio": "6,4 l/100 km (NEDC)",
+        "Emisiones de CO₂": "149 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Coupé",
+        "Puertas y plazas": "3 puertas, 4 plazas",
+        "Longitud": "4.256 mm",
+        "Anchura": "1.810 mm",
+        "Altura": "1.404 mm",
+        "Batalla": "2.578 mm",
+        "Peso": "1.319 kg",
+        "Maletero": "292 l",
+        "Depósito": "55 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 288 mm",
+        "Frenos traseros": "Disco de 253 mm",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "205/50 R17"
+      }
+    },
+    {
+      "coches": [
+        "audi-sline-a4-b7-francis"
+      ],
+      "version": "Audi A4 2.0 TDI 6 vel. berlina (2004-2007)",
+      "fuente": "https://www.km77.com/coches/audi/a4/2005/berlina/estandar/a4-20-tdi-6-vel/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.968 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por bomba inyector",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "18 a 1",
+        "Potencia máxima": "140 CV (103 kW) a 4.000 rpm",
+        "Par máximo": "320 Nm a 1.750-2.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "212 km/h",
+        "Aceleración 0-100 km/h": "9,7 s",
+        "Consumo medio": "5,9 l/100 km (NEDC)",
+        "Emisiones de CO₂": "158 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Berlina",
+        "Puertas y plazas": "4 puertas, 5 plazas",
+        "Longitud": "4.586 mm",
+        "Anchura": "1.772 mm",
+        "Altura": "1.427 mm",
+        "Batalla": "2.648 mm",
+        "Peso": "1.505 kg",
+        "Maletero": "460 l",
+        "Depósito": "70 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "Paralelogramo deformable, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera",
+        "Neumáticos": "205/55 R16 W"
+      }
+    },
+    {
+      "coches": [
+        "renault-megane-rs-trophy-emilio"
+      ],
+      "version": "Renault Mégane R.S. Trophy TCe 221 kW (300 CV) (2019-2020)",
+      "fuente": "https://www.km77.com/coches/renault/megane/2016/berlina/rs-trophy/megane-rs-trophy/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.798 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa",
+        "Sobrealimentación": "Turbo con intercooler",
+        "Potencia máxima": "300 CV (221 kW)",
+        "Par máximo": "400 Nm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 6 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "260 km/h",
+        "Aceleración 0-100 km/h": "5,7 s",
+        "Consumo medio": "8,2 l/100 km (WLTP combinado)",
+        "Emisiones de CO₂": "185 g/km (WLTP)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "5 puertas, 5 plazas",
+        "Longitud": "4.364 mm",
+        "Anchura": "1.875 mm",
+        "Altura": "1.435 mm",
+        "Batalla": "2.669 mm",
+        "Peso": "1.494 kg",
+        "Maletero": "384 l",
+        "Depósito": "50 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson con mangueta desacoplada, muelle helicoidal",
+        "Suspensión trasera": "Eje torsional, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 355 mm",
+        "Frenos traseros": "Disco de 290 mm",
+        "Dirección": "Cremallera, asistencia eléctrica, cuatro ruedas directrices",
+        "Neumáticos": "245/35 R19"
+      }
+    },
+    {
+      "coches": [
+        "renault-clio-carlitos"
+      ],
+      "version": "Renault Clio 3p 1.2 16v Authentique eco2 (2005-2008)",
+      "fuente": "https://www.km77.com/coches/renault/clio/2006/3-puertas/authentique/clio-3p-12-16v-authentique-eco2/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.149 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Un árbol de levas en la culata",
+        "Alimentación": "Inyección indirecta",
+        "Relación de compresión": "9,8 a 1",
+        "Potencia máxima": "75 CV (55 kW) a 5.500 rpm",
+        "Par máximo": "105 Nm a 4.250 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 5 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "167 km/h",
+        "Aceleración 0-100 km/h": "13,4 s",
+        "Consumo medio": "5,9 l/100 km (NEDC)",
+        "Emisiones de CO₂": "139 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "3 puertas, 5 plazas",
+        "Longitud": "3.986 mm",
+        "Anchura": "1.707 mm",
+        "Altura": "1.496 mm",
+        "Batalla": "2.575 mm",
+        "Peso": "1.155 kg",
+        "Maletero": "288 l",
+        "Depósito": "55 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Eje torsional, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado de 260 mm",
+        "Frenos traseros": "Tambor de 203 mm",
+        "Dirección": "Cremallera, asistencia eléctrica",
+        "Neumáticos": "165/65 R15 81T"
+      }
+    },
+    {
+      "coches": [
+        "citroen-saxo-vts-fran"
+      ],
+      "version": "Citroën Saxo 1.6i VTS 3p 8v (2001-2003)",
+      "fuente": "https://www.km77.com/coches/citroen/saxo/2000/3-puertas/vts/saxo-16i-vts-3p2/datos",
+      "Motor": {
+        "Combustible": "Gasolina",
+        "Cilindrada": "1.587 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "2 por cilindro",
+        "Distribución": "Un árbol de levas en la culata",
+        "Alimentación": "Inyección indirecta",
+        "Relación de compresión": "9,6 a 1",
+        "Potencia máxima": "98 CV (72 kW) a 5.700 rpm",
+        "Par máximo": "135 Nm a 3.500 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 5 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "193 km/h",
+        "Aceleración 0-100 km/h": "9,4 s",
+        "Consumo medio": "6,7 l/100 km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Turismo",
+        "Puertas y plazas": "3 puertas, 5 plazas",
+        "Longitud": "3.737 mm",
+        "Anchura": "1.620 mm",
+        "Altura": "1.360 mm",
+        "Batalla": "2.385 mm",
+        "Peso": "920 kg",
+        "Maletero": "280 l",
+        "Depósito": "45 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Barra de torsión",
+        "Frenos delanteros": "Disco ventilado de 247 mm",
+        "Frenos traseros": "Disco de 247 mm",
+        "Dirección": "Cremallera",
+        "Neumáticos": "185/55 R14"
+      }
+    },
+    {
+      "coches": [
+        "volvo-s40-david"
+      ],
+      "version": "Volvo S40 1.6D Kinetic (2004-2007)",
+      "fuente": "https://www.km77.com/coches/volvo/s40/2004/estandar/kinetic/s40-16d-kinetic/datos",
+      "Motor": {
+        "Combustible": "Gasóleo",
+        "Cilindrada": "1.560 cm³",
+        "Cilindros": "4 en línea",
+        "Válvulas": "4 por cilindro",
+        "Distribución": "Dos árboles de levas en la culata",
+        "Alimentación": "Inyección directa por conducto común",
+        "Sobrealimentación": "Turbo de geometría variable con intercooler",
+        "Relación de compresión": "18,3 a 1",
+        "Potencia máxima": "109 CV (80 kW) a 4.000 rpm",
+        "Par máximo": "240 Nm a 1.750 rpm"
+      },
+      "Transmisión": {
+        "Tracción": "Delantera",
+        "Caja de cambios": "Manual de 5 velocidades"
+      },
+      "Prestaciones y consumo": {
+        "Velocidad máxima": "190 km/h",
+        "Aceleración 0-100 km/h": "12 s",
+        "Consumo medio": "4,9 l/100 km (NEDC)",
+        "Emisiones de CO₂": "129 g/km (NEDC)"
+      },
+      "Dimensiones y peso": {
+        "Carrocería": "Berlina",
+        "Puertas y plazas": "4 puertas, 5 plazas",
+        "Longitud": "4.468 mm",
+        "Anchura": "1.770 mm",
+        "Altura": "1.452 mm",
+        "Batalla": "2.640 mm",
+        "Peso": "1.459 kg",
+        "Maletero": "404 l",
+        "Depósito": "55 l"
+      },
+      "Chasis": {
+        "Suspensión delantera": "McPherson, muelle helicoidal",
+        "Suspensión trasera": "Paralelogramo deformable, muelle helicoidal",
+        "Frenos delanteros": "Disco ventilado",
+        "Frenos traseros": "Disco",
+        "Dirección": "Cremallera",
+        "Neumáticos": "195/65 R15"
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+<section class="section event" id="evento" aria-labelledby="event-title">
+  <div class="container">
+    <header class="section-head reveal">
+      <p class="section-head__num">イベント</p>
+      <h2 id="event-title" class="section-head__title">Próximo <em>evento</em></h2>
+    </header>
+
+    <article class="event__card">
+      <figure class="event__poster reveal" appTilt>
+        <img src="img/evento-navidad-1100.webp" srcset="img/evento-navidad-640.webp 640w, img/evento-navidad-1100.webp 1100w" sizes="(min-width: 960px) 520px, 92vw" alt="Cartel de Feliz Navidad de Touge Spirit con un Toyota Celica decorado de reno en una gasolinera" width="1100" height="1100" loading="lazy" decoding="async">
+        <figcaption class="event__poster-tag">Diciembre 2026</figcaption>
+      </figure>
+
+      <div class="event__info reveal">
+        <span class="badge badge--amber"><span class="pulse"></span>Pendiente de autorización</span>
+        <h3 class="event__title">Navidad Touge Spirit</h3>
+        <p class="event__subtitle">Exposición de vehículos decorados con temática navideña, abierta a las familias de Almería.</p>
+        <p>Hemos enviado una propuesta formal al Ayuntamiento de Almería (Fiestas Mayores y Seguridad Ciudadana) para conseguir un espacio autorizado y delimitado, con la colaboración de la Policía Local si es posible. Esta vez no es una ruta: es compartir nuestra afición con los más pequeños.</p>
+
+        <ul class="event__plan">
+          @for (item of plan; track item.title) {
+            <li><i class="event__icon" [appIcon]="item.icon"></i><div><strong>{{ item.title }}</strong><span>{{ item.text }}</span></div></li>
+          }
+        </ul>
+
+        <ol class="timeline" aria-label="Estado de la organización">
+          @for (step of timeline; track step.text) {
+            <li [class.is-done]="step.state === 'done'" [class.is-current]="step.state === 'current'"><span>{{ step.text }}</span></li>
+          }
+        </ol>
+
+        <div class="event__ctas">
+          <a class="btn btn--primary" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel"><span>Apúntate en el Chat General</span></a>
+          <p class="event__note">Si vas a participar, que sea con compromiso real. Queremos demostrar que somos un grupo serio, responsable y organizado.</p>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>

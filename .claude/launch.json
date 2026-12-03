@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "touge-spirit", "runtimeExecutable": "node", "runtimeArgs": ["scripts/serve.mjs"], "port": 4300 },
+    { "name": "touge-spirit-dev", "runtimeExecutable": "C:/Users/rober/AppData/Roaming/fnm/node-versions/v24.23.0/installation/node.exe", "runtimeArgs": ["scripts/dev.mjs"], "port": 4200 }
+  ]
+}

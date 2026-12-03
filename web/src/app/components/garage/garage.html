@@ -1,0 +1,118 @@
+<section class="section garage" id="garaje" aria-labelledby="garage-title">
+  <div class="container">
+    <header class="section-head section-head--split reveal">
+      <div>
+        <p class="section-head__num">ガレージ</p>
+        <h2 id="garage-title" class="section-head__title">The <em>Garage</em></h2>
+      </div>
+      <div class="garage__sync">
+        <span class="sync-dot" aria-hidden="true"></span>
+        <p>Sincronizado con el canal <strong>THE GARAGE</strong> de WhatsApp<br><span>{{ syncLabel() }}</span></p>
+        @if (pass.status() === 'ready') {
+          <button class="btn btn--primary btn--sm garage__add" type="button" (click)="account.show()"><i appIcon="car-side"></i><span>{{ pass.userId() ? 'Mi garaje' : 'Añade tu coche' }}</span></button>
+        }
+      </div>
+    </header>
+
+    <div class="toolbar reveal" role="search">
+      <label class="search">
+        <span class="visually-hidden">Buscar en el garaje</span>
+        <i appIcon="magnifying-glass"></i>
+        <input type="search" placeholder="Busca marca, modelo, motor o miembro…" autocomplete="off" [value]="garage.query()" (input)="onSearch($event)">
+      </label>
+      <div class="segmented" role="radiogroup" aria-label="Origen" (keydown)="onRadioKeys($event)">
+        @for (o of origins(); track o.value) {
+          <button type="button" role="radio" [attr.aria-checked]="garage.origin() === o.value" (click)="garage.setOrigin(o.value)">{{ o.label }}</button>
+        }
+      </div>
+      <div class="toolbar__row">
+        <div class="segmented segmented--small" role="radiogroup" aria-label="Estado" (keydown)="onRadioKeys($event)">
+          @for (s of states; track s.value) {
+            <button type="button" role="radio" [attr.aria-checked]="garage.state() === s.value" (click)="garage.setState(s.value)">{{ s.label }}</button>
+          }
+        </div>
+        <label class="select">
+          <span class="visually-hidden">Ordenar</span>
+          <select [value]="garage.sort()" (change)="onSort($event)">
+            <option value="recent">Más recientes</option>
+            <option value="cv">Más potencia</option>
+            <option value="classic">Más clásicos</option>
+            <option value="brand">Marca A–Z</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="brand-chips" aria-label="Filtrar por marca">
+      @for (b of garage.brands(); track b.name) {
+        <button type="button" class="chip" [attr.aria-pressed]="garage.brand() === b.name" (click)="garage.toggleBrand(b.name)">{{ b.name }} <small>{{ b.count }}</small></button>
+      }
+    </div>
+
+    <p class="garage__count" aria-live="polite">
+      @if (garage.filtered().length) {
+        Mostrando <b>{{ garage.visible().length }}</b> de <b>{{ garage.filtered().length }}</b> {{ garage.filtered().length === 1 ? 'vehículo' : 'vehículos' }}
+      }
+    </p>
+
+    <ul class="garage__grid" #grid>
+      @for (car of garage.visible(); track car.id; let i = $index) {
+        <li class="car" [style.--i]="i % 16" [style.--c]="car.photos[0]?.color || 'var(--panel)'">
+          <button type="button" class="car__btn" (click)="openCar(car, $event)">
+            @if (car.photos[0]; as photo) {
+              <img class="car__img" [src]="url(photo, 640)" [attr.srcset]="srcset(photo)" sizes="(min-width: 1100px) 300px, (min-width: 720px) 33vw, 50vw" alt="" [width]="photo.w" [height]="photo.h" loading="lazy" decoding="async">
+            } @else {
+              <span class="car__nophoto"><small>Foto pendiente</small><span>{{ car.brand }}</span></span>
+            }
+            <span class="car__top">
+              <span class="car__tags">
+                @if (car.role) { <span class="tag tag--role">{{ car.role }}</span> }
+                @if (garage.isNew(car)) { <span class="tag tag--new">Nuevo</span> }
+                @if (car.type === 'moto') { <span class="tag tag--moto">Moto</span> }
+                <span class="tag" [class]="'tag--' + car.origin" [attr.title]="car.madeIn ? 'Fabricado en ' + car.madeIn : null">{{ originLabel[car.origin] }}</span>
+              </span>
+            </span>
+            <span class="car__body">
+              <span class="car__brand">{{ car.brand }}</span>
+              <span class="car__model">{{ car.model || car.brand }}</span>
+              <span class="car__meta">
+                @if (car.year) { <span>{{ car.year }}</span> }
+                @if (cvText(car); as cv) { <span class="cv">{{ cv }} <b>CV</b></span> }
+              </span>
+              <span class="car__owner">{{ car.owner }}@if (car.alias) { · {{ car.alias }}}</span>
+            </span>
+            <span class="car__cta">Ver ficha <i class="fa-arrow-right" appIcon="arrow-right"></i></span>
+          </button>
+        </li>
+      }
+    </ul>
+
+    @if (garage.loaded() && !garage.filtered().length) {
+      <div class="garage__empty">
+        @if (garage.error()) {
+          <p>No se ha podido cargar el garaje. Prueba a recargar la página.</p>
+        } @else {
+          <p>No hay ningún vehículo que coincida con tu búsqueda.</p>
+          <button class="btn btn--ghost btn--sm" type="button" (click)="garage.resetFilters()"><span>Quitar filtros</span></button>
+        }
+      </div>
+    }
+    <div class="garage__more">
+      @if (remaining() > 0) {
+        <button class="btn btn--ghost" type="button" (click)="more()"><span>Ver más vehículos ({{ remaining() }})</span></button>
+      }
+    </div>
+
+    <aside class="garage-cta reveal" aria-labelledby="garage-cta-title">
+      <div>
+        <p class="eyebrow">¿Tu coche aún no está?</p>
+        <h3 id="garage-cta-title">Preséntalo en THE GARAGE</h3>
+        <p>Copia la plantilla, rellénala y publícala en el canal con <strong>una sola foto</strong> en la que se vea bien el coche, preferiblemente completo. Aparecerá aquí en la siguiente sincronización.</p>
+      </div>
+      <div class="template">
+        <pre>{{ template }}</pre>
+        <button class="btn btn--primary btn--sm" type="button" (click)="copyTemplate()"><i appIcon="copy"></i><span>Copiar plantilla</span></button>
+      </div>
+    </aside>
+  </div>
+</section>

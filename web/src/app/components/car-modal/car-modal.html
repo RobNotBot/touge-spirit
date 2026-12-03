@@ -1,0 +1,168 @@
+<dialog class="car-modal" #dialog aria-labelledby="car-modal-title" (close)="onClosed()" (click)="onDialogClick($event)" (keydown)="onKey($event)">
+  @if (car(); as c) {
+    <div class="car-modal__inner">
+      <button #closeBtn class="icon-btn cm__close" type="button" aria-label="Cerrar ficha" (click)="close()"><i appIcon="xmark"></i></button>
+      <div class="cm__nav">
+        <button class="icon-btn" type="button" aria-label="Vehículo anterior" [disabled]="!nav().hasPrev" (click)="step(-1)"><i appIcon="arrow-left"></i></button>
+        <button class="icon-btn" type="button" aria-label="Vehículo siguiente" [disabled]="!nav().hasNext" (click)="step(1)"><i class="fa-arrow-right" appIcon="arrow-right"></i></button>
+      </div>
+
+      @if (photo(); as p) {
+        <div class="cm__media" [style.background]="p.color" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
+          <img class="cm__media-bg" [src]="url(p, 640)" alt="" aria-hidden="true">
+          <img class="cm__media-img" [src]="url(p, 1400)" [alt]="c.brand + ' ' + c.model + ' de ' + c.owner" [width]="p.w" [height]="p.h">
+          @if (c.photos.length > 1) {
+            <div class="cm__counter">
+              @for (ph of c.photos; track ph.src; let i = $index) {
+                <button type="button" [attr.aria-label]="'Foto ' + (i + 1)" [attr.aria-current]="i === photoIndex()" (click)="photoIndex.set(i)"></button>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="cm__media"><span class="car__nophoto"><small>Foto pendiente</small><span>{{ c.brand }}</span></span></div>
+      }
+
+      <div class="cm__info">
+        <p class="cm__brand"><span class="tag" [class]="'tag--' + c.origin">{{ originLabel[c.origin] }}</span>{{ c.brand }}</p>
+        <h2 class="cm__title" id="car-modal-title">{{ c.model || c.brand }}</h2>
+        <p class="cm__owner">{{ c.owner }}@if (c.alias) { <small>· {{ c.alias }}</small>}@if (c.role) { <span class="role-pill">{{ c.role }}</span>}</p>
+
+        <div class="cm-tabs" role="tablist" aria-label="Secciones de la ficha" (keydown)="onTabKey($event)">
+          @for (t of tabs; track t.id) {
+            <button type="button" role="tab" class="cm-tabs__tab" [id]="'cm-tab-' + t.id" [attr.aria-controls]="'cm-panel-' + t.id"
+                    [attr.aria-selected]="tab() === t.id" [attr.tabindex]="tab() === t.id ? 0 : -1" (click)="tab.set(t.id)">
+              {{ t.label }}<span class="cm-tabs__jp" aria-hidden="true">{{ t.jp }}</span>
+            </button>
+          }
+        </div>
+
+        @switch (tab()) {
+          @case ('ficha') {
+            <div class="cm-panel" role="tabpanel" id="cm-panel-ficha" aria-labelledby="cm-tab-ficha">
+              @if (cv()) {
+                <div class="power">
+                  <div class="power__head"><span>Potencia</span><strong>{{ cv() }}<small>CV</small></strong></div>
+                  <div class="power__bar" role="img" [attr.aria-label]="cv() + ' CV'"><span [style.--w]="powerPct() + '%'"></span></div>
+                </div>
+              }
+
+              <dl class="specs">
+                @for (s of specs(); track s.k; let i = $index) {
+                  <div [class.wide]="i === 1 && s.v.length > 22"><dt>{{ s.k }}</dt><dd>{{ s.v }}</dd></div>
+                }
+              </dl>
+
+              @if (c.mods.length) {
+                <p class="cm__section-title">Modificaciones</p>
+                <ul class="mods">
+                  @for (m of c.mods; track $index) { <li>{{ m }}</li> }
+                </ul>
+              } @else if (c.stock === true) {
+                <span class="stock-pill"><i appIcon="circle-check"></i> De serie</span>
+                @if (showStockNote()) { <p class="mods-text">{{ c.modsText }}</p> }
+              } @else if (c.modsText) {
+                <p class="cm__section-title">Modificaciones</p>
+                <p class="mods-text">{{ c.modsText }}</p>
+              }
+
+              @if (c.factory || c.facts?.length) {
+                <section class="trivia" aria-labelledby="trivia-title">
+                  <p class="cm__section-title" id="trivia-title">Curiosidades · 豆知識</p>
+                  @if (c.factory) {
+                    <p class="trivia__factory"><span>Fábrica</span>{{ c.factory }}</p>
+                  }
+                  @if (c.facts?.length) {
+                    <ul class="trivia__list">
+                      @for (f of c.facts; track $index) { <li>{{ f }}</li> }
+                    </ul>
+                  }
+                </section>
+              }
+
+              <div class="socials">
+                @for (s of socials(c); track s.url) {
+                  <a class="social" [href]="s.url" target="_blank" rel="noopener noreferrer"><i [appIcon]="s.icon"></i>&#64;{{ s.handle }}</a>
+                }
+              </div>
+              <p class="cm__joined">En el garaje desde el {{ joined() }}</p>
+              @if (claimable()) {
+                <button class="link-btn cm__claim" type="button" (click)="claim(c.id)"><i appIcon="user"></i>¿Es tu coche? Reclámalo para editarlo tú</button>
+              }
+            </div>
+          }
+
+          @case ('tecnica') {
+            <div class="cm-panel" role="tabpanel" id="cm-panel-tecnica" aria-labelledby="cm-tab-tecnica">
+              <p class="cm__section-title">Este coche <small>· según su dueño</small></p>
+              <dl class="tech">
+                @for (s of ownRows(); track s.k) {
+                  <div><dt>{{ s.k }}</dt><dd>{{ s.v }}</dd></div>
+                }
+              </dl>
+
+              @if (c.tech?.length) {
+                <p class="cm__section-title">El modelo</p>
+                <dl class="tech">
+                  @for (s of c.tech; track s.k) {
+                    <div><dt>{{ s.k }}</dt><dd>{{ s.v }}</dd></div>
+                  }
+                </dl>
+              }
+
+              @if (c.spec; as spec) {
+                <div class="spec-head">
+                  <p class="cm__section-title">Ficha técnica completa</p>
+                  <p class="spec-head__version">Versión de referencia: <strong>{{ spec.version }}</strong></p>
+                  @if (spec.note) { <p class="spec-head__note">{{ spec.note }}</p> }
+                </div>
+                @for (sec of spec.sections; track sec.title) {
+                  <section class="spec-sec" [attr.aria-label]="sec.title">
+                    <h3 class="spec-sec__title"><i [appIcon]="specIcon[sec.title] || 'wrench'"></i>{{ sec.title }}</h3>
+                    <dl class="tech">
+                      @for (r of sec.rows; track r.k) {
+                        <div><dt>{{ r.k }}</dt><dd>{{ r.v }}</dd></div>
+                      }
+                    </dl>
+                  </section>
+                }
+                <p class="cm__hint">Datos de serie de esa versión según <a [href]="spec.source" target="_blank" rel="noopener noreferrer">{{ sourceName(spec.source) }}</a>. El coche de cada miembro puede variar por año, equipamiento o modificaciones.</p>
+              } @else {
+                <p class="cm__hint spec-missing">Todavía no tenemos la ficha completa de esta versión. <a [href]="km77Search()" target="_blank" rel="noopener noreferrer">Buscarla en km77</a> · ¿La tienes? Pásala al grupo y la añadimos.</p>
+              }
+            </div>
+          }
+
+          @case ('mecanica') {
+            <div class="cm-panel" role="tabpanel" id="cm-panel-mecanica" aria-labelledby="cm-tab-mecanica">
+              @if (c.resources?.length) {
+                <p class="cm__section-title">Recomendado por la comunidad</p>
+                <ul class="links">
+                  @for (r of c.resources; track r.url) {
+                    <li><a [href]="r.url" target="_blank" rel="noopener noreferrer"><i [appIcon]="r.tipo === 'video' ? 'play' : 'book'"></i>{{ r.titulo }}<i class="links__ext" appIcon="external"></i></a></li>
+                  }
+                </ul>
+              }
+
+              <p class="cm__section-title">Vídeos tutoriales</p>
+              <ul class="links">
+                @for (v of videoLinks(); track v.label) {
+                  <li><a [href]="v.url" target="_blank" rel="noopener noreferrer"><i appIcon="youtube"></i>{{ v.label }}<i class="links__ext" appIcon="external"></i></a></li>
+                }
+              </ul>
+
+              <p class="cm__section-title">Manuales y comunidad</p>
+              <ul class="links">
+                @for (v of manualLinks(); track v.label) {
+                  <li><a [href]="v.url" target="_blank" rel="noopener noreferrer"><i [appIcon]="v.icon"></i>{{ v.label }}<i class="links__ext" appIcon="external"></i></a></li>
+                }
+              </ul>
+
+              <p class="cm__hint">Las búsquedas son para «{{ c.search }}». Son vídeos y webs de terceros: contrasta antes de meter mano y, si afecta a frenos, dirección o seguridad y no lo tienes claro, mejor un taller. ¿Tienes un vídeo o manual que te haya servido? Pásalo al grupo y lo añadimos aquí.</p>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  }
+</dialog>

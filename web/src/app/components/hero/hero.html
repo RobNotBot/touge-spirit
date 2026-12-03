@@ -1,0 +1,41 @@
+<section class="hero" id="inicio" aria-labelledby="hero-title">
+  <div class="hero__media" aria-hidden="true">
+    <img src="img/hero-1152.webp" srcset="img/hero-640.webp 640w, img/hero-900.webp 900w, img/hero-1152.webp 1152w" sizes="100vw" alt="" width="1152" height="1440" fetchpriority="high">
+  </div>
+  <div class="hero__speedlines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="hero__kanji" aria-hidden="true">
+    <span class="hero__kanji-big">峠</span>
+    <span class="hero__kanji-small">トウゲ・スピリット</span>
+  </div>
+
+  <div class="hero__content container">
+    <p class="eyebrow hero__eyebrow"><span class="dot"></span>Comunidad del motor · Almería</p>
+    <h1 id="hero-title" class="hero__title">
+      <img src="img/logo-full.webp" srcset="img/logo-full-640.webp 640w, img/logo-full.webp 900w" sizes="(min-width: 1360px) 620px, 46vw" alt="Touge Spirit — Almería Motor Club" width="900" height="472">
+    </h1>
+    <p class="hero__tagline">「 峠 」 The road connects us</p>
+    <p class="hero__lead">Rutas por las carreteras de Almería, quedadas y una comunidad que comparte una misma pasión por el motor. Da igual la marca o la potencia: aquí se viene a disfrutar.</p>
+    <div class="hero__ctas">
+      <a class="btn btn--primary" href="#garaje"><span>Explorar el garaje</span><i class="fa-arrow-right" appIcon="arrow-right"></i></a>
+      <a class="btn btn--ghost" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel"><span>Únete a la comunidad</span></a>
+    </div>
+  </div>
+
+  <dl class="hero__stats container">
+    @for (stat of stats; track stat.key) {
+      <div class="stat"><dt>{{ stat.label }}</dt><dd>{{ shown()[stat.key] }}</dd></div>
+    }
+  </dl>
+  <a class="hero__scroll" href="#evento" aria-label="Bajar a la siguiente sección"><span></span></a>
+</section>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee__track">
+    @for (round of [1, 2]; track round) {
+      @for (motto of mottos; track motto; let last = $last) {
+        <span>{{ motto }}</span>
+        @if (last) { <i>峠</i> } @else { <b class="marquee__sep"></b> }
+      }
+    }
+  </div>
+</div>

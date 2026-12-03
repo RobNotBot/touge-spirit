@@ -1,0 +1,27 @@
+<div class="plate-tool">
+  <p class="plate-tool__help"><strong>Tapa la matrícula.</strong> Arrastra el dedo o el ratón para dibujar un recuadro sobre cada matrícula que se vea. Se difumina aquí mismo, en tu dispositivo: la foto original no se sube.</p>
+  <div class="plate-tool__stage" (pointerdown)="onDown($event)" (pointermove)="onMove($event)" (pointerup)="onUp()" (pointercancel)="onUp()">
+    <canvas #canvas aria-label="Foto: dibuja un recuadro sobre la matrícula"></canvas>
+    @for (b of boxes(); track $index) {
+      <span class="plate-tool__box is-done" [style.left]="pct(b.x)" [style.top]="pct(b.y)" [style.width]="pct(b.w)" [style.height]="pct(b.h)"></span>
+    }
+    @if (draft(); as d) {
+      <span class="plate-tool__box" [style.left]="pct(d.x)" [style.top]="pct(d.y)" [style.width]="pct(d.w)" [style.height]="pct(d.h)"></span>
+    }
+    @if (!ready() && !error()) { <p class="plate-tool__loading" role="status">Abriendo foto…</p> }
+  </div>
+  @if (error(); as e) { <p class="pass-msg" role="alert">{{ e }}</p> }
+  <div class="plate-tool__foot">
+    <span class="plate-tool__count">
+      @if (boxes().length) { {{ boxes().length }} {{ boxes().length === 1 ? 'zona tapada' : 'zonas tapadas' }}
+        <button class="link-btn" type="button" (click)="undo()">Deshacer</button>
+      } @else {
+        <label class="switch"><input type="checkbox" [checked]="noPlate()" (change)="noPlate.set($any($event.target).checked)"><span>En esta foto no se ve ninguna matrícula</span></label>
+      }
+    </span>
+    <span class="plate-tool__actions">
+      <button class="btn btn--ghost btn--sm" type="button" (click)="cancel.emit()"><span>Descartar</span></button>
+      <button class="btn btn--primary btn--sm" type="button" [disabled]="!ready() || busy() || (!boxes().length && !noPlate())" (click)="confirm()"><span>{{ busy() ? 'Preparando…' : 'Usar foto' }}</span></button>
+    </span>
+  </div>
+</div>

@@ -1,0 +1,866 @@
+{
+  "_ayuda": "Fábrica y curiosidades por modelo; salen en la ficha de cada coche. 'marca' tal y como aparece en la web; 'modelo' es una expresión regular sobre 'modelo + motor' en minúsculas, sin tildes ni símbolos (\"MX-5 NB\" → \"mx 5 nb\"); 'desde'/'hasta' limitan por año. Se aplican TODAS las reglas que encajan, en orden: la fábrica es la de la primera que la tenga. Para un coche concreto se puede poner 'factory' o 'facts' en data/garage.overrides.json. Opcional: 'busqueda' (nombre para buscar vídeos y manuales; gana la primera regla que lo tenga), 'tecnica' (datos de la ficha técnica; de cada dato gana la primera regla que lo tenga) y 'recursos' (enlaces útiles elegidos a mano: [{\"titulo\": …, \"url\": …, \"tipo\": \"video\" | \"manual\" | \"web\"}]).",
+  "reglas": [
+    {
+      "marca": "Hyundai",
+      "modelo": "\\bi20 n\\b",
+      "fabrica": "Hyundai Assan Otomotiv Sanayi, en İzmit (Turquía)",
+      "curiosidades": [
+        "Su desarrollo y puesta a punto se hicieron en el centro de pruebas de Hyundai en Nürburgring (Alemania).",
+        "La «N» viene de Namyang, el centro de I+D de Hyundai en Corea, y de Nürburgring.",
+        "Su 1.6 T-GDi usa CVVD, un sistema que varía de forma continua cuánto tiempo están abiertas las válvulas."
+      ],
+      "busqueda": "Hyundai i20 N",
+      "tecnica": {
+        "Generación": "i20 de 3ª generación (BC3), 2021–2024",
+        "Carrocería": "Compacto de 5 puertas",
+        "Tracción": "Delantera",
+        "Cambio": "Manual de 6 velocidades"
+      }
+    },
+    {
+      "marca": "Hyundai",
+      "modelo": "\\bi30 n\\b",
+      "fabrica": "Hyundai Motor Manufacturing Czech, en Nošovice (Chequia)",
+      "curiosidades": [
+        "Fue el primer modelo de la división N (2017), dirigida por Albert Biermann, que venía de BMW M.",
+        "La «N» viene de Namyang, el centro de I+D de Hyundai en Corea, y de Nürburgring, donde se puso a punto."
+      ],
+      "busqueda": "Hyundai i30 N",
+      "tecnica": {
+        "Generación": "i30 de 3ª generación (PD), 2017–",
+        "Carrocería": "Compacto de 5 puertas o Fastback",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Hyundai",
+      "modelo": "\\bix35\\b",
+      "fabrica": "Hyundai Motor Manufacturing Czech, en Nošovice (Chequia)",
+      "curiosidades": [
+        "Fuera de Europa se vendía como Hyundai Tucson."
+      ],
+      "busqueda": "Hyundai ix35",
+      "tecnica": {
+        "Generación": "LM, 2009–2015",
+        "Carrocería": "SUV compacto",
+        "Tracción": "Delantera o total"
+      }
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "\\bgr yaris\\b",
+      "fabrica": "GR Factory, en la planta de Motomachi, Toyota City (Japón)",
+      "curiosidades": [
+        "Nació como base de homologación de Toyota para el Mundial de Rallies.",
+        "Su G16E-GTS es uno de los tres cilindros más potentes fabricados en serie.",
+        "La tracción total GR-Four permite elegir cómo se reparte la fuerza entre los ejes."
+      ],
+      "busqueda": "Toyota GR Yaris",
+      "tecnica": {
+        "Generación": "GR Yaris (GXPA16), 2020–",
+        "Carrocería": "Compacto de 3 puertas",
+        "Tracción": "Total (GR-Four)"
+      }
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "\\byaris\\b.*\\b(hybrid|e cvt)\\b",
+      "fabrica": "Toyota Motor Manufacturing France, en Onnaing-Valenciennes (Francia)",
+      "curiosidades": [
+        "La cuarta generación (2020) fue Coche del Año en Europa 2021.",
+        "Estrenó la plataforma GA-B de Toyota, la misma que usa el GR Yaris."
+      ],
+      "busqueda": "Toyota Yaris hybrid 2020",
+      "tecnica": {
+        "Generación": "4ª generación (XP210), 2020–",
+        "Carrocería": "Utilitario de 5 puertas",
+        "Tracción": "Delantera",
+        "Combustible": "Híbrido (gasolina y eléctrico)"
+      }
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "^(?!.*\\bgr yaris\\b)(?!.*\\b(hybrid|e cvt)\\b).*\\byaris\\b",
+      "desde": 2011,
+      "hasta": 2020,
+      "busqueda": "Toyota Yaris 2011-2020",
+      "tecnica": {
+        "Generación": "3ª generación (XP130), 2011–2020",
+        "Carrocería": "Utilitario de 3 o 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "^(?!.*\\bgr yaris\\b).*\\byaris\\b",
+      "fabrica": "Toyota Motor Manufacturing France, en Onnaing-Valenciennes (Francia)",
+      "curiosidades": [
+        "Toyota fabrica el Yaris europeo en Valenciennes desde 2001."
+      ]
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "\\bcelica\\b.*\\bt23",
+      "curiosidades": [
+        "Fue la última generación del Celica: se dejó de fabricar en 2006.",
+        "Su diseño salió de Calty, el estudio de diseño de Toyota en California.",
+        "La versión más potente montaba el 2ZZ-GE de 190 CV, desarrollado junto a Yamaha."
+      ],
+      "busqueda": "Toyota Celica T23",
+      "tecnica": {
+        "Generación": "7ª generación (T230), 1999–2006",
+        "Carrocería": "Coupé de 3 puertas (liftback)",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "\\bcelica\\b.*\\bat200\\b",
+      "curiosidades": [
+        "El Celica GT-Four (ST205) de esta generación era el coche de Toyota en el Mundial de Rallies.",
+        "En 1995 Toyota fue excluida del Mundial por un sistema ilegal que burlaba la brida del turbo."
+      ],
+      "busqueda": "Toyota Celica T200",
+      "tecnica": {
+        "Generación": "6ª generación (T200), 1993–1999",
+        "Carrocería": "Coupé de 3 puertas (liftback)",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "\\bcelica\\b.*\\bat160\\b",
+      "curiosidades": [
+        "Fue el primer Celica con tracción delantera (1985).",
+        "Su 4A-GE de 1.6 litros y 16 válvulas es el mismo motor del mítico AE86."
+      ],
+      "busqueda": "Toyota Celica AT160",
+      "tecnica": {
+        "Generación": "4ª generación (T160), 1985–1989",
+        "Carrocería": "Coupé de 3 puertas (liftback)",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "\\bpaseo\\b",
+      "curiosidades": [
+        "Deriva del Toyota Tercel.",
+        "En Japón se vendía como Toyota Cynos."
+      ],
+      "busqueda": "Toyota Paseo",
+      "tecnica": {
+        "Generación": "1991–1999",
+        "Carrocería": "Coupé compacto",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Lexus",
+      "modelo": "\\bis ?200\\b",
+      "curiosidades": [
+        "En Japón se vendía como Toyota Altezza.",
+        "Su cuadro de instrumentos imita la esfera de un reloj cronógrafo.",
+        "El 1G-FE es un seis cilindros en línea de 2.0 litros, con propulsión trasera."
+      ],
+      "busqueda": "Lexus IS200",
+      "tecnica": {
+        "Generación": "1ª generación (XE10), 1998–2005",
+        "Carrocería": "Berlina",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Mazda",
+      "modelo": "\\bmx ?5\\b",
+      "fabrica": "Planta de Ujina, en Hiroshima (Japón)",
+      "curiosidades": [
+        "Tiene el récord Guinness de biplaza descapotable más vendido de la historia."
+      ]
+    },
+    {
+      "marca": "Mazda",
+      "modelo": "\\bmx ?5\\b.*\\bnd\\d?\\b",
+      "curiosidades": [
+        "La generación ND fue Coche Mundial del Año 2016.",
+        "La versión roadster de la ND pesa en torno a 1.000 kg, menos que los roadster NB y NC."
+      ],
+      "busqueda": "Mazda MX-5 ND",
+      "tecnica": {
+        "Generación": "4ª generación (ND), 2015–",
+        "Carrocería": "Roadster biplaza (o RF, con techo duro retráctil)",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Mazda",
+      "modelo": "\\bmx ?5\\b.*\\bnb\\d?\\b",
+      "curiosidades": [
+        "El NB (1998) cambió los faros escamoteables del primer MX-5 por faros fijos.",
+        "En Japón se vende como Mazda Roadster."
+      ],
+      "busqueda": "Mazda MX-5 NB",
+      "tecnica": {
+        "Generación": "2ª generación (NB), 1998–2005",
+        "Carrocería": "Roadster biplaza",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Mazda",
+      "modelo": "\\bmx ?3\\b",
+      "curiosidades": [
+        "En Japón se vendía como Eunos Presso y Autozam AZ-3.",
+        "La versión más potente usaba el K8, un V6 de solo 1.8 litros, de los más pequeños fabricados en serie."
+      ],
+      "busqueda": "Mazda MX-3",
+      "tecnica": {
+        "Generación": "EC, 1991–1998",
+        "Carrocería": "Coupé compacto",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Mazda",
+      "modelo": "\\brx ?7\\b",
+      "fabrica": "Hiroshima (Japón)",
+      "curiosidades": [
+        "Su motor rotativo 13B-REW, de 1.3 litros, lleva dos turbos secuenciales.",
+        "Mazda ganó las 24 Horas de Le Mans de 1991 con el 787B, el único motor rotativo que lo ha conseguido."
+      ],
+      "busqueda": "Mazda RX-7 FD",
+      "tecnica": {
+        "Generación": "3ª generación (FD3S), 1992–2002",
+        "Carrocería": "Coupé 2+2",
+        "Tracción": "Trasera",
+        "Motor rotativo": "Wankel biturbo (13B-REW)"
+      }
+    },
+    {
+      "marca": "Mazda",
+      "modelo": "^3\\b",
+      "curiosidades": [
+        "La generación actual (2019) fue Diseño Mundial del Año 2020."
+      ],
+      "busqueda": "Mazda 3 2019",
+      "tecnica": {
+        "Generación": "4ª generación (BP), 2019–",
+        "Carrocería": "Compacto de 5 puertas o sedán",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Mazda",
+      "modelo": "^2\\b",
+      "curiosidades": [
+        "El Mazda2 de esta generación (DJ) fue Coche Mundial del Año 2015."
+      ],
+      "busqueda": "Mazda 2",
+      "tecnica": {
+        "Generación": "DJ, 2014–",
+        "Carrocería": "Utilitario de 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Honda",
+      "modelo": "\\bcivic\\b.*\\bfk[4-8]\\b",
+      "busqueda": "Honda Civic 10 generacion",
+      "tecnica": {
+        "Generación": "10ª generación, 2017–2021",
+        "Carrocería": "Compacto de 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Honda",
+      "modelo": "\\bcivic\\b.*\\b(fk|fn|ep)\\d",
+      "fabrica": "Honda of the UK Manufacturing, en Swindon (Reino Unido)",
+      "curiosidades": [
+        "Fue de los últimos Honda fabricados en Swindon: la planta cerró en 2021."
+      ]
+    },
+    {
+      "marca": "Honda",
+      "modelo": "\\bcivic\\b.*\\bek\\d?\\b",
+      "curiosidades": [
+        "Esta generación (1995–2000) lleva suspensión de doble triángulo en las cuatro ruedas.",
+        "El EK9 (1997) fue el primer Civic Type R, con el B16B de 185 CV."
+      ],
+      "busqueda": "Honda Civic EK",
+      "tecnica": {
+        "Generación": "6ª generación (EK), 1995–2000",
+        "Carrocería": "Compacto de 3 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Honda",
+      "modelo": "\\bprelude\\b",
+      "curiosidades": [
+        "La versión Type SH estrenó el ATTS, que repartía la fuerza entre las ruedas delanteras para girar mejor.",
+        "Honda recuperó el nombre Prelude en 2025 con un coupé híbrido."
+      ],
+      "busqueda": "Honda Prelude BB",
+      "tecnica": {
+        "Generación": "5ª generación (BB), 1996–2001",
+        "Carrocería": "Coupé 2+2",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Honda",
+      "modelo": "\\bs ?2000\\b",
+      "curiosidades": [
+        "Honda lo lanzó en 1999 para celebrar su 50 aniversario.",
+        "Su F20C de 2.0 litros (AP1) gira a 9.000 rpm y da más de 120 CV por litro sin turbo."
+      ],
+      "busqueda": "Honda S2000",
+      "tecnica": {
+        "Generación": "AP1 / AP2, 1999–2009",
+        "Carrocería": "Roadster biplaza",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Nissan",
+      "modelo": "\\bjuke\\b",
+      "fabrica": "Nissan Motor Manufacturing UK, en Sunderland (Reino Unido)",
+      "curiosidades": [
+        "La segunda generación (2019) usa la plataforma CMF-B, la misma que el Renault Clio V."
+      ],
+      "busqueda": "Nissan Juke 2020",
+      "tecnica": {
+        "Generación": "2ª generación (F16), 2019–",
+        "Carrocería": "SUV urbano",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Nissan",
+      "modelo": "\\b350 ?z\\b",
+      "fabrica": "Planta de Tochigi (Japón)",
+      "curiosidades": [
+        "Recuperó la saga Z en 2002, después de la retirada del 300ZX.",
+        "Comparte plataforma (FM) con el Nissan Skyline V35 / Infiniti G35."
+      ],
+      "busqueda": "Nissan 350Z",
+      "tecnica": {
+        "Generación": "Z33, 2002–2009",
+        "Carrocería": "Coupé biplaza (o roadster)",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Nissan",
+      "modelo": "\\b370 ?z\\b",
+      "fabrica": "Planta de Tochigi (Japón)",
+      "curiosidades": [
+        "Fue el primer coche de serie con cambio manual que iguala solo las revoluciones al reducir (SynchroRev Match).",
+        "El Nismo lleva el V6 VQ37VHR a 344 CV."
+      ],
+      "busqueda": "Nissan 370Z",
+      "tecnica": {
+        "Generación": "Z34, 2009–2020",
+        "Carrocería": "Coupé biplaza (o roadster)",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Yamaha",
+      "modelo": "\\bfazer\\b",
+      "curiosidades": [
+        "Su motor de 600 cc deriva del de la deportiva YZF600R Thundercat."
+      ],
+      "busqueda": "Yamaha Fazer 600",
+      "tecnica": {
+        "Generación": "FZS600, 1998–2003",
+        "Tipo": "Naked con semicarenado",
+        "Transmisión final": "Cadena"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\bm3\\b.*\\bs54\\b|\\be46 m3\\b",
+      "fabrica": "Planta de Ratisbona (Alemania)",
+      "curiosidades": [
+        "Su S54 de 3.2 litros da 343 CV sin turbo: más de 100 CV por litro."
+      ],
+      "busqueda": "BMW E46 M3",
+      "tecnica": {
+        "Generación": "Serie 3 E46, 1998–2006 (M3: 2000–2006)",
+        "Carrocería": "Coupé o cabrio",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\b(3?\\d0x[id]|\\d{3}x[id])\\b",
+      "tecnica": {
+        "Tracción": "Total"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\b330cd\\b",
+      "curiosidades": [
+        "El 330Cd (2003) fue el primer coupé diésel de BMW."
+      ],
+      "tecnica": {
+        "Carrocería": "Coupé"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\be46 compact\\b",
+      "curiosidades": [
+        "El Compact es la versión de tres puertas y trasera recortada del E46."
+      ],
+      "busqueda": "BMW E46 Compact",
+      "tecnica": {
+        "Carrocería": "Compacto de 3 puertas"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\be46\\b|\\b3[0-3]0c[id]\\b",
+      "fabrica": "Múnich y Ratisbona (Alemania), entre otras plantas",
+      "curiosidades": [
+        "Del Serie 3 E46 (1998–2006) se fabricaron más de 3 millones de unidades."
+      ],
+      "busqueda": "BMW E46",
+      "tecnica": {
+        "Generación": "Serie 3 E46, 1998–2006",
+        "Carrocería": "Berlina, Touring, Coupé, Cabrio o Compact",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\be92\\b",
+      "fabrica": "Planta de Ratisbona (Alemania)",
+      "curiosidades": [
+        "El M3 de esta generación (E92) es el único M3 con motor V8."
+      ],
+      "busqueda": "BMW E92",
+      "tecnica": {
+        "Generación": "Serie 3 Coupé E92, 2006–2013",
+        "Carrocería": "Coupé",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\be39\\b",
+      "fabrica": "Planta de Dingolfing (Alemania)",
+      "curiosidades": [
+        "El M5 de esta generación (E39) fue el primer M5 con motor V8, de 400 CV."
+      ],
+      "busqueda": "BMW E39",
+      "tecnica": {
+        "Generación": "Serie 5 E39, 1995–2003",
+        "Carrocería": "Berlina o Touring",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\bf36\\b",
+      "fabrica": "Planta de Múnich (Alemania)",
+      "curiosidades": [
+        "Es el Serie 4 Gran Coupé: un coupé de cuatro puertas con portón trasero."
+      ],
+      "busqueda": "BMW F36 Serie 4 Gran Coupe",
+      "tecnica": {
+        "Generación": "Serie 4 Gran Coupé F36, 2014–2021",
+        "Carrocería": "Coupé de 4 puertas con portón",
+        "Tracción": "Trasera (o total xDrive)"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\b4[1-4]0[id]\\b",
+      "desde": 2020,
+      "fabrica": "Planta de Dingolfing (Alemania)",
+      "curiosidades": [
+        "Su gran parrilla de doble riñón vertical se inspira en clásicos de BMW como el 328 de los años 30."
+      ],
+      "busqueda": "BMW G22 Serie 4",
+      "tecnica": {
+        "Generación": "Serie 4 Coupé G22, 2020–",
+        "Carrocería": "Coupé",
+        "Tracción": "Trasera (o total xDrive)"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\b1[1-4]\\d[di]\\b|\\bserie 1\\b",
+      "desde": 2019,
+      "fabrica": "Leipzig y Ratisbona (Alemania)",
+      "curiosidades": [
+        "Con esta generación (F40, 2019) el Serie 1 pasó a tracción delantera."
+      ],
+      "busqueda": "BMW Serie 1 F40",
+      "tecnica": {
+        "Generación": "Serie 1 F40, 2019–",
+        "Carrocería": "Compacto de 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\b1[1-4]\\d[di]\\b|\\bserie 1\\b",
+      "hasta": 2018,
+      "fabrica": "Leipzig y Ratisbona (Alemania)",
+      "curiosidades": [
+        "Hasta 2019 fue el único compacto de su categoría con propulsión trasera."
+      ],
+      "busqueda": "BMW Serie 1",
+      "tecnica": {
+        "Generación": "Serie 1, 2004–2019 (E8x / F2x)",
+        "Carrocería": "Compacto",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "BMW",
+      "modelo": "\\bx1\\b",
+      "desde": 2015,
+      "hasta": 2022,
+      "fabrica": "Ratisbona (Alemania) y VDL Nedcar, en Born (Países Bajos)",
+      "curiosidades": [
+        "Esta generación (F48, 2015) fue el primer X1 con base de tracción delantera."
+      ],
+      "busqueda": "BMW X1 F48",
+      "tecnica": {
+        "Generación": "X1 F48, 2015–2022",
+        "Carrocería": "SUV compacto",
+        "Tracción": "Delantera (sDrive) o total (xDrive)"
+      }
+    },
+    {
+      "marca": "Mercedes-Benz",
+      "modelo": "\\bsportcoupe\\b|\\bkompressor\\b|\\bw203\\b",
+      "fabrica": "Planta de Bremen (Alemania)",
+      "curiosidades": [
+        "El Sportcoupé (2001) fue el primer Clase C con carrocería de tres puertas y portón.",
+        "En 2008 se renovó como Mercedes CLC y su fabricación pasó a Juiz de Fora (Brasil)."
+      ],
+      "busqueda": "Mercedes C200 Kompressor W203 Sportcoupe",
+      "tecnica": {
+        "Generación": "Clase C Sportcoupé (CL203), 2001–2008",
+        "Carrocería": "Coupé de 3 puertas con portón",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Mercedes-Benz",
+      "modelo": "\\bclase c\\b|\\bc ?\\d{3}\\b",
+      "desde": 2007,
+      "hasta": 2013,
+      "busqueda": "Mercedes Clase C W204",
+      "tecnica": {
+        "Generación": "Clase C W204, 2007–2014",
+        "Carrocería": "Berlina, Estate o Coupé"
+      }
+    },
+    {
+      "marca": "Mercedes-Benz",
+      "modelo": "\\bclase c\\b|\\bc ?\\d{3}\\b",
+      "fabrica": "Planta de Bremen (Alemania), entre otras",
+      "curiosidades": [
+        "La Clase C nació en 1993 como sucesora del Mercedes 190."
+      ],
+      "tecnica": {
+        "Tracción": "Trasera (o total 4MATIC)"
+      }
+    },
+    {
+      "marca": "Volkswagen",
+      "modelo": "\\bgolf\\b.*\\bgti\\b|\\bgti\\b.*\\bgolf\\b",
+      "fabrica": "Planta de Wolfsburgo (Alemania)",
+      "curiosidades": [
+        "Conserva la tapicería de cuadros y el pomo con forma de pelota de golf del primer GTI, de 1976."
+      ]
+    },
+    {
+      "marca": "Volkswagen",
+      "modelo": "\\bgolf\\b.*\\b(mk ?7|7 5|vii)\\b|\\bgolf mk7",
+      "fabrica": "Planta de Wolfsburgo (Alemania)",
+      "curiosidades": [
+        "El Golf VII fue Coche del Año en Europa y Coche Mundial del Año en 2013."
+      ],
+      "busqueda": "Volkswagen Golf 7",
+      "tecnica": {
+        "Generación": "Golf VII (Mk7 / 7.5), 2012–2020",
+        "Carrocería": "Compacto de 3 o 5 puertas",
+        "Tracción": "Delantera (el Golf R, total)"
+      }
+    },
+    {
+      "marca": "Volkswagen",
+      "modelo": "\\bgolf\\b",
+      "desde": 2020,
+      "fabrica": "Planta de Wolfsburgo (Alemania)",
+      "curiosidades": [
+        "El Golf cumplió 50 años en 2024: el primero se presentó en 1974."
+      ],
+      "busqueda": "Volkswagen Golf 8",
+      "tecnica": {
+        "Generación": "Golf VIII, 2019–",
+        "Carrocería": "Compacto de 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Volkswagen",
+      "modelo": "\\bpolo\\b",
+      "desde": 2002,
+      "hasta": 2009,
+      "busqueda": "Volkswagen Polo 9N",
+      "tecnica": {
+        "Generación": "Polo IV (9N), 2001–2009",
+        "Carrocería": "Utilitario de 3 o 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Volkswagen",
+      "modelo": "\\bpolo\\b",
+      "fabrica": "Volkswagen Navarra, en Landaben (Pamplona)",
+      "curiosidades": [
+        "Volkswagen fabrica el Polo en Pamplona desde 1984."
+      ]
+    },
+    {
+      "marca": "Volkswagen",
+      "modelo": "sdi\\b",
+      "curiosidades": [
+        "El 1.9 SDI es un diésel atmosférico, sin turbo."
+      ]
+    },
+    {
+      "marca": "Volkswagen",
+      "modelo": "\\bscirocco\\b",
+      "fabrica": "Volkswagen Autoeuropa, en Palmela (Portugal)",
+      "curiosidades": [
+        "Recuperó en 2008 el nombre Scirocco, que no se usaba desde 1992."
+      ],
+      "busqueda": "Volkswagen Scirocco 3",
+      "tecnica": {
+        "Generación": "Scirocco III, 2008–2017",
+        "Carrocería": "Coupé de 3 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "SEAT",
+      "modelo": "\\bleon\\b",
+      "desde": 2005,
+      "hasta": 2012,
+      "fabrica": "Planta de Martorell (Barcelona)",
+      "curiosidades": [
+        "Lo diseñó Walter de Silva, con las manillas de las puertas traseras escondidas junto a la ventanilla."
+      ],
+      "busqueda": "SEAT Leon 1P",
+      "tecnica": {
+        "Generación": "León II (1P), 2005–2012",
+        "Carrocería": "Compacto de 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Renault",
+      "modelo": "\\bmegane\\b.*\\brs\\b",
+      "fabrica": "Factoría de Renault en Palencia (España)",
+      "curiosidades": [
+        "Lleva el sistema 4Control de cuatro ruedas directrices.",
+        "El Trophy-R batió en 2019 el récord de Nürburgring para coches de tracción delantera (7:40.1)."
+      ],
+      "busqueda": "Renault Megane RS 4",
+      "tecnica": {
+        "Generación": "Mégane IV R.S., 2017–2023",
+        "Carrocería": "Compacto de 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Renault",
+      "modelo": "\\bclio\\b",
+      "curiosidades": [
+        "El Clio ha sido dos veces Coche del Año en Europa (1991 y 2006)."
+      ],
+      "tecnica": {
+        "Carrocería": "Utilitario",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Citroën",
+      "modelo": "\\bsaxo\\b",
+      "curiosidades": [
+        "Sébastien Loeb ganó el Mundial Junior de Rallies de 2001 con un Saxo S1600."
+      ],
+      "busqueda": "Citroen Saxo",
+      "tecnica": {
+        "Generación": "1996–2004",
+        "Carrocería": "Utilitario de 3 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Opel",
+      "modelo": "\\bcorsa\\b",
+      "desde": 2000,
+      "hasta": 2006,
+      "busqueda": "Opel Corsa C",
+      "tecnica": {
+        "Generación": "Corsa C, 2000–2006"
+      }
+    },
+    {
+      "marca": "Opel",
+      "modelo": "\\bcorsa\\b",
+      "hasta": 2019,
+      "fabrica": "Figueruelas (Zaragoza) y Eisenach (Alemania)",
+      "curiosidades": [
+        "La planta de Figueruelas fabrica el Corsa desde 1982."
+      ],
+      "tecnica": {
+        "Carrocería": "Utilitario",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Volvo",
+      "modelo": "\\bs40\\b",
+      "desde": 2004,
+      "fabrica": "Volvo Cars Gent (Bélgica)",
+      "curiosidades": [
+        "Comparte plataforma con el Ford Focus II y el Mazda3 de su época."
+      ],
+      "busqueda": "Volvo S40 2",
+      "tecnica": {
+        "Generación": "S40 II, 2004–2012",
+        "Carrocería": "Berlina",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Volvo",
+      "modelo": "hdi\\b",
+      "curiosidades": [
+        "Su 1.6 diésel es un motor desarrollado por PSA (Peugeot-Citroën) y Ford."
+      ]
+    },
+    {
+      "marca": "Ford",
+      "modelo": "\\bfocus\\b.*\\bst\\b",
+      "desde": 2012,
+      "hasta": 2018,
+      "fabrica": "Planta de Saarlouis (Alemania)",
+      "curiosidades": [
+        "Fue el primer Focus ST que se vendió en todo el mundo, incluido Estados Unidos.",
+        "Su 2.0 EcoBoost da 250 CV de serie."
+      ],
+      "busqueda": "Ford Focus ST mk3",
+      "tecnica": {
+        "Generación": "Focus III ST, 2012–2018",
+        "Carrocería": "Compacto de 5 puertas (o familiar)",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Ford",
+      "modelo": "\\bfiesta\\b",
+      "hasta": 2008,
+      "fabrica": "Colonia (Alemania) y Almussafes (Valencia)",
+      "curiosidades": [
+        "La planta de Almussafes se construyó en 1976 para fabricar el primer Fiesta."
+      ],
+      "busqueda": "Ford Fiesta 2002-2008",
+      "tecnica": {
+        "Generación": "Fiesta 2002–2008",
+        "Carrocería": "Utilitario de 3 o 5 puertas",
+        "Tracción": "Delantera"
+      }
+    },
+    {
+      "marca": "Ford",
+      "modelo": "\\bmustang\\b",
+      "desde": 2005,
+      "hasta": 2014,
+      "fabrica": "Flat Rock Assembly, en Michigan (EE. UU.)",
+      "curiosidades": [
+        "Su diseño retro recupera el del Mustang de los años 60.",
+        "La planta de Flat Rock la compartían entonces Ford y Mazda."
+      ],
+      "busqueda": "Ford Mustang S197",
+      "tecnica": {
+        "Generación": "S197, 2005–2014",
+        "Carrocería": "Coupé (o descapotable)",
+        "Tracción": "Trasera"
+      }
+    },
+    {
+      "marca": "Jeep",
+      "modelo": "\\bgrand cherokee\\b",
+      "hasta": 2004,
+      "fabrica": "Magna Steyr, en Graz (Austria), para el mercado europeo",
+      "curiosidades": [
+        "Su 2.7 CRD de cinco cilindros es un motor Mercedes-Benz, de la época de DaimlerChrysler.",
+        "Esta generación (WJ) estrenó la tracción total Quadra-Drive."
+      ],
+      "busqueda": "Jeep Grand Cherokee WJ 2.7 CRD",
+      "tecnica": {
+        "Generación": "WJ, 1999–2004",
+        "Carrocería": "SUV / todoterreno",
+        "Tracción": "Total",
+        "Combustible": "Diésel"
+      }
+    },
+    {
+      "marca": "Audi",
+      "modelo": "\\ba4\\b.*\\bb7\\b",
+      "fabrica": "Ingolstadt y Neckarsulm (Alemania)",
+      "curiosidades": [
+        "Sobre esta generación nació el RS4 B7, con un V8 4.2 que giraba hasta 8.250 rpm."
+      ],
+      "busqueda": "Audi A4 B7",
+      "tecnica": {
+        "Generación": "A4 B7, 2004–2008",
+        "Carrocería": "Berlina, Avant o Cabrio",
+        "Tracción": "Delantera o total (quattro)"
+      }
+    },
+    {
+      "marca": "Audi",
+      "modelo": "\\ba3\\b",
+      "desde": 2012,
+      "hasta": 2020,
+      "fabrica": "Planta de Ingolstadt (Alemania)",
+      "curiosidades": [
+        "El A3 8V (2012) fue el primer coche sobre la plataforma MQB del grupo Volkswagen."
+      ],
+      "busqueda": "Audi A3 8V",
+      "tecnica": {
+        "Generación": "A3 8V, 2012–2020",
+        "Carrocería": "Compacto (3 o 5 puertas, sedán o cabrio)",
+        "Tracción": "Delantera o total (quattro)"
+      }
+    },
+    {
+      "marca": "Tiger",
+      "modelo": "\\bsuper six\\b",
+      "curiosidades": [
+        "Tiger Racing es un pequeño fabricante británico de deportivos ligeros que se montan como coche kit."
+      ],
+      "busqueda": "Tiger Super Six",
+      "tecnica": {
+        "Carrocería": "Roadster biplaza ligero (coche kit)",
+        "Tracción": "Trasera"
+      }
+    }
+  ]
+}

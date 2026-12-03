@@ -1,0 +1,214 @@
+<dialog class="acct" #dialog aria-labelledby="acct-title" (close)="onClosed()">
+  <div class="acct__inner">
+    <header class="acct__head">
+      <div>
+        <p class="eyebrow">Tu cuenta · 私のガレージ</p>
+        <h2 class="acct__title" id="acct-title">Mi garaje</h2>
+      </div>
+      <button class="icon-btn" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
+    </header>
+
+    @switch (pass.status()) {
+      @case ('closed') {
+        <p class="acct__text">Las cuentas del club abren pronto. Cuando abran podrás subir tu coche desde aquí y saldrá en El Garaje en cuanto un admin lo revise.</p>
+      }
+      @case ('loading') { <p class="acct__text" role="status">Cargando…</p> }
+      @case ('error') { <p class="acct__text">No hemos podido conectar. Recarga la página en un rato.</p> }
+      @case ('ready') {
+        @if (!pass.userId()) {
+          <p class="acct__text">Entra con tu cuenta del club (la misma del pase de temporada) para añadir tu coche a El Garaje.</p>
+          <button class="btn btn--primary btn--sm" type="button" (click)="goToLogin()"><i appIcon="user"></i><span>Entrar o crear cuenta</span></button>
+        } @else {
+          @if (pass.demo()) { <p class="pass-card__demo">Modo demo · las fotos no salen de este navegador y tu cuenta demo es admin</p> }
+
+          @if (view() !== 'form') {
+            <div class="auth-tabs" role="group" aria-label="Secciones">
+              <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list'); msg.set(null)">Mis coches ({{ pass.myCars().length }})</button>
+              @if (pass.isAdmin()) {
+                <button type="button" [attr.aria-pressed]="view() === 'review'" (click)="openReview()">Revisión ({{ pass.adminQueue().length }})</button>
+              }
+            </div>
+          }
+          @if (msg(); as m) { <p class="pass-msg acct__msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+
+          @switch (view()) {
+            @case ('list') {
+              @if (pass.myCars().length) {
+                <ul class="my-cars">
+                  @for (c of pass.myCars(); track c.id) {
+                    <li class="my-car">
+                      <span class="my-car__img">
+                        @if (c.photos[0]; as ph) { <img [src]="photoSrc(ph)" alt="" [width]="ph.w" [height]="ph.h"> }
+                        @else { <i appIcon="car-side"></i> }
+                      </span>
+                      <span class="my-car__body">
+                        <strong>{{ c.brand }} {{ c.model }}</strong>
+                        <small>{{ c.year || 'Año sin indicar' }}@if (c.cv) { · {{ c.cv }} CV }@if (c.claimCarId) { · reclamado de El Garaje }</small>
+                        <span class="status-pill" [class]="'status-pill status-pill--' + c.status">{{ statusLabel[c.status] }}</span>
+                        @if (c.status !== 'aprobado' && c.isPublished) { <small class="my-car__note">En El Garaje sigue la versión aprobada anterior.</small> }
+                        @if (c.isHidden) { <small class="my-car__note">Un admin lo ha retirado de El Garaje.</small> }
+                        @if (c.status === 'rechazado' && c.adminNote) { <small class="my-car__note">Motivo: {{ c.adminNote }}</small> }
+                      </span>
+                      <span class="my-car__actions">
+                        <button class="link-btn" type="button" (click)="edit(c)"><i appIcon="pen"></i>Editar</button>
+                        <button class="link-btn link-btn--danger" type="button" [disabled]="busy()" (click)="remove(c)"><i appIcon="trash"></i>Borrar</button>
+                      </span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="acct__text">Todavía no tienes coches. Añade el tuyo: saldrá en El Garaje cuando un admin lo revise.</p>
+              }
+              @if (pass.myCars().length < maxCars) {
+                <button class="btn btn--primary btn--sm" type="button" (click)="newCar()"><i appIcon="car-side"></i><span>Añadir coche</span></button>
+              } @else {
+                <p class="acct__hint">Has llegado al máximo de {{ maxCars }} vehículos.</p>
+              }
+              <p class="acct__hint">¿Tu coche ya está en El Garaje (del grupo de WhatsApp)? Ábrelo y pulsa <strong>«¿Es tu coche? Reclámalo»</strong> para editarlo tú.</p>
+            }
+
+            @case ('form') {
+              <form class="pass-form car-form" (submit)="save($event)">
+                @if (claimedCar(); as cc) {
+                  <p class="acct__claim"><i appIcon="flag-checkered"></i>Reclamas el <strong>{{ cc.brand }} {{ cc.model }}</strong> de {{ cc.owner }}. Un admin confirmará que es tuyo antes de pasártelo; mientras, sigue saliendo como está.</p>
+                }
+                <h3 class="acct__sub">{{ editing() ? 'Editar coche' : claimedCar() ? 'Reclamar coche' : 'Añadir coche' }}</h3>
+
+                <fieldset class="car-form__cat">
+                  <legend>Busca tu versión en el catálogo</legend>
+                  @if (chosen(); as v) {
+                    <p class="cat-chosen"><i appIcon="circle-check"></i><span>Ficha técnica: <strong>{{ v.version }}</strong></span>
+                      <button class="link-btn" type="button" (click)="patch({ catalogId: null })">Quitar</button></p>
+                  } @else {
+                    <input type="search" placeholder="Ej.: Celica 1.8, Golf GTI, 330d E46…" autocomplete="off" [value]="query()" (input)="query.set(text($event))" aria-describedby="cat-help">
+                    <p class="acct__hint" id="cat-help">
+                      @if (catalogError()) { No se ha podido cargar el catálogo: rellena los datos a mano. }
+                      @else { Si tu versión está, se rellenan los datos y tu ficha lleva la técnica completa. Si no, rellénalo a mano y la añadiremos. }
+                    </p>
+                    @if (query().trim()) {
+                      @if (results().length) {
+                        <ul class="cat-results">
+                          @for (v of results(); track v.id) {
+                            <li><button type="button" (click)="pick(v)"><strong>{{ v.version }}</strong><small>{{ v.cv ? v.cv + ' CV · ' : '' }}{{ v.madeIn }}</small></button></li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="acct__hint">No está en el catálogo. Rellena los datos abajo.</p>
+                      }
+                    }
+                  }
+                </fieldset>
+
+                <div class="car-form__grid">
+                  <label>Tipo
+                    <span class="select"><select (change)="patch({ type: $any(text($event)) })">
+                      <option value="coche" [selected]="draft().type === 'coche'">Coche</option>
+                      <option value="moto" [selected]="draft().type === 'moto'">Moto</option>
+                    </select></span>
+                  </label>
+                  <label>Marca
+                    <input type="text" required minlength="2" maxlength="30" list="acct-brands" [value]="draft().brand" (input)="patch({ brand: text($event) })">
+                  </label>
+                  <label class="wide">Modelo
+                    <input type="text" required maxlength="60" placeholder="Ej.: Celica T23 (7ª gen)" [value]="draft().model" (input)="patch({ model: text($event) })">
+                  </label>
+                  <label>Año
+                    <input type="number" inputmode="numeric" min="1900" [max]="thisYear + 1" [value]="draft().year ?? ''" (input)="patch({ year: num($event) })">
+                  </label>
+                  <label>Potencia (CV)
+                    <input type="number" inputmode="numeric" min="1" max="2000" [value]="draft().cv ?? ''" (input)="patch({ cv: num($event) })">
+                  </label>
+                  <label class="wide">Motor
+                    <input type="text" maxlength="60" placeholder="Ej.: 1.8 VVT-i 1ZZ-FE" [value]="draft().engine" (input)="patch({ engine: text($event) })">
+                  </label>
+                  <label class="wide"><span>Modificaciones <small>(una por línea; vacío = de serie)</small></span>
+                    <textarea rows="4" maxlength="1000" [value]="draft().mods" (input)="patch({ mods: text($event) })"></textarea>
+                  </label>
+                  <label class="wide"><span>Instagram del coche <small>(opcional, sin @)</small></span>
+                    <input type="text" maxlength="31" autocapitalize="none" spellcheck="false" [value]="draft().instagram ?? ''" (input)="patch({ instagram: text($event).replace('@', '').trim() || null })">
+                  </label>
+                </div>
+                <datalist id="acct-brands">
+                  @for (b of brands(); track b) { <option [value]="b"></option> }
+                </datalist>
+
+                <fieldset class="car-form__photos">
+                  <legend>Fotos <small>({{ draft().photos.length }}/{{ maxPhotos }})</small></legend>
+                  @if (draft().photos.length) {
+                    <ul class="photo-list">
+                      @for (p of draft().photos; track p.src; let i = $index; let last = $last) {
+                        <li>
+                          <img [src]="photoSrc(p)" [alt]="'Foto ' + (i + 1)" [width]="p.w" [height]="p.h">
+                          @if (i === 0) { <span class="photo-list__cover">Portada</span> }
+                          <span class="photo-list__tools">
+                            <button type="button" class="icon-btn" [disabled]="i === 0" (click)="movePhoto(i, -1)" aria-label="Mover antes"><i appIcon="arrow-left"></i></button>
+                            <button type="button" class="icon-btn" [disabled]="last" (click)="movePhoto(i, 1)" aria-label="Mover después"><i appIcon="arrow-right"></i></button>
+                            <button type="button" class="icon-btn" (click)="removePhoto(i)" aria-label="Quitar foto"><i appIcon="trash"></i></button>
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @if (queue()[0]; as f) {
+                    <app-plate-tool [file]="f" (done)="onProcessed($event)" (cancel)="skipPhoto()" />
+                    @if (queue().length > 1) { <p class="acct__hint">Quedan {{ queue().length - 1 }} fotos más por revisar.</p> }
+                  } @else if (draft().photos.length < maxPhotos) {
+                    <label class="btn btn--ghost btn--sm file-btn"><i appIcon="car-side"></i><span>Añadir fotos</span>
+                      <input type="file" accept="image/*" multiple (change)="onFiles($event)">
+                    </label>
+                  }
+                  @if (busy() && queue().length) { <p class="acct__hint" role="status">Subiendo foto…</p> }
+                </fieldset>
+
+                <label class="switch car-form__confirm">
+                  <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set($any($event.target).checked)">
+                  <span>Es mi vehículo (o tengo permiso de su dueño) y en las fotos no se ve ninguna matrícula.</span>
+                </label>
+                <p class="pass-card__note">Saldrá en El Garaje con tu apodo <strong>{{ pass.profile()?.alias }}</strong> cuando un admin lo revise. Cualquier cambio vuelve a revisión.</p>
+                <div class="car-form__foot">
+                  <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ editing() ? 'Enviar cambios' : 'Enviar a revisión' }}</span></button>
+                  <button class="link-btn" type="button" (click)="cancelForm()">Cancelar</button>
+                </div>
+              </form>
+            }
+
+            @case ('review') {
+              @if (pass.adminQueue().length) {
+                <ul class="review-queue">
+                  @for (it of pass.adminQueue(); track it.id) {
+                    <li class="rq">
+                      <p class="rq__who"><strong>{{ it.alias }}</strong> · {{ it.published ? 'cambios en un coche publicado' : it.claimCarId ? 'reclama un coche' : 'coche nuevo' }}</p>
+                      @if (it.claimCarId) { <p class="acct__claim"><i appIcon="flag-checkered"></i>Dice ser el dueño de: <a [href]="'#coche/' + it.claimCarId" (click)="close()">{{ claimName(it.claimCarId) }}</a>. Confírmalo con él por el grupo.</p> }
+                      <h3 class="rq__title">{{ it.brand }} {{ it.model }}</h3>
+                      <p class="rq__data">{{ it.type === 'moto' ? 'Moto' : 'Coche' }} · {{ it.year || 'año ?' }} · {{ it.engine || 'motor ?' }} · {{ it.cv ? it.cv + ' CV' : 'CV ?' }}@if (it.instagram) { · &#64;{{ it.instagram }} }</p>
+                      @if (versionName(it.catalogId); as v) { <p class="rq__data">Ficha del catálogo: {{ v }}</p> }
+                      @if (modsList(it.mods).length) { <p class="rq__data">Mods: {{ modsList(it.mods).join(' · ') }}</p> } @else { <p class="rq__data">De serie</p> }
+                      @if (it.published; as pub) {
+                        <p class="rq__data rq__prev">Versión publicada ahora: {{ pub.brand }} {{ pub.model }} · {{ pub.year || '—' }} · {{ pub.cv ? pub.cv + ' CV' : '—' }} · {{ pub.photos.length }} fotos</p>
+                      }
+                      <p class="rq__check"><strong>Revisa cada foto:</strong> que no se vea ninguna matrícula ni datos de nadie.</p>
+                      <div class="rq__photos">
+                        @for (p of it.photos; track p.src) {
+                          <a [href]="pass.photoUrl(p.src, 1400)" target="_blank" rel="noopener"><img [src]="photoSrc(p)" alt="Foto enviada" [width]="p.w" [height]="p.h"></a>
+                        } @empty { <span class="acct__hint">Sin fotos</span> }
+                      </div>
+                      <label class="rq__note">Motivo si lo rechazas <small>(lo verá el dueño)</small>
+                        <textarea rows="2" maxlength="300" [value]="notes()[it.id] ?? ''" (input)="setNote(it.id, $event)" placeholder="Ej.: se ve la matrícula en la 2ª foto"></textarea>
+                      </label>
+                      <div class="rq__actions">
+                        <button class="btn btn--primary btn--sm" type="button" [disabled]="busy()" (click)="decide(it, true)"><i appIcon="circle-check"></i><span>Aprobar y publicar</span></button>
+                        <button class="btn btn--ghost btn--sm" type="button" [disabled]="busy()" (click)="decide(it, false)"><span>Rechazar</span></button>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="acct__text">No hay nada pendiente de revisar.</p>
+              }
+            }
+          }
+        }
+      }
+    }
+  </div>
+</dialog>

@@ -1,0 +1,41 @@
+<div class="scroll-progress" aria-hidden="true"><span [style.--p]="progress()"></span></div>
+
+<header class="nav" #header [class.is-scrolled]="scrolled()" [class.is-hidden]="hidden()">
+  <div class="nav__inner container">
+    <a class="nav__brand" href="#inicio" aria-label="Touge Spirit, ir al inicio">
+      <img src="img/logo-mark-240.webp" alt="" width="240" height="125">
+    </a>
+    <nav class="nav__links" aria-label="Principal">
+      @for (link of links; track link.href) {
+        <a [href]="link.href" [class.is-active]="active() === link.href">{{ link.label }}</a>
+      }
+    </nav>
+    <a class="btn btn--primary btn--sm nav__cta" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel"><span>Únete</span></a>
+    <button
+      #burger
+      class="nav__burger"
+      type="button"
+      aria-controls="mobile-menu"
+      [attr.aria-expanded]="scroll.menuOpen()"
+      [attr.aria-label]="scroll.menuOpen() ? 'Cerrar menú' : 'Abrir menú'"
+      (click)="toggleMenu()"
+    >
+      <span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="mobile-menu" id="mobile-menu" [hidden]="!menuMounted()" [class.is-open]="menuVisible()">
+  <span class="mobile-menu__kanji" aria-hidden="true">峠</span>
+  <nav aria-label="Menú móvil">
+    @for (link of links; track link.href; let first = $first) {
+      @if (first) {
+        <a #firstLink [href]="link.href">{{ link.label }}</a>
+      } @else {
+        <a [href]="link.href">{{ link.label }}</a>
+      }
+    }
+  </nav>
+  <a class="btn btn--primary" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel" (click)="scroll.menuOpen.set(false)"><span>Únete a la comunidad</span></a>
+  <p class="mobile-menu__motto">NO RACES. JUST DRIVES.</p>
+</div>

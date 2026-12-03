@@ -1,0 +1,55 @@
+<section class="section routes" id="rutas" aria-labelledby="routes-title">
+  <div class="container">
+    <header class="section-head reveal">
+      <p class="section-head__num">走り</p>
+      <h2 id="routes-title" class="section-head__title">Así <em>rodamos</em></h2>
+      <p class="section-head__lead">Cada ruta tiene su propio cartel con destino, punto de encuentro, horarios e inscripciones, y se publica en el canal <strong>Rutas Oficiales</strong>.</p>
+    </header>
+
+    <div class="start reveal" aria-labelledby="start-title">
+      <div class="start__text">
+        <p class="eyebrow">Inicio de tramo</p>
+        <h3 id="start-title">Salida escalonada</h3>
+        <ol class="start__steps">
+          <li>El coche guía se coloca en el punto de salida y enciende las <strong>cuatro luces de emergencia durante 10 segundos</strong>.</li>
+          <li>Pasados los 10 segundos, apaga las luces y comienza su recorrido.</li>
+          <li>El siguiente vehículo ocupa la misma posición y repite el procedimiento.</li>
+          <li>Prohibido adelantar al vehículo de delante. Los 10 segundos no sustituyen la distancia de seguridad.</li>
+        </ol>
+        <button class="btn btn--ghost btn--sm" type="button" (click)="toggleDemo()">
+          <i [appIcon]="running() ? 'stop' : 'play'"></i>
+          <span>{{ running() ? 'Detener' : 'Simular salida' }}</span>
+        </button>
+      </div>
+      <div class="start__stage" [class.is-running]="running()" aria-hidden="true">
+        <div class="start__road"><span></span></div>
+        <div class="start__line"></div>
+        <div class="start__car start__car--1" [class.is-hazard]="car1() === 'hazard'" [class.is-gone]="car1() === 'gone'">
+          <i class="hz hz--fl"></i><i class="hz hz--fr"></i><i class="hz hz--rl"></i><i class="hz hz--rr"></i>
+          <b>1</b>
+        </div>
+        <div class="start__car start__car--2" [class.is-hazard]="car2() === 'hazard'" [class.is-gone]="car2() === 'gone'" [class.is-staged]="car2() === 'staged'">
+          <i class="hz hz--fl"></i><i class="hz hz--fr"></i><i class="hz hz--rl"></i><i class="hz hz--rr"></i>
+          <b>2</b>
+        </div>
+        <div class="start__timer">
+          <svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" cx="60" cy="60" r="52" [style.stroke-dashoffset]="ringOffset()"/></svg>
+          <span>{{ timer() }}</span>
+          <small>{{ timerLabel() }}</small>
+        </div>
+      </div>
+      <p class="start__banner">10 segundos · salida escalonada · sin adelantamientos</p>
+    </div>
+
+    <div class="gallery">
+      @for (g of gallery; track g.caption) {
+        <figure class="gallery__item reveal" [class]="g.cls">
+          <button type="button" (click)="ui.openLightbox({ src: g.full, alt: g.alt, caption: g.caption })">
+            <img [src]="g.thumb" [alt]="g.alt" [width]="g.w" [height]="g.h" loading="lazy" decoding="async">
+          </button>
+          <figcaption>{{ g.caption }}</figcaption>
+        </figure>
+      }
+    </div>
+  </div>
+</section>
