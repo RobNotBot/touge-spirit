@@ -2365,6 +2365,10 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
 }
 .pass-card__text { margin-bottom: 1.2rem; color: var(--muted); }
 .pass-card__note { color: var(--dim); font-size: 0.8rem; line-height: 1.5; }
+.pass-card__note a, .pass-consent a, .footer__legal { color: var(--accent-hi); }
+.footer__legal:hover { color: #fff; }
+.pass-form label.pass-consent { display: flex; align-items: flex-start; gap: 0.55rem; font-size: 0.82rem; line-height: 1.45; }
+.pass-consent input { flex: none; width: 1.05rem; height: 1.05rem; min-height: 0; margin-top: 0.1rem; accent-color: var(--accent); }
 .pass-card__sub { margin: 1.4rem 0 0.6rem; font-family: var(--font-tech); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
 .pass-card__demo { margin-bottom: 1rem; padding: 0.4rem 0.7rem; font-family: var(--font-tech); font-size: 0.72rem; color: #1d1300; background: var(--amber); }
 

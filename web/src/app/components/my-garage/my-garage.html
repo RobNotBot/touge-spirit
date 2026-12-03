@@ -164,7 +164,7 @@
                   <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set($any($event.target).checked)">
                   <span>Es mi vehículo (o tengo permiso de su dueño) y en las fotos no se ve ninguna matrícula.</span>
                 </label>
-                <p class="pass-card__note">Saldrá en El Garaje con tu apodo <strong>{{ pass.profile()?.alias }}</strong> cuando un admin lo revise. Cualquier cambio vuelve a revisión.</p>
+                <p class="pass-card__note">Saldrá en El Garaje con tu apodo <strong>{{ pass.profile()?.alias }}</strong> cuando un admin lo revise. Cualquier cambio vuelve a revisión. <a href="/privacidad" target="_blank" rel="noopener">Privacidad</a>.</p>
                 <div class="car-form__foot">
                   <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ editing() ? 'Enviar cambios' : 'Enviar a revisión' }}</span></button>
                   <button class="link-btn" type="button" (click)="cancelForm()">Cancelar</button>

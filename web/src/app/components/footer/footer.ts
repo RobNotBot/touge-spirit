@@ -39,7 +39,7 @@ import { Icon } from '../icon/icon';
         </div>
       }
       <div class="container footer__bottom">
-        <p>峠 Touge Spirit · Almería Motor Club · {{ year }}</p>
+        <p>峠 Touge Spirit · Almería Motor Club · {{ year }} · <a class="footer__legal" href="/privacidad">Privacidad y aviso legal</a></p>
         <p class="footer__slogan">No races. Just drives.</p>
         <a href="#inicio" class="footer__top">Volver arriba <i appIcon="arrow-up"></i></a>
       </div>

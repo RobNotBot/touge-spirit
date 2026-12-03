@@ -127,8 +127,12 @@
                     <label>Apodo <small>(sale en el ranking)</small><input name="alias" type="text" autocomplete="nickname" minlength="3" maxlength="24" required></label>
                     <label>Email<input name="email" type="email" autocomplete="email" required></label>
                     <label>Contraseña <small>(mínimo 8 caracteres)</small><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <label class="switch pass-consent">
+                      <input name="consent" type="checkbox" required>
+                      <span>Tengo 14 años o más y he leído la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span>
+                    </label>
                     <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Crear cuenta</span></button>
-                    <p class="pass-card__note">Tu email solo se usa para tu cuenta del pase. En el ranking sale tu apodo, y puedes ocultarte cuando quieras. Para borrar tu cuenta, pídeselo a un administrador.</p>
+                    <p class="pass-card__note">Tu email solo se usa para tu cuenta del club y nunca se publica. En la web sale tu apodo, y puedes ocultarte del ranking cuando quieras. Para borrar tu cuenta y tus datos, escribe al contacto de la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</p>
                   </form>
                 }
                 @case ('reset') {

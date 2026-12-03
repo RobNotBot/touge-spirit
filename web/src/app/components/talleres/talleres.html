@@ -104,7 +104,7 @@
                       <textarea name="body" rows="4" minlength="20" maxlength="1000" required (input)="bodyLen.set($any($event.target).value.length)"
                                 placeholder="Qué te hicieron, trato, plazo, precio…">{{ info.mine?.body ?? '' }}</textarea>
                     </label>
-                    <p class="pass-card__note">Se publica con tu apodo <strong>{{ pass.profile()?.alias }}</strong>. Cuenta tu experiencia con respeto y sin datos personales de nadie; los administradores pueden ocultar reseñas que no cumplan el reglamento.</p>
+                    <p class="pass-card__note">Se publica con tu apodo <strong>{{ pass.profile()?.alias }}</strong>. Cuenta tu experiencia con respeto y sin datos personales de nadie; los administradores pueden ocultar reseñas que no cumplan el reglamento. <a href="/privacidad" target="_blank" rel="noopener">Privacidad</a>.</p>
                     <div class="review-form__foot">
                       <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ info.mine ? 'Guardar cambios' : 'Publicar reseña' }}</span></button>
                       @if (info.mine) {
