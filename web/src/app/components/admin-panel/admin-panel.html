@@ -1,0 +1,224 @@
+<dialog class="acct adm" #dialog aria-labelledby="adm-title" (close)="close()">
+  <div class="acct__inner">
+    <header class="acct__head">
+      <div>
+        <p class="eyebrow">Administración · 管理</p>
+        <h2 class="acct__title" id="adm-title">Panel de admin</h2>
+      </div>
+      <button class="icon-btn" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
+    </header>
+
+    <div class="adm__tabs" role="tablist" aria-label="Secciones del panel">
+      @for (t of tabs; track t.id) {
+        <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" (click)="go(t.id)">{{ t.label }}</button>
+      }
+      <button type="button" class="adm__cars" (click)="openCars()">Coches ({{ pass.adminQueue().length }})</button>
+    </div>
+    @if (msg(); as m) { <p class="pass-msg acct__msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+
+    @switch (tab()) {
+      @case ('actividades') {
+        <p class="acct__hint">Rutas, quedadas, eventos benéficos, exposiciones… de la temporada activa. Las que «suben nivel» cuentan para el pase. El check-in con QR solo funciona entre la apertura y el cierre.</p>
+        @if (editing(); as a) {
+          <form class="pass-form adm__form" (submit)="saveActivity($event)">
+            <label class="wide">Nombre<input name="title" required minlength="3" maxlength="80" [value]="a.title" placeholder="Ruta 8 · Mojácar"></label>
+            <label>Tipo<span class="select"><select name="kind">
+              @for (k of kinds; track k[0]) { <option [value]="k[0]" [selected]="a.kind === k[0]">{{ k[1] }}</option> }
+            </select></span></label>
+            <label>Fecha<input name="date" type="date" required [value]="a.date"></label>
+            <label>Abre el check-in<input name="opens" type="datetime-local" required [value]="a.opens"></label>
+            <label>Cierra el check-in<input name="closes" type="datetime-local" required [value]="a.closes"></label>
+            <label class="switch wide"><input name="counts" type="checkbox" [checked]="a.counts"><span>Sube nivel en el pase</span></label>
+            <div class="adm__row wide">
+              <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ a.id ? 'Guardar cambios' : 'Crear actividad' }}</span></button>
+              <button class="link-btn" type="button" (click)="editing.set(null)">Cancelar</button>
+            </div>
+          </form>
+        } @else {
+          <button class="btn btn--primary btn--sm" type="button" (click)="newActivity()"><i appIcon="route"></i><span>Nueva actividad</span></button>
+        }
+        <ul class="adm__list">
+          @for (a of activities(); track a.id) {
+            <li>
+              <span><strong>{{ a.title }}</strong><small>{{ kindLabel[a.kind] }} · {{ a.date }} · {{ a.counts ? 'sube nivel' : 'no suma' }} · {{ a.attendees }} asistentes</small>
+                <small>Check-in: {{ dt(a.opens) }} → {{ dt(a.closes) }}</small></span>
+              <span class="adm__row">
+                <button class="link-btn" type="button" (click)="editActivity(a)"><i appIcon="pen"></i>Editar</button>
+                <button class="link-btn link-btn--danger" type="button" (click)="deleteActivity(a)"><i appIcon="trash"></i>Borrar</button>
+              </span>
+            </li>
+          } @empty { <li><span class="acct__hint">Todavía no hay actividades en esta temporada.</span></li> }
+        </ul>
+      }
+
+      @case ('miembros') {
+        <label class="pass-form adm__search">Buscar por apodo<input type="search" [value]="memberQuery()" (change)="searchMembers($event)" placeholder="Apodo…"></label>
+        <ul class="adm__list">
+          @for (m of members(); track m.alias) {
+            <li class="adm__member">
+              <span><strong>{{ m.alias }}</strong>
+                <small>Nivel {{ m.level }}@if (m.premium) { · Premium }@if (m.supporter) { · {{ m.supporter }} }@if (m.is_admin) { · Admin }@if (m.is_organizer) { · Organizador }</small>
+                @if (manualMissions().length) {
+                  <small class="adm__missions">
+                    @for (mi of manualMissions(); track mi.code) {
+                      <span>{{ mi.title }} {{ progressOf(m, mi.code) }}/{{ mi.target }}
+                        <button type="button" class="adm__mini" (click)="grant(m, mi.code, 1)" [attr.aria-label]="'Sumar ' + mi.title">+1</button>
+                        @if (progressOf(m, mi.code) > 0) { <button type="button" class="adm__mini" (click)="grant(m, mi.code, -1)" [attr.aria-label]="'Restar ' + mi.title">−1</button> }
+                      </span>
+                    }
+                  </small>
+                }
+              </span>
+              <span class="adm__row">
+                <button class="link-btn" type="button" (click)="setPremium(m)">{{ m.premium ? 'Quitar premium' : 'Activar premium' }}</button>
+                <button class="link-btn" type="button" (click)="contribute(m)">Aportación</button>
+                @if (!m.is_admin) { <button class="link-btn" type="button" (click)="setOrganizer(m, !m.is_organizer)">{{ m.is_organizer ? 'Quitar organizador' : 'Hacer organizador' }}</button> }
+              </span>
+            </li>
+          } @empty { <li><span class="acct__hint">Nadie con ese apodo.</span></li> }
+        </ul>
+        <p class="acct__hint">Para hacer admin a alguien, usa el SQL del README (solo desde Supabase).</p>
+      }
+
+      @case ('recompensas') {
+        <p class="acct__hint">Regalos físicos conseguidos: premium por nivel (5, 10, 15, 20) y misiones con premio físico. Márcalos al entregarlos.</p>
+        <ul class="adm__list">
+          @for (r of rewards(); track r.alias + r.source + r.ref) {
+            <li>
+              <span><strong>{{ r.alias }}</strong><small>{{ r.text }} · {{ r.source === 'nivel' ? 'nivel ' + r.ref : 'misión' }}</small></span>
+              <button class="btn btn--sm" [class.btn--primary]="!r.delivered_at" [class.btn--ghost]="!!r.delivered_at" type="button" (click)="deliver(r)">
+                <span>{{ r.delivered_at ? 'Entregada ✓' : 'Marcar entregada' }}</span>
+              </button>
+            </li>
+          } @empty { <li><span class="acct__hint">Nadie tiene regalos pendientes todavía.</span></li> }
+        </ul>
+      }
+
+      @case ('finanzas') {
+        @if (finance(); as f) {
+          <div class="adm__row"><button class="btn btn--ghost btn--sm" type="button" (click)="contribute(null)"><span>Registrar aportación</span></button></div>
+          <p class="cm__section-title">Nuevo gasto o ingreso</p>
+          <form class="pass-form adm__form" (submit)="addMovement($event)">
+            <label>Tipo<span class="select"><select name="kind"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select></span></label>
+            <label>Cantidad (€)<input name="amount" inputmode="decimal" required placeholder="30"></label>
+            <label class="wide">Concepto<input name="concept" required maxlength="120" placeholder="Pegatinas temporada 1"></label>
+            <label>Categoría<span class="select"><select name="category">
+              <option value="regalos">Regalos</option><option value="merchandising">Merchandising</option><option value="eventos">Eventos</option>
+              <option value="web">Web</option><option value="patrocinio">Patrocinio</option><option value="otros">Otros</option>
+            </select></span></label>
+            <label>Fecha<input name="date" type="date"></label>
+            <div class="adm__row wide"><button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Registrar</span></button></div>
+          </form>
+          <p class="cm__section-title">Movimientos</p>
+          <ul class="adm__list">
+            @for (t of f.treasury; track t.id) {
+              <li><span><strong>{{ t.kind === 'gasto' ? '−' : '+' }}{{ t.amount }} €</strong><small>{{ t.concept }} · {{ t.category }} · {{ t.moved_on }}</small></span>
+                <button class="link-btn link-btn--danger" type="button" (click)="delMovement(t.id)">Borrar</button></li>
+            } @empty { <li><span class="acct__hint">Sin movimientos.</span></li> }
+          </ul>
+          <p class="cm__section-title">Aportaciones</p>
+          <ul class="adm__list">
+            @for (c of f.contributions; track c.id) {
+              <li><span><strong>{{ c.amount }} €</strong><small>{{ c.alias || 'Anónima' }} · {{ c.method || '—' }} · {{ c.paid_on }}</small></span>
+                <button class="link-btn link-btn--danger" type="button" (click)="delContribution(c.id)">Borrar</button></li>
+            } @empty { <li><span class="acct__hint">Sin aportaciones.</span></li> }
+          </ul>
+          <p class="cm__section-title">Pases premium de esta temporada</p>
+          <ul class="adm__list">
+            @for (p of f.passes; track p.alias) { <li><span><strong>{{ p.alias }}</strong><small>{{ p.amount }} € · {{ p.method || '—' }} · {{ p.paid_on }}</small></span></li> }
+            @empty { <li><span class="acct__hint">Nadie tiene premium todavía (se activa en Miembros).</span></li> }
+          </ul>
+        }
+      }
+
+      @case ('temporada') {
+        <p class="cm__section-title">Temporadas</p>
+        <ul class="adm__list">
+          @for (s of seasons(); track s.id) {
+            <li><span><strong>{{ s.name }}</strong><small>{{ s.starts_on }} → {{ s.ends_on || '—' }} · {{ s.levels }} niveles</small></span>
+              @if (s.active) { <span class="status-pill status-pill--aprobado">Activa</span> }
+              @else { <button class="link-btn" type="button" (click)="activate(s)">Activar</button> }
+            </li>
+          }
+        </ul>
+        <details class="adm__details">
+          <summary>Crear una temporada nueva</summary>
+          <form class="pass-form adm__form" (submit)="newSeason($event)">
+            <label class="wide">Nombre<input name="name" required placeholder="Temporada 2"></label>
+            <label>Empieza<input name="starts" type="date" required></label>
+            <label>Termina<input name="ends" type="date" required></label>
+            <label>Niveles<input name="levels" type="number" min="1" max="100" value="20"></label>
+            <label class="switch"><input name="activate" type="checkbox"><span>Activarla ya</span></label>
+            <div class="adm__row wide"><button class="btn btn--primary btn--sm" type="submit"><span>Crear (copia los niveles de la actual)</span></button></div>
+          </form>
+        </details>
+
+        <p class="cm__section-title">Niveles y recompensas (temporada activa)</p>
+        <ul class="adm__levels">
+          @for (l of levels(); track l.level) {
+            <li>
+              <form class="adm__level" (submit)="saveLevel(l, $event)">
+                <span class="adm__lv">{{ l.level }}</span>
+                <input name="title" [value]="l.title" aria-label="Título" required>
+                <input name="free" [value]="l.free ?? ''" aria-label="Recompensa gratis" placeholder="Gratis">
+                <input name="premium" [value]="l.premium ?? ''" aria-label="Recompensa premium" placeholder="Premium">
+                <button class="icon-btn" type="submit" aria-label="Guardar nivel"><i appIcon="circle-check"></i></button>
+              </form>
+            </li>
+          }
+        </ul>
+
+        <p class="cm__section-title">Misiones</p>
+        <ul class="adm__list">
+          @for (m of missions(); track m.code) {
+            <li><span><strong>{{ m.title }}</strong><small>{{ m.description }} · {{ m.kind }} {{ m.target }} · {{ m.reward || 'sin premio' }}{{ m.physical ? ' (físico)' : '' }}{{ m.active ? '' : ' · desactivada' }}</small></span>
+              <button class="link-btn" type="button" (click)="editMission.set(m)"><i appIcon="pen"></i>Editar</button></li>
+          }
+        </ul>
+        @if (editMission(); as em) {
+          <form class="pass-form adm__form" (submit)="saveMission($event)">
+            <label>Código<input name="code" required [value]="em.code ?? ''" [readOnly]="!!em.title" placeholder="voluntario"></label>
+            <label>Título<input name="title" required [value]="em.title ?? ''"></label>
+            <label class="wide">Descripción<input name="description" required [value]="em.description ?? ''"></label>
+            <label>Tipo<span class="select"><select name="kind">
+              @for (k of ['manual', 'racha', 'asistencias', 'nivel', 'solidaria']; track k) { <option [value]="k" [selected]="em.kind === k">{{ k }}</option> }
+            </select></span></label>
+            <label>Objetivo<input name="target" type="number" min="1" max="100" [value]="em.target ?? 1"></label>
+            <label class="wide">Recompensa<input name="reward" [value]="em.reward ?? ''"></label>
+            <label class="switch"><input name="physical" type="checkbox" [checked]="em.physical"><span>Premio físico (hay que entregarlo)</span></label>
+            <label class="switch"><input name="active" type="checkbox" [checked]="em.active ?? true"><span>Activa</span></label>
+            <div class="adm__row wide">
+              <button class="btn btn--primary btn--sm" type="submit"><span>Guardar misión</span></button>
+              <button class="link-btn" type="button" (click)="editMission.set(null)">Cancelar</button>
+            </div>
+          </form>
+        } @else {
+          <button class="btn btn--ghost btn--sm" type="button" (click)="editMission.set({ kind: 'manual', target: 1, active: true })"><span>Nueva misión</span></button>
+        }
+      }
+
+      @case ('talleres') {
+        <p class="cm__section-title">Solicitudes de propiedad</p>
+        <ul class="adm__list">
+          @for (c of claims(); track c.id) {
+            <li class="adm__member">
+              <span><strong>{{ c.alias }} → {{ c.workshop }}</strong><small>{{ c.message }}</small>
+                @if (c.current_owner) { <small>Propietario actual: {{ c.current_owner }}</small> }</span>
+              <span class="adm__row">
+                <button class="btn btn--primary btn--sm" type="button" (click)="decideClaim(c, true)"><span>Verificar</span></button>
+                <button class="link-btn" type="button" (click)="decideClaim(c, false)">Rechazar</button>
+              </span>
+            </li>
+          } @empty { <li><span class="acct__hint">No hay solicitudes pendientes. Comprueba siempre con el negocio (por teléfono o en persona) antes de verificar.</span></li> }
+        </ul>
+        <p class="cm__section-title">Añadir un negocio</p>
+        <form class="pass-form adm__form" (submit)="addWorkshop($event)">
+          <label>Id (para el enlace)<input name="id" required pattern="[a-z0-9-]{2,40}" placeholder="taller-ejemplo"></label>
+          <label>Nombre<input name="name" required maxlength="60" placeholder="Taller Ejemplo"></label>
+          <div class="adm__row wide"><button class="btn btn--primary btn--sm" type="submit"><span>Añadir</span></button></div>
+        </form>
+        <p class="acct__hint">Para ocultar una reseña, usa el botón «Ocultar» que te sale en cada reseña de la sección Talleres.</p>
+      }
+    }
+  </div>
+</dialog>

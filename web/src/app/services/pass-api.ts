@@ -1,38 +1,110 @@
-/** Contrato entre la web y el backend del pase (Supabase o la simulación de desarrollo). */
-export interface PassSeason {
-  name: string;
-  startsOn: string;
-  endsOn: string | null;
+/**
+ * Contrato entre la web y la base de datos de las cuentas del club.
+ * Todo pasa por funciones SQL (rpc) de supabase/schema.sql; el "transporte"
+ * es Supabase en la web publicada o la misma base de datos ejecutándose en el
+ * navegador (PGlite) en el modo demo de desarrollo.
+ */
+
+/** Cómo se habla con la base de datos, la autenticación y el almacenamiento de fotos. */
+export interface Transport {
+  rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>;
+  currentUser(): Promise<string | null>;
+  onAuth(cb: (event: AuthEvent, userId: string | null) => void): void;
+  signUp(email: string, password: string, alias: string): Promise<{ needsConfirmation: boolean }>;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+  sendReset(email: string): Promise<void>;
+  setPassword(password: string): Promise<void>;
+  upload(bucket: string, path: string, file: Blob, contentType: string): Promise<void>;
+  remove(bucket: string, paths: string[]): Promise<void>;
+  /** URL pública de un archivo subido. */
+  publicUrl(bucket: string, path: string): string;
 }
+
+export type AuthEvent = 'signed-in' | 'signed-out' | 'recovery';
+export type Ok<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+// ------------------------------------------------------------ Temporada y pase
+
+export type ActivityKind = 'ruta' | 'quedada' | 'evento' | 'benefico' | 'exposicion' | 'solidaria' | 'otro';
 
 export interface PassRoute {
   id: string;
   title: string;
-  kind: 'ruta' | 'quedada' | 'evento';
+  kind: ActivityKind;
   date: string;
-  points: number;
+  /** Sube nivel en el pase. */
+  counts: boolean;
   opens: string;
   closes: string;
 }
 
-export interface PassProfile {
-  alias: string;
-  isPublic: boolean;
-  isAdmin?: boolean;
-  /** Puede validar asistencias en las rutas (los admins también). */
-  isOrganizer?: boolean;
+export interface LevelRow {
+  level: number;
+  title: string;
+  free: string | null;
+  premium: string | null;
 }
 
-export interface MyPass {
-  points: number;
-  routes: { title: string; kind: string; date: string; points: number }[];
+export interface MissionDef {
+  code: string;
+  title: string;
+  description: string;
+  target: number;
+  reward: string | null;
+}
+
+export interface SeasonInfo {
+  season: { id: number; name: string; starts_on: string; ends_on: string | null; levels: number } | null;
+  levels: LevelRow[];
+  routes: PassRoute[];
+  missions: MissionDef[];
+}
+
+export interface Mission extends MissionDef {
+  kind: 'racha' | 'asistencias' | 'nivel' | 'solidaria' | 'manual';
+  physical: boolean;
+  progress: number;
+  done: boolean;
+}
+
+export interface RewardItem {
+  source: 'nivel' | 'mision';
+  ref: string;
+  text: string;
+  delivered_at: string | null;
+}
+
+export type SupporterRank = 'SUPPORTER' | 'BOOSTER' | 'BEATER' | null;
+
+export interface MyProfile {
+  alias: string;
+  is_public: boolean;
+  is_admin: boolean;
+  is_organizer: boolean;
+  avatar: CarPhoto | null;
+  avatar_custom: boolean;
+  title: string | null;
+  titles: string[];
+  level: number;
+  activities: number;
+  premium: boolean;
+  history: { title: string; kind: ActivityKind; date: string; counts: boolean }[];
+  streak: { current: number; best: number };
+  missions: Mission[];
+  rewards: RewardItem[];
+  supporter: { rank: SupporterRank; total: number };
 }
 
 export interface RankRow {
   alias: string;
-  points: number;
-  routes: number;
-  isMe: boolean;
+  level: number;
+  activities: number;
+  is_me: boolean;
+  avatar: CarPhoto | null;
+  title: string | null;
+  supporter: SupporterRank;
+  premium: boolean;
 }
 
 /** Resultado de validar una asistencia (organizadores). */
@@ -47,9 +119,30 @@ export interface AttendRow {
   by: string | null;
 }
 
-export type AuthEvent = 'signed-in' | 'signed-out' | 'recovery';
+// ------------------------------------------------------------ Talleres y reseñas
 
-/** Reseña de un taller afiliado (ver talleres.config.ts). */
+export interface Workshop {
+  id: string;
+  name: string;
+  area: string | null;
+  address: string | null;
+  maps_query: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
+  booking: string | null;
+  hours: string | null;
+  services: string | null;
+  about: string | null;
+  offer: string | null;
+  photos: CarPhoto[];
+  verified: boolean;
+  is_mine: boolean;
+  active: boolean;
+  claim_pending: boolean;
+}
+
+/** Reseña de un taller afiliado. */
 export interface Review {
   id: string;
   workshopId: string;
@@ -63,9 +156,15 @@ export interface Review {
   createdAt: string;
   updatedAt: string;
   isMine: boolean;
-  /** Solo para el autor: un administrador la ha ocultado. */
+  /** Para el autor y los admins: está oculta. */
   isHidden: boolean;
   media: ReviewMedia[];
+  avatar: CarPhoto | null;
+  supporter: SupporterRank;
+  reply: string | null;
+  repliedAt: string | null;
+  helpful: number;
+  voted: boolean;
 }
 
 /** Foto (src "r/<usuario>/<uuid>", con tamaños 640/1400) o vídeo (src con extensión) de una reseña. */
@@ -83,7 +182,9 @@ export interface ReviewInput {
 
 export type ReviewResult = { ok: true; created?: boolean; media?: ReviewMedia[] } | { ok: false; error: string };
 
-/** Foto de un coche de cuenta: src "u/<usuario>/<uuid>" (almacenamiento) o "img/garage/…" (la web). */
+// ------------------------------------------------------------ Mi garaje
+
+/** Foto: src "u/…" (garaje), "r/…" (reseñas), "w/…" (negocios) o "img/garage/…" (la web). */
 export interface CarPhoto {
   src: string;
   w: number;
@@ -136,49 +237,26 @@ export interface AdminItem extends CarInput {
 
 export type SimpleResult = { ok: true; id?: string; photos?: CarPhoto[] } | { ok: false; error: string };
 
-export interface PassApi {
-  /** Id del usuario con sesión, o null. */
-  currentUser(): Promise<string | null>;
-  onAuth(cb: (event: AuthEvent, userId: string | null) => void): void;
-  signUp(email: string, password: string, alias: string): Promise<{ needsConfirmation: boolean }>;
-  signIn(email: string, password: string): Promise<void>;
-  signOut(): Promise<void>;
-  sendReset(email: string): Promise<void>;
-  setPassword(password: string): Promise<void>;
-  aliasAvailable(alias: string): Promise<boolean>;
-  season(): Promise<PassSeason | null>;
-  routes(): Promise<PassRoute[]>;
-  leaderboard(limit: number): Promise<RankRow[]>;
-  profile(userId: string): Promise<PassProfile | null>;
-  setPublic(userId: string, value: boolean): Promise<void>;
-  myPass(): Promise<MyPass>;
-  /** Mi QR de asistencia (cambia cada 30 s). */
-  checkinToken(): Promise<{ token: string; expiresIn: number }>;
-  // Organizadores
-  organizerCheckin(routeId: string, token: string | null, alias: string | null): Promise<AttendResult>;
-  organizerUndo(routeId: string, alias: string): Promise<SimpleResult>;
-  routeAttendance(routeId: string): Promise<AttendRow[]>;
-  organizerFind(q: string): Promise<string[]>;
-  reviews(): Promise<Review[]>;
-  saveReview(input: ReviewInput): Promise<ReviewResult>;
-  deleteReview(workshopId: string): Promise<ReviewResult>;
+// ------------------------------------------------------------ Avisos y tesorería
 
-  // Mi garaje
-  /** URL de una foto en uno de sus tamaños. */
-  photoUrl(src: string, size: 640 | 1400): string;
-  publicCars(): Promise<PublicCar[]>;
-  myCars(): Promise<MyCar[]>;
-  /** Sube una foto ya procesada (matrícula tapada) en sus dos tamaños. Devuelve su src ("u/…" garaje, "r/…" reseñas). */
-  uploadPhoto(userId: string, sizes: { 640: Blob; 1400: Blob }, kind?: 'garage' | 'reviews'): Promise<string>;
-  /** Sube un vídeo de reseña tal cual. Devuelve su src ("r/<usuario>/<uuid>.mp4"). */
-  uploadVideo(userId: string, file: File): Promise<string>;
-  videoUrl(src: string): string;
-  /** Borra fotos y vídeos subidos (de cualquiera de los dos almacenes). */
-  removePhotos(srcs: string[]): Promise<void>;
-  saveCar(id: string | null, car: CarInput): Promise<SimpleResult>;
-  deleteCar(id: string): Promise<SimpleResult>;
-  adminQueue(): Promise<AdminItem[]>;
-  adminDecide(id: string, approve: boolean, note: string | null): Promise<SimpleResult>;
+export interface Notice {
+  id: number;
+  text: string;
+  link: string | null;
+  at: string;
+  read: boolean;
+}
+
+export interface TreasurySummary {
+  balance: number;
+  income: number;
+  contributions: number;
+  passes: number;
+  other_income: number;
+  expenses: number;
+  gifts: number;
+  updated: string | null;
+  movements: { date: string; kind: 'ingreso' | 'gasto'; amount: number; concept: string; category: string }[];
 }
 
 /** Traduce los mensajes de error de Supabase Auth más habituales. */

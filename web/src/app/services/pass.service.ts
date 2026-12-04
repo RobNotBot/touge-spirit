@@ -1,14 +1,18 @@
 import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
 import { CONFIG } from '../config';
-import { levelFor } from '../pass.config';
 import { ScrollService } from './scroll.service';
-import { type MyPass, type PassApi, type PassProfile, type PassRoute, type PassSeason, type RankRow, type Review, type ReviewInput, type AdminItem, type AttendResult, type AttendRow, type CarInput, type MyCar, type PublicCar, authErrorText } from './pass-api';
+import { PassApi, type UploadKind } from './pass-rpc';
+import {
+  type AdminItem, type AttendResult, type AttendRow, type CarInput, type CarPhoto, type MyCar, type MyProfile, type Notice, type Ok,
+  type PublicCar, type RankRow, type Review, type ReviewInput, type SeasonInfo, type Workshop, authErrorText,
+} from './pass-api';
 
 export type PassStatus = 'closed' | 'loading' | 'ready' | 'error';
 
 /**
- * Estado del pase de temporada. El cliente de Supabase se descarga solo en
- * el navegador y solo cuando hace falta (no pesa en la carga inicial).
+ * Estado de las cuentas del club: pase, perfil, ranking, reseñas, talleres,
+ * Mi garaje y avisos. El cliente de Supabase se descarga solo en el navegador
+ * y solo cuando hace falta (no pesa en la carga inicial).
  */
 @Injectable({ providedIn: 'root' })
 export class PassService {
@@ -20,27 +24,42 @@ export class PassService {
   readonly status = signal<PassStatus>(CONFIG.supabase.url && CONFIG.supabase.anonKey ? 'loading' : 'closed');
   readonly demo = signal(false);
   readonly userId = signal<string | null>(null);
-  readonly profile = signal<PassProfile | null>(null);
-  readonly season = signal<PassSeason | null>(null);
-  readonly routes = signal<PassRoute[]>([]);
+  /** Mi perfil completo (nivel, misiones, recompensas…), o null sin sesión. */
+  readonly profile = signal<MyProfile | null>(null);
+  /** Temporada activa, sus niveles, actividades y misiones. */
+  readonly info = signal<SeasonInfo | null>(null);
+  readonly season = computed(() => this.info()?.season ?? null);
+  readonly routes = computed(() => this.info()?.routes ?? []);
+  readonly levels = computed(() => this.info()?.levels ?? []);
   readonly ranking = signal<RankRow[]>([]);
-  readonly mine = signal<MyPass>({ points: 0, routes: [] });
   readonly recovering = signal(false);
   /** Reseñas de los talleres afiliados (usan las mismas cuentas que el pase). */
   readonly reviews = signal<Review[]>([]);
+  /** Fichas de los talleres (editables por su propietario). */
+  readonly workshops = signal<Workshop[]>([]);
   /** Coches aprobados de las cuentas (se mezclan en El Garaje). */
   readonly publicCars = signal<PublicCar[]>([]);
   /** Mis coches, con su estado de revisión. */
   readonly myCars = signal<MyCar[]>([]);
   /** Solo admins: coches pendientes de revisión. */
   readonly adminQueue = signal<AdminItem[]>([]);
-  readonly isAdmin = computed(() => !!this.profile()?.isAdmin);
+  /** Avisos de la campana. */
+  readonly notices = signal<Notice[]>([]);
+  readonly unread = computed(() => this.notices().filter((n) => !n.read).length);
+  readonly isAdmin = computed(() => !!this.profile()?.is_admin);
   /** Puede validar asistencias (admins y organizadores). */
-  readonly isOrganizer = computed(() => !!(this.profile()?.isAdmin || this.profile()?.isOrganizer));
+  readonly isOrganizer = computed(() => !!(this.profile()?.is_admin || this.profile()?.is_organizer));
+  /** Nivel actual, máximo y progreso (para la barra). */
+  readonly level = computed(() => {
+    const p = this.profile();
+    const max = this.season()?.levels ?? 20;
+    const level = p?.level ?? 0;
+    const current = this.levels().find((l) => l.level === level) ?? null;
+    const next = this.levels().find((l) => l.level === level + 1) ?? null;
+    return { level, max, current, next, progress: Math.round((level / max) * 100) };
+  });
 
-  readonly level = computed(() => levelFor(this.mine().points));
-
-  /** Arranca la conexión (se llama cuando la sección se acerca a la pantalla). */
+  /** Arranca la conexión (se llama cuando una sección que la usa se acerca a la pantalla). */
   async start() {
     if (this.started || !this.isBrowser) return;
     const demo = isDevMode() && new URLSearchParams(location.search).has('pase-demo');
@@ -50,27 +69,27 @@ export class PassService {
     this.status.set('loading');
     try {
       if (demo) {
-        const { MockPassApi } = await import('./pass-mock');
-        this.api = new MockPassApi();
+        const { DevTransport } = await import('./transport-dev');
+        this.api = new PassApi(new DevTransport());
       } else {
-        const { SupabasePassApi } = await import('./pass-supabase');
-        this.api = new SupabasePassApi(CONFIG.supabase.url, CONFIG.supabase.anonKey);
+        const { SupabaseTransport } = await import('./transport-supabase');
+        this.api = new PassApi(new SupabaseTransport(CONFIG.supabase.url, CONFIG.supabase.anonKey));
       }
       this.api.onAuth((event, id) => {
         if (event === 'recovery') this.recovering.set(true);
         if (id !== this.userId()) {
           this.userId.set(id);
           // El ranking también cambia: marca "(tú)" y muestra a quien está oculto solo para sí mismo.
-          void Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews()]).then(() => this.refreshGarage());
+          void Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshWorkshops()])
+            .then(() => Promise.all([this.refreshGarage(), this.refreshNotices()]));
         }
       });
       this.userId.set(await this.api.currentUser());
-      const [season, routes] = await Promise.all([this.api.season(), this.api.routes()]);
-      this.season.set(season);
-      this.routes.set(routes);
-      await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshPublicCars()]);
-      await this.refreshGarage();
+      this.info.set(await this.api.seasonInfo());
+      await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshPublicCars(), this.refreshWorkshops()]);
+      await Promise.all([this.refreshGarage(), this.refreshNotices()]);
       this.status.set('ready');
+      setInterval(() => void this.refreshNotices(), 120_000);
     } catch (e) {
       console.error('[pase]', e);
       this.status.set('error');
@@ -78,24 +97,35 @@ export class PassService {
   }
 
   private async refreshUser() {
-    const id = this.userId();
     if (!this.api) return;
-    if (!id) {
-      this.profile.set(null);
-      this.mine.set({ points: 0, routes: [] });
-      return;
-    }
-    const [profile, mine] = await Promise.all([this.api.profile(id), this.api.myPass()]);
-    this.profile.set(profile);
-    this.mine.set(mine);
+    this.profile.set(this.userId() ? await this.api.myProfile() : null);
   }
 
   private async refreshRanking() {
     if (this.api) this.ranking.set(await this.api.leaderboard(50));
   }
 
+  async refreshInfo() {
+    if (this.api) this.info.set(await this.api.seasonInfo());
+  }
+
   private async refreshPublicCars() {
     if (this.api) this.publicCars.set(await this.api.publicCars());
+  }
+
+  async refreshWorkshops() {
+    if (this.api) this.workshops.set(await this.api.workshops());
+  }
+
+  async refreshNotices() {
+    if (!this.api) return;
+    this.notices.set(this.userId() ? await this.api.notifications() : []);
+  }
+
+  async readNotices() {
+    if (!this.api || !this.unread()) return;
+    await this.api.readNotifications();
+    this.notices.update((list) => list.map((n) => ({ ...n, read: true })));
   }
 
   /** Mis coches y, si soy admin, la cola de revisión. */
@@ -111,8 +141,28 @@ export class PassService {
     this.adminQueue.set(queue);
   }
 
-  private async refreshReviews() {
+  async refreshReviews() {
     if (this.api) this.reviews.set(await this.api.reviews());
+  }
+
+  /** Llamada a una función SQL con el error ya traducido (panel de admin, talleres…). */
+  async call<T extends object = object>(fn: string, args?: Record<string, unknown>): Promise<Ok<T>> {
+    if (!this.api) return { ok: false, error: 'No disponible.' };
+    try {
+      return (await this.api.rpc<Ok<T>>(fn, args)) ?? ({ ok: true } as Ok<T>);
+    } catch (e) {
+      console.error('[pase]', fn, e);
+      return { ok: false, error: authErrorText(e instanceof Error ? e.message : String(e)) };
+    }
+  }
+
+  /** Cambia mi foto, título o visibilidad. Devuelve un error legible o null. */
+  async setProfile(changes: { avatar?: CarPhoto | null; title?: string | null; is_public?: boolean }) {
+    if (!this.api || !this.userId()) return 'Tienes que iniciar sesión.';
+    const r = await this.call('set_profile', { p_changes: changes });
+    if (!r.ok) return r.error;
+    await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews()]);
+    return null;
   }
 
   /** Ejecuta una acción y devuelve un mensaje de error legible (o null si fue bien). */
@@ -157,15 +207,8 @@ export class PassService {
     return error;
   }
 
-  async setPublic(value: boolean) {
-    const id = this.userId();
-    if (!id) return 'Tienes que iniciar sesión.';
-    const error = await this.run((api) => api.setPublic(id, value));
-    if (!error) {
-      this.profile.update((p) => (p ? { ...p, isPublic: value } : p));
-      await this.refreshRanking();
-    }
-    return error;
+  setPublic(value: boolean) {
+    return this.setProfile({ is_public: value });
   }
 
   // ------------------------------------------------------------ Asistencia con QR
@@ -281,7 +324,7 @@ export class PassService {
   }
 
   /** Sube una foto ya procesada. Devuelve su src o un error legible. */
-  async uploadPhoto(sizes: { 640: Blob; 1400: Blob }, kind: 'garage' | 'reviews' = 'garage'): Promise<{ src?: string; error?: string }> {
+  async uploadPhoto(sizes: { 640: Blob; 1400: Blob }, kind: UploadKind = 'garage'): Promise<{ src?: string; error?: string }> {
     const id = this.userId();
     if (!this.api || !id) return { error: 'Entra con tu cuenta para subir fotos.' };
     try {

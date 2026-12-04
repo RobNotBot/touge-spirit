@@ -7,11 +7,24 @@
     </header>
 
     <div class="shops">
-      @for (s of shops; track s.id) {
+      @for (s of shops(); track s.id) {
         @let info = byShop()[s.id];
         <article class="shop reveal" [attr.aria-labelledby]="'shop-' + s.id">
+          @if (s.photos.length) {
+            <div class="shop__photos">
+              @for (ph of s.photos; track ph.src; let i = $index) {
+                @if (i < 4) {
+                  <a [href]="shopPhoto(ph, 1400)" target="_blank" rel="noopener" [class.is-main]="i === 0">
+                    <img [src]="shopPhoto(ph, i === 0 ? 1400 : 640)" [width]="ph.w" [height]="ph.h" [style.background]="ph.color" [alt]="'Foto de ' + s.name" loading="lazy">
+                  </a>
+                }
+              }
+            </div>
+          }
           <header class="shop__head">
-            <p class="eyebrow">Taller afiliado</p>
+            <p class="eyebrow">Taller afiliado
+              @if (s.verified) { <span class="shop__verified"><i appIcon="circle-check"></i>Propietario verificado</span> }
+            </p>
             <h3 class="shop__name" [id]="'shop-' + s.id">{{ s.name }}</h3>
             <p class="shop__where"><i appIcon="location"></i>{{ s.address || s.area }}</p>
             @if (pass.status() === 'ready') {
@@ -29,7 +42,13 @@
             }
           </header>
 
-          <p class="shop__booking"><span>Cita</span>{{ s.booking }}</p>
+          @if (s.offer) { <p class="shop__offer"><i appIcon="gift"></i><span><strong>Oferta para miembros</strong>{{ s.offer }}</span></p> }
+          @if (s.about) { <p class="shop__about">{{ s.about }}</p> }
+          <dl class="shop__facts">
+            @if (s.booking) { <div><dt>Cita</dt><dd>{{ s.booking }}</dd></div> }
+            @if (s.hours) { <div><dt>Horario</dt><dd>{{ s.hours }}</dd></div> }
+            @if (s.services) { <div><dt>Servicios</dt><dd>{{ s.services }}</dd></div> }
+          </dl>
           <div class="shop__actions">
             @if (s.whatsapp) {
               <a class="btn btn--primary btn--sm" [href]="'https://wa.me/' + s.whatsapp" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i><span>WhatsApp</span></a>
@@ -42,6 +61,69 @@
             }
             <a class="btn btn--ghost btn--sm" [href]="mapsUrl(s)" target="_blank" rel="noopener noreferrer"><i appIcon="location"></i><span>Cómo llegar</span></a>
           </div>
+
+          @if (pass.status() === 'ready') {
+            <div class="shop__owner">
+              @if (s.is_mine || pass.isAdmin()) {
+                <button class="link-btn" type="button" (click)="editing()?.id === s.id ? editing.set(null) : startEdit(s)"><i appIcon="pen"></i>{{ editing()?.id === s.id ? 'Cancelar edición' : 'Editar la ficha' }}</button>
+              }
+              @if (!s.is_mine) {
+                @if (s.claim_pending) {
+                  <span class="shop__claimed">Solicitud de propiedad enviada: pendiente de verificar.</span>
+                } @else if (pass.userId()) {
+                  <button class="link-btn" type="button" (click)="claimOpen.set(claimOpen() === s.id ? null : s.id)">¿Eres el propietario de este negocio?</button>
+                } @else {
+                  <a class="link-btn" href="#pase">¿Eres el propietario? Entra con tu cuenta para reclamarlo</a>
+                }
+              }
+            </div>
+          }
+          @if (claimOpen() === s.id) {
+            <form class="pass-form shop__claim" (submit)="claim($event, s.id)">
+              <label>Cuéntanos quién eres y cómo podemos comprobarlo
+                <textarea name="message" rows="3" minlength="10" maxlength="600" required placeholder="Soy el dueño, podéis llamarme al taller o pasaros a verme…"></textarea>
+              </label>
+              <p class="pass-card__note">Un administrador lo comprobará (por teléfono o en persona) antes de darte acceso. Después podrás editar la ficha, subir fotos, publicar ofertas y responder a las reseñas.</p>
+              <button class="btn btn--primary btn--sm" type="submit"><span>Enviar solicitud</span></button>
+            </form>
+          }
+          @if (editing(); as ed) {
+            @if (ed.id === s.id) {
+              <form class="pass-form shop__edit" (submit)="saveShop($event, s)">
+                <label>Zona o pueblo<input name="area" maxlength="300" [value]="ed.area ?? ''"></label>
+                <label>Dirección<input name="address" maxlength="300" [value]="ed.address ?? ''"></label>
+                <label>Búsqueda en Google Maps<input name="maps_query" maxlength="300" [value]="ed.maps_query ?? ''" placeholder="Nombre y dirección"></label>
+                <label>Teléfono<input name="phone" maxlength="30" [value]="ed.phone ?? ''"></label>
+                <label>WhatsApp <small>(con prefijo, solo números)</small><input name="whatsapp" maxlength="15" inputmode="numeric" [value]="ed.whatsapp ?? ''" placeholder="34600000000"></label>
+                <label>Instagram <small>(sin @)</small><input name="instagram" maxlength="31" [value]="ed.instagram ?? ''"></label>
+                <label class="wide">Cómo pedir cita<input name="booking" maxlength="300" [value]="ed.booking ?? ''"></label>
+                <label class="wide">Horario<input name="hours" maxlength="300" [value]="ed.hours ?? ''" placeholder="L-V 9:00-14:00 y 16:00-19:00"></label>
+                <label class="wide">Servicios<textarea name="services" rows="2" maxlength="1000">{{ ed.services ?? '' }}</textarea></label>
+                <label class="wide">Sobre el negocio<textarea name="about" rows="3" maxlength="1000">{{ ed.about ?? '' }}</textarea></label>
+                <label class="wide">Oferta para miembros de Touge Spirit<input name="offer" maxlength="300" [value]="ed.offer ?? ''" placeholder="10 % en mano de obra enseñando tu pase"></label>
+                <fieldset class="review-media wide">
+                  <legend>Fotos del establecimiento y de vuestros trabajos <small>({{ editPhotos().length }}/8; la primera es la portada)</small></legend>
+                  @if (editPhotos().length) {
+                    <ul class="media-list">
+                      @for (ph of editPhotos(); track ph.src; let i = $index) {
+                        <li><img [src]="shopPhoto(ph, 640)" alt="Foto del negocio"><button type="button" class="icon-btn" (click)="removeShopPhoto(i)" aria-label="Quitar foto"><i appIcon="trash"></i></button></li>
+                      }
+                    </ul>
+                  }
+                  @if (editQueue()[0]; as f) {
+                    @defer (on immediate) { <app-plate-tool [file]="f" (done)="onShopPhoto($event, s.id)" (cancel)="editQueue.set(editQueue().slice(1))" /> }
+                  } @else if (editPhotos().length < 8) {
+                    <label class="btn btn--ghost btn--sm file-btn"><i appIcon="car-side"></i><span>Añadir fotos</span><input type="file" accept="image/*" multiple (change)="onShopFiles($event)"></label>
+                  }
+                  @if (uploading(); as u) { <p class="pass-card__note" role="status">{{ u }}</p> }
+                </fieldset>
+                <div class="review-form__foot wide">
+                  <button class="btn btn--primary btn--sm" type="submit"><span>Guardar ficha</span></button>
+                  <button class="link-btn" type="button" (click)="editing.set(null)">Cancelar</button>
+                </div>
+              </form>
+            }
+          }
 
           <div class="shop__reviews">
             <div class="shop__reviews-head">
@@ -147,10 +229,12 @@
                     @for (r of shown(s.id); track r.id) {
                       <li class="review" [class.is-mine]="r.isMine">
                         <div class="review__head">
+                          <app-avatar [photo]="r.avatar" [alias]="r.alias" size="sm" />
+                          <strong class="review__alias">{{ r.alias }}@if (r.isMine) { <small>(tú)</small> }</strong>
+                          @if (r.supporter; as sr) { <span class="badge-supporter badge-supporter--tiny" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
                           <span class="stars stars--sm" role="img" [attr.aria-label]="r.rating + ' de 5 estrellas'">
                             @for (n of stars; track n) { <span [class.is-on]="n <= r.rating"></span> }
                           </span>
-                          <strong class="review__alias">{{ r.alias }}@if (r.isMine) { <small>(tú)</small> }</strong>
                           <span class="review__when">{{ whenText(r) }}@if (edited(r)) { · editada }</span>
                         </div>
                         <p class="review__meta"><i appIcon="car-side"></i>{{ r.car }} <span>·</span> {{ serviceLabel[r.service] || r.service }}</p>
@@ -166,7 +250,33 @@
                             }
                           </div>
                         }
-                        @if (r.isHidden) { <p class="review__hidden">Un administrador ha ocultado esta reseña: solo la ves tú.</p> }
+                        @if (r.reply) {
+                          <div class="review__reply">
+                            <p class="review__reply-head"><i appIcon="wrench"></i><strong>Respuesta de {{ s.name }}</strong></p>
+                            <p>{{ r.reply }}</p>
+                          </div>
+                        }
+                        @if (r.isHidden) { <p class="review__hidden">{{ r.isMine ? 'Un administrador ha ocultado esta reseña: solo la ves tú.' : 'Oculta para el público.' }}</p> }
+                        <div class="review__foot">
+                          <button type="button" class="review__vote" [class.is-on]="r.voted" [disabled]="r.isMine" (click)="vote(r)"
+                                  [attr.aria-pressed]="r.voted" [attr.aria-label]="'Marcar como útil (' + r.helpful + ')'">
+                            <i appIcon="circle-check"></i>Útil@if (r.helpful) { <span>· {{ r.helpful }}</span> }
+                          </button>
+                          @if (s.is_mine) {
+                            <button class="link-btn" type="button" (click)="replyOpen.set(replyOpen() === r.id ? null : r.id)"><i appIcon="comments"></i>{{ r.reply ? 'Editar respuesta' : 'Responder' }}</button>
+                          }
+                          @if (pass.isAdmin()) {
+                            <button class="link-btn link-btn--danger" type="button" (click)="hide(r)">{{ r.isHidden ? 'Mostrar' : 'Ocultar' }}</button>
+                          }
+                        </div>
+                        @if (replyOpen() === r.id) {
+                          <form class="pass-form review__reply-form" (submit)="reply($event, r)">
+                            <label>Respuesta pública del negocio <small>(vacía para borrarla)</small>
+                              <textarea name="reply" rows="3" maxlength="1000">{{ r.reply ?? '' }}</textarea>
+                            </label>
+                            <button class="btn btn--primary btn--sm" type="submit"><span>Publicar respuesta</span></button>
+                          </form>
+                        }
                       </li>
                     }
                   </ul>

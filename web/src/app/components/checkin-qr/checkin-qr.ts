@@ -44,7 +44,7 @@ export class CheckinQr implements OnDestroy {
   private async start(d: HTMLDialogElement) {
     if (!d.open) d.showModal();
     this.validated.set(null);
-    this.routesAtOpen = this.pass.mine().routes.length;
+    this.routesAtOpen = this.pass.profile()?.history.length ?? 0;
     await this.load();
     clearInterval(this.tick);
     this.tick = setInterval(() => {
@@ -56,10 +56,10 @@ export class CheckinQr implements OnDestroy {
     clearInterval(this.poll);
     this.poll = setInterval(async () => {
       await this.pass.refreshMine();
-      const routes = this.pass.mine().routes;
-      if (routes.length > this.routesAtOpen) {
-        this.validated.set(`+${routes[0].points} puntos por «${routes[0].title}»`);
-        this.routesAtOpen = routes.length;
+      const history = this.pass.profile()?.history ?? [];
+      if (history.length > this.routesAtOpen) {
+        this.validated.set(`«${history[0].title}»${history[0].counts ? ' · +1 nivel' : ''}`);
+        this.routesAtOpen = history.length;
         navigator.vibrate?.(120);
       }
     }, 5000);

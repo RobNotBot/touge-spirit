@@ -1,0 +1,33 @@
+/* Panel de admin (sin encapsular; usa .acct de my-profile.css si ya está cargado, por eso repite lo básico). */
+.adm { width: min(900px, calc(100vw - 2rem)); }
+.adm .acct__inner { display: grid; gap: 0.9rem; }
+.adm__tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid var(--line); }
+.adm__tabs button { padding: 0.55rem 0.8rem; margin-bottom: -1px; font-family: var(--font-tech); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.adm__tabs button[aria-selected='true'] { color: #fff; border-bottom-color: var(--accent); }
+.adm__tabs .adm__cars { margin-left: auto; color: var(--amber); }
+.adm__list { display: grid; gap: 0.35rem; }
+.adm__list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; padding: 0.6rem 0.8rem; background: var(--bg); border: 1px solid var(--line); }
+.adm__list li > span:first-child { display: grid; gap: 0.15rem; min-width: 0; }
+.adm__list small { color: var(--muted); font-size: 0.8rem; }
+.adm__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
+.adm__form { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; padding: 0.9rem; background: var(--bg); border: 1px solid var(--line-2); }
+.adm__form .wide { grid-column: 1 / -1; }
+.adm__form input, .adm__form select { min-height: 42px; }
+.adm__form .select select { width: 100%; }
+.adm__search { max-width: 360px; }
+.adm__missions { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; }
+.adm__mini { margin-left: 0.2rem; padding: 0 0.4rem; font: inherit; font-size: 0.75rem; color: #fff; background: var(--line-2); border: 0; border-radius: 3px; cursor: pointer; }
+.adm__levels { display: grid; gap: 0.3rem; }
+.adm__level { display: grid; grid-template-columns: 2rem minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr) auto; align-items: center; gap: 0.4rem; }
+.adm__level input { min-height: 36px; padding: 0 0.6rem; font: inherit; font-size: 0.85rem; color: #fff; background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--radius); }
+.adm__level .icon-btn { width: 36px; height: 36px; }
+.adm__lv { font-family: var(--font-display); font-weight: 800; font-style: italic; color: var(--accent-hi); text-align: center; }
+.adm__details summary { cursor: pointer; color: var(--accent-hi); font-size: 0.9rem; margin: 0.4rem 0; }
+.link-btn--danger { color: var(--muted); }
+.link-btn--danger:hover { color: var(--amber); }
+@media (max-width: 720px) {
+  .adm { width: 100vw; }
+  .adm__form { grid-template-columns: minmax(0, 1fr); }
+  .adm__level { grid-template-columns: 2rem minmax(0, 1fr) auto; }
+  .adm__level input[name='free'], .adm__level input[name='premium'] { grid-column: 2 / 3; }
+}

@@ -20,6 +20,7 @@ import { Icon } from '../icon/icon';
           <a href="#garaje">The Garage</a>
           <a href="#rutas">Rutas</a>
           <a href="#pase">Pase de temporada</a>
+          <a href="#apoya">Apoya el proyecto</a>
           <a href="#talleres">Talleres afiliados</a>
           <a href="#reglamento">Reglamento</a>
           <a href="#comunidad">Comunidad</a>

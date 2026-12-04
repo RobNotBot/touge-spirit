@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RevealDirective } from '../../directives/reveal.directive';
 import { GarageService } from '../../services/garage.service';
-import type { Review, ReviewMedia } from '../../services/pass-api';
+import type { CarPhoto, Review, ReviewMedia, Workshop } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
-import { REVIEW_SERVICES, WORKSHOPS, type Workshop } from '../../talleres.config';
+import { SUPPORTER_COLOR } from '../../pass.config';
+import { REVIEW_SERVICES, WORKSHOPS, type Workshop as StaticWorkshop } from '../../talleres.config';
+import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 import { PlateTool, type ProcessedPhoto } from '../plate-tool/plate-tool';
 
@@ -21,7 +23,7 @@ const MAX_VIDEO_S = 90;
 /** Talleres afiliados: contacto y reseñas de los miembros (con la cuenta del pase). */
 @Component({
   selector: 'app-talleres',
-  imports: [RevealDirective, Icon, PlateTool],
+  imports: [RevealDirective, Icon, PlateTool, Avatar],
   templateUrl: './talleres.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -30,7 +32,18 @@ export class Talleres {
   private readonly garage = inject(GarageService);
   private readonly host = inject(ElementRef<HTMLElement>);
 
-  protected readonly shops = WORKSHOPS;
+  /** Fichas de la base de datos (editables por su propietario) o, mientras cargan, las de serie. */
+  protected readonly shops = computed<Workshop[]>(() => {
+    const db = this.pass.workshops().filter((w) => w.active || w.is_mine);
+    return db.length ? db : WORKSHOPS.map(fromStatic);
+  });
+  protected readonly supporterColor = SUPPORTER_COLOR;
+  /** Reclamar un negocio, editar la ficha y responder reseñas. */
+  protected readonly claimOpen = signal<string | null>(null);
+  protected readonly editing = signal<Workshop | null>(null);
+  protected readonly editPhotos = signal<CarPhoto[]>([]);
+  protected readonly editQueue = signal<File[]>([]);
+  protected readonly replyOpen = signal<string | null>(null);
   protected readonly services = REVIEW_SERVICES;
   protected readonly serviceLabel = Object.fromEntries(REVIEW_SERVICES.map((s) => [s.id, s.label]));
   protected readonly stars = [1, 2, 3, 4, 5];
@@ -62,7 +75,7 @@ export class Talleres {
 
   protected readonly byShop = computed(() => {
     const map: Record<string, { list: Review[]; avg: number; count: number; mine: Review | null }> = {};
-    for (const s of this.shops) {
+    for (const s of this.shops()) {
       const list = this.pass.reviews().filter((r) => r.workshopId === s.id);
       const visible = list.filter((r) => !r.isHidden);
       const avg = visible.length ? visible.reduce((t, r) => t + r.rating, 0) / visible.length : 0;
@@ -89,7 +102,7 @@ export class Talleres {
   }
 
   protected mapsUrl(s: Workshop) {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.mapsQuery)}`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.maps_query || `${s.name} ${s.area ?? ''}`)}`;
   }
 
   protected telUrl(s: Workshop) {
@@ -265,4 +278,102 @@ export class Talleres {
       this.busy.set(false);
     }
   }
+
+  // ------------------------------------------------------------ Propietarios
+  protected async claim(e: Event, shop: string) {
+    e.preventDefault();
+    const message = String(new FormData(e.target as HTMLFormElement).get('message') ?? '');
+    const r = await this.pass.call('claim_workshop', { p_workshop: shop, p_message: message });
+    this.msg.set({ shop, ok: r.ok, text: r.ok ? 'Solicitud enviada. Un administrador te contactará para comprobarlo.' : r.error });
+    if (r.ok) {
+      this.claimOpen.set(null);
+      await this.pass.refreshWorkshops();
+    }
+  }
+
+  protected startEdit(w: Workshop) {
+    this.editing.set(w);
+    this.editPhotos.set([...w.photos]);
+    this.editQueue.set([]);
+    this.msg.set(null);
+  }
+
+  protected onShopFiles(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const room = 8 - this.editPhotos().length - this.editQueue().length;
+    this.editQueue.update((q) => [...q, ...[...(input.files ?? [])].filter((f) => f.type.startsWith('image/')).slice(0, Math.max(0, room))]);
+    input.value = '';
+  }
+
+  protected async onShopPhoto(p: ProcessedPhoto, shop: string) {
+    this.uploading.set('Subiendo foto…');
+    try {
+      const r = await this.pass.uploadPhoto({ 640: p[640], 1400: p[1400] }, 'workshops');
+      if (!r.src) return this.msg.set({ shop, ok: false, text: r.error ?? 'No se ha podido subir la foto.' });
+      this.editPhotos.update((list) => [...list, { src: r.src!, w: p.w, h: p.h, color: p.color }]);
+      this.editQueue.update((q) => q.slice(1));
+    } finally {
+      this.uploading.set(null);
+    }
+  }
+
+  protected removeShopPhoto(i: number) {
+    this.editPhotos.update((list) => list.filter((_, j) => j !== i));
+  }
+
+  protected async saveShop(e: Event, w: Workshop) {
+    e.preventDefault();
+    const f = new FormData(e.target as HTMLFormElement);
+    const get = (k: string) => String(f.get(k) ?? '').trim();
+    const r = await this.pass.call('owner_update_workshop', {
+      p_workshop: w.id,
+      p: {
+        area: get('area'), address: get('address'), maps_query: get('maps_query'), phone: get('phone'),
+        whatsapp: get('whatsapp').replace(/\D/g, ''), instagram: get('instagram').replace('@', ''), booking: get('booking'),
+        hours: get('hours'), services: get('services'), about: get('about'), offer: get('offer'), photos: this.editPhotos(),
+      },
+    });
+    this.msg.set({ shop: w.id, ok: r.ok, text: r.ok ? 'Ficha actualizada.' : r.error });
+    if (r.ok) {
+      this.editing.set(null);
+      await this.pass.refreshWorkshops();
+    }
+  }
+
+  protected shopPhoto(p: CarPhoto, size: 640 | 1400) {
+    return this.pass.photoUrl(p.src, size);
+  }
+
+  protected async reply(e: Event, r: Review) {
+    e.preventDefault();
+    const text = String(new FormData(e.target as HTMLFormElement).get('reply') ?? '').trim();
+    const res = await this.pass.call('owner_reply', { p_review: r.id, p_text: text || null });
+    this.msg.set({ shop: r.workshopId, ok: res.ok, text: res.ok ? (text ? 'Respuesta publicada.' : 'Respuesta borrada.') : res.error });
+    if (res.ok) {
+      this.replyOpen.set(null);
+      await this.pass.refreshReviews();
+    }
+  }
+
+  protected async vote(r: Review) {
+    if (!this.pass.userId()) return this.msg.set({ shop: r.workshopId, ok: false, text: 'Entra con tu cuenta para votar.' });
+    const res = await this.pass.call('vote_review', { p_review: r.id });
+    if (!res.ok) this.msg.set({ shop: r.workshopId, ok: false, text: res.error });
+    await this.pass.refreshReviews();
+  }
+
+  protected async hide(r: Review) {
+    const res = await this.pass.call('admin_hide_review', { p_review: r.id, p_hidden: !r.isHidden });
+    this.msg.set({ shop: r.workshopId, ok: res.ok, text: res.ok ? (r.isHidden ? 'Reseña visible otra vez.' : 'Reseña ocultada.') : res.error });
+    await this.pass.refreshReviews();
+  }
+}
+
+/** Ficha de serie (talleres.config.ts) con la forma de la base de datos. */
+function fromStatic(w: StaticWorkshop): Workshop {
+  return {
+    id: w.id, name: w.name, area: w.area, address: w.address ?? null, maps_query: w.mapsQuery, phone: w.phone ?? null,
+    whatsapp: w.whatsapp ?? null, instagram: w.instagram ?? null, booking: w.booking, hours: null, services: null, about: null,
+    offer: null, photos: [], verified: false, is_mine: false, active: true, claim_pending: false,
+  };
 }

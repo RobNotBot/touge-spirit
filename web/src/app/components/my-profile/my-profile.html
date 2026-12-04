@@ -1,0 +1,113 @@
+<dialog class="acct prof" #dialog aria-labelledby="prof-title" (close)="close()">
+  <div class="acct__inner">
+    <header class="acct__head">
+      <div>
+        <p class="eyebrow">Tu cuenta · プロフィール</p>
+        <h2 class="acct__title" id="prof-title">Mi perfil</h2>
+      </div>
+      <button class="icon-btn" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
+    </header>
+
+    @if (p(); as me) {
+      @if (msg(); as m) { <p class="pass-msg acct__msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+
+      <section class="prof__id">
+        <app-avatar [photo]="me.avatar" [alias]="me.alias" size="lg" />
+        <div class="prof__who">
+          <h3 class="acct__sub">{{ me.alias }}</h3>
+          <p class="me__badges">
+            @if (me.title) { <span class="me__title">{{ me.title }}</span> }
+            @if (me.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
+            @if (me.supporter.rank; as sr) { <span class="badge-supporter" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
+          </p>
+          <div class="prof__photo-actions">
+            <button class="link-btn" type="button" (click)="picking.set(!picking())"><i appIcon="pen"></i>Cambiar foto</button>
+            @if (me.avatar_custom) { <button class="link-btn" type="button" [disabled]="busy()" (click)="resetAvatar()">Usar la de mi coche</button> }
+          </div>
+        </div>
+      </section>
+
+      @if (picking()) {
+        <section class="prof__picker" aria-label="Elegir foto de perfil">
+          @if (carPhotos().length) {
+            <p class="acct__hint">Elige una foto de tus coches…</p>
+            <ul class="prof__photos">
+              @for (ph of carPhotos(); track ph.src) {
+                <li><button type="button" [disabled]="busy()" (click)="useCarPhoto(ph)"><img [src]="thumb(ph)" alt="Foto de tu coche"></button></li>
+              }
+            </ul>
+          } @else {
+            <p class="acct__hint">Cuando añadas tu coche en «Mi garaje», su foto será tu foto de perfil. También puedes subir otra:</p>
+          }
+          @if (file(); as f) {
+            <app-plate-tool [file]="f" (done)="onProcessed($event)" (cancel)="file.set(null)" />
+          } @else {
+            <label class="btn btn--ghost btn--sm file-btn"><i appIcon="car-side"></i><span>Subir otra foto</span>
+              <input type="file" accept="image/*" (change)="onFile($event)">
+            </label>
+          }
+        </section>
+      }
+
+      <div class="me__stats prof__stats">
+        <div><strong>{{ me.level }}</strong><span>nivel</span></div>
+        <div><strong>{{ me.activities }}</strong><span>actividades</span></div>
+        <div><strong>{{ me.streak.current }}</strong><span>racha</span></div>
+        <div><strong>{{ me.streak.best }}</strong><span>mejor racha</span></div>
+      </div>
+
+      @if (me.titles.length) {
+        <label class="prof__title-pick">Título que se muestra
+          <span class="select"><select (change)="onTitle($event)" [disabled]="busy()">
+            @for (t of me.titles; track t) { <option [value]="t" [selected]="t === me.title">{{ t }}</option> }
+          </select></span>
+        </label>
+      }
+
+      <section aria-labelledby="prof-rewards">
+        <p class="cm__section-title" id="prof-rewards">Recompensas físicas</p>
+        @if (me.rewards.length) {
+          <ul class="prof__list">
+            @for (r of pending(); track r.source + r.ref) { <li><i appIcon="gift"></i>{{ r.text }}<span class="status-pill status-pill--pendiente">Por recoger</span></li> }
+            @for (r of delivered(); track r.source + r.ref) { <li><i appIcon="circle-check"></i>{{ r.text }}<span class="status-pill status-pill--aprobado">Entregada</span></li> }
+          </ul>
+          @if (pending().length) { <p class="acct__hint">Pídeselas a un administrador en la próxima ruta.</p> }
+        } @else {
+          <p class="acct__hint">
+            @if (me.premium) { Aún no has desbloqueado ningún regalo: el primero llega en el nivel 5. }
+            @else { Los regalos físicos (pegatina, llavero, ambientador, camiseta) son del pase premium. <a href="#apoya" (click)="close()">Cómo conseguirlo</a>. }
+          </p>
+        }
+      </section>
+
+      <section aria-labelledby="prof-history">
+        <p class="cm__section-title" id="prof-history">Historial de asistencias</p>
+        @if (me.history.length) {
+          <ul class="prof__list">
+            @for (h of me.history; track h.title + h.date) {
+              <li><span class="prof__date">{{ day(h.date) }}</span>{{ h.title }}<small>{{ kindLabel[h.kind] || h.kind }}{{ h.counts ? ' · +1 nivel' : '' }}</small></li>
+            }
+          </ul>
+        } @else {
+          <p class="acct__hint">Todavía no has validado ninguna actividad esta temporada.</p>
+        }
+      </section>
+
+      <section aria-labelledby="prof-missions">
+        <p class="cm__section-title" id="prof-missions">Misiones</p>
+        <ul class="prof__list">
+          @for (m of me.missions; track m.code) {
+            <li [class.is-done]="m.done"><i [appIcon]="m.done ? 'circle-check' : 'flag-checkered'"></i>{{ m.title }}<small>{{ m.progress }}/{{ m.target }}</small></li>
+          }
+        </ul>
+      </section>
+
+      <p class="acct__hint">
+        Colaborador: {{ me.supporter.rank || 'todavía no' }}@if (me.supporter.total > 0) { · has aportado {{ me.supporter.total }} € }. ¡Gracias!
+        <a href="#apoya" (click)="close()">Apoya el proyecto</a>
+      </p>
+    } @else {
+      <p class="acct__text">Entra con tu cuenta para ver tu perfil.</p>
+    }
+  </div>
+</dialog>

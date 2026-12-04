@@ -1,68 +1,39 @@
 /**
- * Pase de temporada de Touge Spirit: niveles y recompensas.
- * Los puntos se ganan asistiendo a rutas, quedadas y eventos (cada uno da
- * los puntos que el organizador le ponga en Supabase, normalmente 100).
- * Nunca por velocidad ni por llegar el primero.
+ * Pase de temporada de Touge Spirit.
+ * Cada actividad validada con QR (rutas, quedadas, eventos benéficos,
+ * exposiciones… las que marque la administración) sube UN nivel.
  *
- * Edita aquí los niveles y las recompensas. Los premios físicos que aún no
- * estén decididos se quedan como "Por anunciar".
+ * Los niveles y recompensas de verdad se editan desde el panel de admin
+ * (tabla season_levels). Estos de aquí solo se ven mientras la web conecta
+ * o si las cuentas no están configuradas.
  */
-export type RewardType = 'insignia' | 'premio' | 'ventaja';
+import type { ActivityKind, LevelRow } from './services/pass-api';
 
-export interface Reward {
-  type: RewardType;
-  text: string;
-}
+export const DEFAULT_SEASON = { name: 'Temporada 1', starts_on: '2026-12-01', ends_on: '2027-06-30', levels: 20 };
 
-export interface PassLevel {
-  level: number;
-  name: string;
-  jp: string;
-  points: number;
-  rewards: Reward[];
-}
-
-export const PASS_LEVELS: PassLevel[] = [
-  { level: 1, name: 'Novato', jp: '初心者', points: 0, rewards: [{ type: 'insignia', text: 'Insignia Novato' }] },
-  { level: 2, name: 'Rookie', jp: 'ルーキー', points: 100, rewards: [{ type: 'insignia', text: 'Insignia Rookie' }] },
-  {
-    level: 3, name: 'Street', jp: 'ストリート', points: 300, rewards: [
-      { type: 'insignia', text: 'Insignia Street' },
-      { type: 'premio', text: 'Premio físico · Por anunciar' },
-    ],
-  },
-  {
-    level: 4, name: 'Touge Runner', jp: '峠ランナー', points: 500, rewards: [
-      { type: 'insignia', text: 'Insignia Touge Runner' },
-      { type: 'ventaja', text: 'Eliges tu posición de salida en una ruta' },
-    ],
-  },
-  {
-    level: 5, name: 'Ace', jp: 'エース', points: 800, rewards: [
-      { type: 'insignia', text: 'Insignia Ace' },
-      { type: 'premio', text: 'Premio físico · Por anunciar' },
-    ],
-  },
-  {
-    level: 6, name: 'Leyenda del puerto', jp: '峠の伝説', points: 1200, rewards: [
-      { type: 'insignia', text: 'Insignia Leyenda del puerto' },
-      { type: 'premio', text: 'Premio físico · Por anunciar' },
-      { type: 'ventaja', text: 'Plaza reservada en quedadas y eventos' },
-    ],
-  },
+const T = (level: number, title: string, free: string | null, premium: string | null = null): LevelRow => ({ level, title, free, premium });
+export const DEFAULT_LEVELS: LevelRow[] = [
+  T(1, 'Novato', 'Insignia Novato'), T(2, 'Rookie', 'Insignia Rookie'), T(3, 'Aprendiz', 'Insignia Aprendiz'),
+  T(4, 'Callejero', 'Insignia Callejero'), T(5, 'Piloto de puerto', 'Título «Piloto de puerto»', 'Pegatina exclusiva'),
+  T(6, 'Trazada', 'Insignia Trazada'), T(7, 'Ápex', 'Insignia Ápex'), T(8, 'Contravolante', 'Eliges tu posición de salida en una ruta'),
+  T(9, 'Punta-tacón', 'Insignia Punta-tacón'), T(10, 'Touge Runner', 'Título «Touge Runner»', 'Llavero personalizado'),
+  T(11, 'Convoy', 'Insignia Convoy'), T(12, 'Montaña', 'Plaza reservada en quedadas y eventos'), T(13, 'Nocturno', 'Insignia Nocturno'),
+  T(14, 'Kaidō', 'Insignia Kaidō'), T(15, 'Ace', 'Título «Ace»', 'Ambientador o accesorio'), T(16, 'Veterano', 'Insignia Veterano'),
+  T(17, 'Maestro', 'Insignia Maestro'), T(18, 'Leyenda local', 'Insignia Leyenda local'), T(19, 'Espíritu touge', 'Insignia Espíritu touge'),
+  T(20, 'Leyenda del puerto', 'Título «Leyenda del puerto»', 'Camiseta exclusiva de temporada'),
 ];
 
-export const REWARD_LABEL: Record<RewardType, string> = {
-  insignia: 'Insignia',
-  premio: 'Premio',
-  ventaja: 'Ventaja',
+/** Precio provisional del pase premium (se paga a un admin; ver sección Apoya). */
+export const PREMIUM_PRICE = 35;
+
+export const KIND_LABEL: Record<ActivityKind, string> = {
+  ruta: 'Ruta', quedada: 'Quedada', evento: 'Evento', benefico: 'Benéfico', exposicion: 'Exposición', solidaria: 'Solidaria', otro: 'Otro',
 };
 
-/** Nivel actual y progreso hacia el siguiente según los puntos. */
-export function levelFor(points: number) {
-  let current = PASS_LEVELS[0];
-  for (const l of PASS_LEVELS) if (points >= l.points) current = l;
-  const next = PASS_LEVELS.find((l) => l.points > points) ?? null;
-  const progress = next ? Math.round(((points - current.points) / (next.points - current.points)) * 100) : 100;
-  return { current, next, progress, missing: next ? next.points - points : 0 };
-}
+/** Rangos de colaborador (aportaciones acumuladas). */
+export const SUPPORTER_RANKS = [
+  { rank: 'SUPPORTER', amount: 15, tier: 'Bronce', color: '#d08a4e' },
+  { rank: 'BOOSTER', amount: 25, tier: 'Plata', color: '#c9d1dc' },
+  { rank: 'BEATER', amount: 40, tier: 'Oro', color: '#ffc83d' },
+] as const;
+export const SUPPORTER_COLOR: Record<string, string> = Object.fromEntries(SUPPORTER_RANKS.map((r) => [r.rank, r.color]));

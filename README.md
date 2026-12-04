@@ -209,24 +209,70 @@ niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.conf
    **Nunca** pongas la *secret* / *service_role* en la web.
 6. `npm run deploy`.
 
-### Cómo se ganan los puntos (check-in con QR)
+### Temporadas, niveles y misiones
+
+- **Temporada 1:** del 1 de diciembre de 2026 al 30 de junio de 2027, 20 niveles.
+- **Cada actividad validada con QR sube un nivel**: rutas, quedadas, eventos benéficos,
+  exposiciones… Al crear la actividad, el admin decide si «sube nivel».
+- **Recompensas por nivel**: gratis (insignias, títulos, ventajas) y premium (regalos
+  físicos en los niveles 5, 10, 15 y 20). Se editan en el panel de admin → Temporada.
+- **Misiones**: Constancia (4 rutas oficiales seguidas), Veterano (10 actividades),
+  Solidario (una actividad benéfica o solidaria) e Incondicional (nivel 20) se cuentan
+  solas. Líder y Explorador las concede un admin (panel → Miembros → +1). Se pueden
+  crear más.
+- **Perfil** (Mi perfil): foto (por defecto la de su coche publicado; se puede cambiar),
+  título elegido entre los desbloqueados, racha, historial, misiones y regalos
+  pendientes o entregados.
+
+### Cómo se validan las asistencias (QR)
 
 1. Cada miembro abre **Mi QR de asistencia** en su pase. Es personal y cambia
    cada 30 segundos (lo firma la base de datos con un secreto que la web no
    puede leer), así que una captura reenviada por WhatsApp no sirve.
-2. Un **organizador** pulsa **Validar asistencia** en su pase, elige la ruta y
+2. Un **organizador** pulsa **Validar asistencia**, elige la actividad y
    escanea con la cámara. Ve el apodo y el coche de cada uno para comprobar que
    es quien tiene delante. Si a alguien no le va el móvil, lo marca por su apodo.
-3. Los puntos entran al momento (al miembro le sale «¡Validado!»). Si se valida
-   a alguien por error, el organizador lo quita de la lista. Queda guardado qué
+3. Sube de nivel al momento (al miembro le sale «¡Validado!»). Si se valida a
+   alguien por error, el organizador lo quita de la lista. Queda guardado qué
    organizador validó cada asistencia.
 
-Solo se puede validar mientras el check-in de la ruta está abierto
-(entre `checkin_opens` y `checkin_closes`).
+### Panel de admin (en la web)
+
+Los admins tienen el botón **Panel de admin** en su pase:
+
+- **Actividades:** crear, editar o borrar actividades (fecha, horas del check-in, si
+  suben nivel).
+- **Miembros:** hacer o quitar organizadores, activar el premium (cuando ha pagado),
+  registrar aportaciones y sumar progreso en misiones manuales.
+- **Entregas:** regalos físicos conseguidos; se marcan al entregarlos.
+- **Finanzas:** registrar gastos e ingresos de la tesorería y ver o borrar
+  aportaciones y pases premium.
+- **Temporada:** editar niveles y recompensas, crear misiones, crear y activar la
+  siguiente temporada (copia los niveles).
+- **Talleres:** verificar solicitudes de propiedad de negocios y añadir negocios nuevos.
+- **Coches:** la revisión de Mi garaje.
+
+Hacer admin a alguien solo se puede desde Supabase (SQL más abajo).
+
+### Apoya el proyecto y tesorería
+
+- **Pase premium:** 35 € por temporada (provisional).
+- **Rangos de colaborador** por aportaciones acumuladas: SUPPORTER 15 €, BOOSTER 25 €,
+  BEATER 40 €. Su distintivo sale en el ranking y en sus reseñas.
+- **Pagos:** de momento se pagan a un admin (Bizum o en mano) y él lo registra en el
+  panel; el miembro recibe un aviso.
+- **Tesorería:** saldo, ingresos, gastos y en qué se usa el dinero, visible solo para
+  miembros con cuenta. Las aportaciones aparecen sin nombre.
+
+### Avisos
+
+Campana en el menú (solo con sesión): coche aprobado o rechazado, misión completada,
+premium activado, aportación registrada, respuesta a tu reseña, reseña nueva en tu
+negocio, solicitudes de propiedad (a los admins)…
 
 ### Del día a día (admins, desde el panel de Supabase)
 
-**Crear una ruta** (SQL Editor):
+**Crear una ruta** (mejor desde el panel de admin; también por SQL):
 
 ```sql
 insert into routes (season_id, title, kind, date, points, checkin_opens, checkin_closes)
@@ -269,29 +315,32 @@ insert into seasons (name, is_active) values ('Temporada 2', true);
 - `npm run test:pase` prueba el esquema en una base de datos local (PGlite):
   que nadie pueda sumarse puntos a mano, fabricar o reutilizar un QR (firma,
   caducidad), que solo los organizadores validen, el ranking y las temporadas.
-- En desarrollo (`npm run dev`), abre `http://localhost:4200/?pase-demo#pase`
-  para probarlo con datos simulados: la cuenta demo es organizadora y puede
-  validarse a sí misma o a «Piloto demo 1/2/3» por apodo. En la web publicada
-  ese modo no existe.
+- En desarrollo (`npm run dev`), abre `http://localhost:4200/?pase-demo#pase`:
+  la web usa **la misma base de datos** (`supabase/schema.sql`) ejecutándose en tu
+  navegador con PGlite, con miembros de prueba («Piloto demo 1/2/3», email
+  `demo1@example.test`… y contraseña `demo-pass`). La primera cuenta que crees es
+  admin y organizadora. Al recargar se borra todo. En la web publicada ese modo no
+  existe (ni se incluye).
 
 ## Talleres afiliados y reseñas
 
-La sección `#talleres` muestra los talleres de `web/src/app/talleres.config.ts`
-(contacto, cómo pedir cita, cómo llegar) y las reseñas de los miembros.
+La sección `#talleres` muestra las fichas de los negocios (tabla `workshops`:
+contacto, cita, horario, servicios, oferta para miembros y fotos) y las reseñas de
+los miembros. `web/src/app/talleres.config.ts` solo guarda unos datos de serie que
+se ven mientras la web conecta.
 
-- **Reseñas**: usan las mismas cuentas que el pase, así que se abren cuando
-  Supabase está configurado (hasta entonces la sección muestra los talleres y
-  "las reseñas se abren junto con las cuentas"). Cada miembro puede dejar una
-  reseña por taller (coche, tipo de servicio, nota de 1 a 5, mes de la visita
-  y su experiencia) y editarla o borrarla. Se publican al momento con su apodo.
-- **Ocultar una reseña** (SQL Editor):
-  `update public.reviews set is_hidden = true where id = '…';`
-  Desaparece para el público; su autor la ve marcada como oculta y aunque la
-  edite no vuelve a salir. Para buscarla:
-  `select id, workshop_id, car, body from public.reviews order by created_at desc;`
-- **Añadir un taller**: añádelo a `talleres.config.ts` y a la tabla `workshops`
-  (`insert into public.workshops (id, name) values ('mi-taller', 'Mi Taller');`).
-  Con `is_active = false` deja de admitir reseñas nuevas.
+- **Propietarios:** en cada ficha, «¿Eres el propietario de este negocio?». Un admin
+  lo comprueba (por teléfono o en persona) y lo verifica en el panel → Talleres.
+  Desde entonces la ficha lleva «Propietario verificado» y el dueño puede editarla
+  (contacto, horario, servicios, oferta, hasta 8 fotos con las matrículas tapadas) y
+  responder públicamente a las reseñas, pero no editarlas ni borrarlas. Le llega un
+  aviso con cada reseña nueva y al autor cuando le responden.
+- **Reseñas:** una por miembro y taller (coche, servicio, nota, mes de la visita,
+  texto, hasta 4 fotos y 1 vídeo), editables o borrables por su autor. Llevan su foto
+  de perfil y su distintivo de colaborador. Los demás pueden marcarlas como «útiles».
+- **Ocultar una reseña:** los admins tienen un botón «Ocultar» en cada reseña (y
+  «Mostrar» para deshacerlo). Su autor la sigue viendo, marcada como oculta.
+- **Añadir un negocio:** panel → Talleres → Añadir. Su propietario ya puede reclamarlo.
 - **Fotos y vídeo**: cada reseña admite hasta 4 fotos (pasan por la misma
   herramienta que tapa matrículas) y 1 vídeo de hasta 90 s y 40 MB (MP4, WebM o
   MOV), en el bucket público `reviews`. Los vídeos no se pueden tapar: el autor

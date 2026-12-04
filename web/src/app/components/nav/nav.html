@@ -10,6 +10,7 @@
         <a [href]="link.href" [class.is-active]="active() === link.href">{{ link.label }}</a>
       }
     </nav>
+    <app-bell />
     <a class="btn btn--primary btn--sm nav__cta" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel"><span>Únete</span></a>
     <button
       #burger

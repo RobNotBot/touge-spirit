@@ -1,0 +1,55 @@
+/* Mi perfil (sin encapsular; reutiliza .acct del diálogo de Mi garaje, que se define aquí también por si se abre antes). */
+.acct {
+  position: fixed;
+  width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: inherit;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-2), 0 60px 120px -40px #000;
+}
+.acct__inner { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding: clamp(1.2rem, 3vw, 2rem); }
+.acct__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.acct__head .eyebrow { margin-bottom: 0.4rem; }
+.acct__title, .acct__sub { font-family: var(--font-display); font-weight: 800; font-style: italic; font-stretch: 112%; text-transform: uppercase; line-height: 1.05; }
+.acct__title { font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.acct__sub { font-size: 1.2rem; }
+.acct__text { margin-bottom: 1.2rem; color: var(--muted); }
+.acct__hint { margin-top: 0.8rem; color: var(--dim); font-size: 0.82rem; line-height: 1.5; }
+.acct__hint a { color: var(--accent-hi); }
+.acct__msg { margin: 0 0 1rem; }
+
+.prof { width: min(620px, calc(100vw - 2rem)); }
+.prof section { margin-top: 1.4rem; }
+.prof__id { display: flex; align-items: center; gap: 1rem; margin-top: 0 !important; }
+.prof__who { display: grid; gap: 0.35rem; }
+.prof__photo-actions { display: flex; flex-wrap: wrap; gap: 1rem; }
+.prof__picker { padding: 0.9rem; background: var(--bg); border: 1px solid var(--line-2); display: grid; gap: 0.6rem; }
+.prof__photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 0.4rem; }
+.prof__photos button { display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: var(--radius); background: #000; cursor: pointer; }
+.prof__photos button:hover, .prof__photos button:focus-visible { border-color: var(--accent); outline: 0; }
+.prof__photos img { width: 100%; height: 100%; object-fit: cover; }
+.prof__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 1.2rem; }
+.prof__title-pick { display: grid; gap: 0.35rem; margin-top: 1rem; font-size: 0.85rem; color: #dcdbe0; }
+.prof__title-pick .select select { width: 100%; min-height: 44px; }
+.prof__list { display: grid; gap: 0.35rem; }
+.prof__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.55rem 0.8rem; font-size: 0.9rem; background: var(--bg); border: 1px solid var(--line); }
+.prof__list li small { margin-left: auto; color: var(--dim); font-size: 0.78rem; }
+.prof__list li .status-pill { margin-left: auto; }
+.prof__list li .icon { color: var(--accent-hi); }
+.prof__list li.is-done .icon { color: var(--green); }
+.prof__date { min-width: 6.5rem; font-family: var(--font-tech); font-size: 0.75rem; color: var(--dim); }
+.status-pill { padding: 0.15rem 0.55rem; font-family: var(--font-tech); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid var(--line-2); color: var(--muted); }
+.status-pill--pendiente { color: var(--amber); border-color: rgba(255, 178, 26, 0.5); }
+.status-pill--aprobado { color: var(--green); border-color: rgba(61, 220, 132, 0.5); }
+.file-btn { position: relative; justify-self: start; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 640px) {
+  .acct, .prof { width: 100vw; max-height: 100dvh; border-radius: 0; }
+  .acct__inner { max-height: 100dvh; }
+  .prof__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

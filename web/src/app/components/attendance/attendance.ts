@@ -149,7 +149,7 @@ export class Attendance implements OnDestroy {
         navigator.vibrate?.(r.already ? [40, 60, 40] : 120);
         this.result.set({
           ok: true,
-          title: r.already ? `${r.alias} ya estaba validado` : `✔ ${r.alias} · +${r.points} puntos`,
+          title: r.already ? `${r.alias} ya estaba validado` : `✔ ${r.alias}${this.route()?.counts ? " · +1 nivel" : " · asistencia registrada"}`,
           sub: r.cars ? `Comprueba que es quien tienes delante: ${r.cars}` : 'Comprueba que es quien tienes delante.',
         });
         this.query.set('');

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { JOIN_LINK } from '../../config';
 import { ScrollService } from '../../services/scroll.service';
+import { Bell } from '../bell/bell';
 
 const LINKS = [
   { href: '#evento', label: 'Evento' },
@@ -15,6 +16,7 @@ const LINKS = [
 /** Cabecera fija, barra de progreso y menú móvil. */
 @Component({
   selector: 'app-nav',
+  imports: [Bell],
   templateUrl: './nav.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {

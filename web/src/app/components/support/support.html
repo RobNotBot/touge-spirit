@@ -1,0 +1,84 @@
+<section class="section support" id="apoya" aria-labelledby="support-title">
+  <div class="container">
+    <header class="section-head reveal">
+      <p class="section-head__num">応援</p>
+      <h2 id="support-title" class="section-head__title">Apoya el <em>proyecto</em></h2>
+      <p class="section-head__lead">Tu apoyo nos permite seguir creciendo como comunidad. Todas las aportaciones se destinan a regalos para los miembros, merchandising, recompensas, eventos y mejoras de Touge Spirit. Los rangos de colaborador no afectan al pase de temporada.</p>
+    </header>
+
+    <ul class="support-ranks reveal">
+      @for (r of ranks; track r.rank) {
+        <li class="support-rank" [style.--c]="r.color">
+          <span class="support-rank__tier">{{ r.tier }}</span>
+          <strong class="support-rank__name">{{ r.rank }}</strong>
+          <span class="support-rank__amount">{{ r.amount }} €</span>
+          <ul>
+            <li>Pegatina física exclusiva de tu rango para el coche</li>
+            <li>Insignia en tu perfil</li>
+            <li>Distintivo visible en el ranking y en tus reseñas</li>
+          </ul>
+        </li>
+      }
+    </ul>
+    <p class="support-note reveal">Las aportaciones se suman: si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
+      @if (pass.profile(); as p) { <strong>Llevas {{ eur(p.supporter.total) }}{{ p.supporter.rank ? ' · eres ' + p.supporter.rank : '' }}.</strong> }
+    </p>
+
+    <div class="support-grid">
+      <article class="support-premium reveal" aria-labelledby="premium-title">
+        <p class="eyebrow">Pase premium · プレミアム</p>
+        <h3 id="premium-title" class="support-premium__title">{{ premiumPrice }} € <small>por temporada</small></h3>
+        <p>Un único pago por temporada (6 meses) que desbloquea los regalos físicos del pase:</p>
+        <ul class="support-premium__list">
+          @for (l of premiumRewards(); track l.level) { <li><span>Nivel {{ l.level }}</span>{{ l.premium }}</li> }
+        </ul>
+        <p class="pass-card__note">La camiseta tiene un diseño exclusivo que no se vende por separado. Si compras el premium con la temporada empezada, conservas tu progreso y desbloqueas lo ya conseguido. Precio provisional.</p>
+      </article>
+
+      <article class="support-how reveal" aria-labelledby="how-title">
+        <p class="eyebrow">Cómo aportar</p>
+        <h3 id="how-title" class="support-premium__title">En mano o por Bizum</h3>
+        <p>De momento no hay pago online: díselo a un administrador en una ruta o por el grupo. Cuando lo reciba, lo registrará en tu cuenta (te llegará un aviso) y te dará tu pegatina.</p>
+        @if (whatsapp) {
+          <a class="btn btn--primary btn--sm" [href]="whatsapp" target="_blank" rel="noopener"><i appIcon="whatsapp"></i><span>Escribir al grupo</span></a>
+        }
+      </article>
+    </div>
+
+    <section class="treasury reveal" aria-labelledby="treasury-title">
+      <p class="eyebrow" id="treasury-title">Tesorería de Touge Spirit · 会計</p>
+      @if (treasury(); as t) {
+        <div class="treasury__stats">
+          <div><strong>{{ eur(t.balance) }}</strong><span>saldo disponible</span></div>
+          <div><strong>{{ eur(t.income) }}</strong><span>ingresos ({{ eur(t.contributions) }} aportaciones · {{ eur(t.passes) }} premium)</span></div>
+          <div><strong>{{ eur(t.expenses) }}</strong><span>gastos</span></div>
+          <div><strong>{{ eur(t.gifts) }}</strong><span>en regalos y merchandising</span></div>
+        </div>
+        <p class="pass-card__note">Actualizado el {{ day(t.updated) }}. Las aportaciones aparecen sin nombre.</p>
+        @if (t.movements.length) {
+          <table class="treasury__table">
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Concepto</th><th scope="col">Categoría</th><th scope="col">Importe</th></tr></thead>
+            <tbody>
+              @for (m of t.movements; track $index) {
+                <tr [class.is-out]="m.kind === 'gasto'">
+                  <td>{{ day(m.date) }}</td><td>{{ m.concept }}</td><td>{{ category[m.category] || m.category }}</td>
+                  <td>{{ m.kind === 'gasto' ? '−' : '+' }}{{ eur(m.amount) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="pass-card__text">Todavía no hay movimientos.</p>
+        }
+      } @else if (pass.status() === 'ready' && !pass.userId()) {
+        <p class="pass-card__text">La tesorería (saldo, aportaciones, gastos y en qué se usa el dinero) es visible para los miembros: <a href="#pase">entra con tu cuenta</a>.</p>
+      } @else if (treasuryError(); as e) {
+        <p class="pass-card__text">{{ e }}</p>
+      } @else if (pass.status() === 'closed') {
+        <p class="pass-card__text">La tesorería se abrirá junto con las cuentas del club.</p>
+      } @else {
+        <p class="pass-card__text" role="status">Cargando…</p>
+      }
+    </section>
+  </div>
+</section>

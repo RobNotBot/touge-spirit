@@ -25,6 +25,7 @@
               }
             ],
             "allowedCommonJsDependencies": ["jsqr"],
+            "loader": { ".sql": "text" },
             "styles": [
               "src/fonts.css",
               "src/styles.css"
@@ -37,7 +38,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "560kB",
+                  "maximumWarning": "650kB",
                   "maximumError": "1MB"
                 },
                 {
@@ -46,12 +47,19 @@
                   "maximumError": "16kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "fileReplacements": [
+                { "replace": "src/app/services/transport-dev.ts", "with": "src/app/services/transport-dev.prod.ts" }
+              ]
             },
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "assets": [
+                { "glob": "**/*", "input": "public" },
+                { "glob": "{pglite.wasm,initdb.wasm,pglite.data}", "input": "node_modules/@electric-sql/pglite/dist", "output": "pglite" }
+              ]
             }
           },
           "defaultConfiguration": "production"
