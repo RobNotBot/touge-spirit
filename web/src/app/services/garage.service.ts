@@ -96,11 +96,31 @@ export class GarageService {
       .filter((c) => state === 'all' || (state === 'stock' ? c.stock === true : c.stock === false))
       .filter((c) => !brand || c.brand === brand)
       .filter((c) => terms.every((t) => index.get(c.id)!.includes(t)))
-      // Las fichas con foto van primero: el garaje entra por los ojos.
-      .sort((a, b) => (b.photos.length ? 1 : 0) - (a.photos.length ? 1 : 0) || SORTERS[this.sort()](a, b));
+      // Con el orden por defecto, el equipo (coches con rol) va delante; después, las fichas
+      // con foto (el garaje entra por los ojos).
+      .sort((a, b) =>
+        (this.sort() === 'recent' ? (b.role ? 1 : 0) - (a.role ? 1 : 0) : 0)
+        || (b.photos.length ? 1 : 0) - (a.photos.length ? 1 : 0)
+        || SORTERS[this.sort()](a, b));
   });
 
   readonly visible = computed(() => this.filtered().slice(0, this.shown()));
+
+  /**
+   * Coches del día: 2 fichas con foto que cambian cada día (hora de España).
+   * Recorren todo el garaje en un orden fijo antes de repetirse.
+   */
+  readonly daily = computed(() => {
+    const withPhoto = this.cars().filter((c) => c.photos.length).sort((a, b) => a.id.localeCompare(b.id));
+    if (withPhoto.length < 2) return withPhoto;
+    // Orden fijo "barajado" (siempre el mismo), para que no salgan seguidos los de la misma marca
+    let seed = 20261204;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    const order = withPhoto.map((c) => ({ c, k: rnd() })).sort((a, b) => a.k - b.k).map((x) => x.c);
+    const day = Math.floor(Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' })) / 864e5);
+    const i = (day * 2) % order.length;
+    return [order[i], order[(i + 1) % order.length]];
+  });
 
   isNew(c: Car) {
     const days = (Date.now() - new Date(`${c.joined}T12:00:00`).getTime()) / 864e5;

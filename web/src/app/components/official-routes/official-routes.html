@@ -1,0 +1,44 @@
+@if (next; as r) {
+  <article class="next-route reveal" aria-labelledby="next-route-title">
+    @if (r.poster; as p) {
+      <a class="next-route__poster" [href]="p.base + '-1100.webp'" target="_blank" rel="noopener">
+        <img [src]="p.base + '-1100.webp'" [attr.srcset]="p.base + '-640.webp 640w, ' + p.base + '-1100.webp 864w'" sizes="(min-width: 960px) 360px, 80vw" [alt]="p.alt" [width]="p.w" [height]="p.h" loading="lazy" decoding="async">
+      </a>
+    }
+    <div class="next-route__body">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>{{ isToday(r.date!) ? '¡Es hoy!' : 'Próxima ruta' }} · Ruta oficial nº {{ r.n }}</p>
+      <h3 class="next-route__title" id="next-route-title">{{ r.title }}</h3>
+      @if (r.place) { <p class="next-route__place">{{ r.place }}</p> }
+      <dl class="next-route__facts">
+        <div><dt>Fecha</dt><dd>{{ long(r.date!) }}</dd></div>
+        @if (r.time) { <div><dt>Encuentro</dt><dd>{{ r.time }} h</dd></div> }
+        @if (r.meet) { <div class="wide"><dt>Salida</dt><dd>{{ r.meet }}</dd></div> }
+        @if (r.stop) { <div class="wide"><dt>Parada</dt><dd>{{ r.stop }}</dd></div> }
+        @if (r.end) { <div class="wide"><dt>Punto final</dt><dd>{{ r.end }}</dd></div> }
+      </dl>
+      <div class="next-route__actions">
+        @if (r.ida) { <a class="btn btn--primary btn--sm" [href]="r.ida" target="_blank" rel="noopener"><i appIcon="route"></i><span>Ruta de ida</span></a> }
+        @if (r.vuelta) { <a class="btn btn--ghost btn--sm" [href]="r.vuelta" target="_blank" rel="noopener"><i appIcon="route"></i><span>Ruta de vuelta</span></a> }
+      </div>
+      <ul class="next-route__notes">
+        <li>Vota en la encuesta del chat <strong>«Rutas Oficiales»</strong> para organizar los convoyes.</li>
+        <li>Sé puntual y, al llegar, enseña <a href="#pase">tu QR del pase</a> a un organizador para registrar tu asistencia.</li>
+      </ul>
+    </div>
+  </article>
+}
+
+@if (done.length) {
+  <section class="done-routes reveal" aria-labelledby="done-routes-title">
+    <p class="eyebrow" id="done-routes-title">Rutas hechas · 走った道</p>
+    <ol class="done-routes__list">
+      @for (r of done; track r.n) {
+        <li>
+          <span class="done-routes__n">{{ r.n < 10 ? '0' + r.n : r.n }}</span>
+          <span class="done-routes__name"><strong>{{ r.title }}</strong>@if (r.place) { <small>{{ r.place }}</small> }</span>
+          @if (r.date) { <span class="done-routes__date">{{ short(r.date) }}</span> }
+        </li>
+      }
+    </ol>
+  </section>
+}

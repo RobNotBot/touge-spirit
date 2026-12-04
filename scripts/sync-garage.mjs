@@ -438,6 +438,9 @@ function buildGarage(messages) {
       if (jn) (jn[1] || jn[2] || jn[3] || jn[4] || '').split(/,\s*|\s+y\s+/).forEach((x) => removed.delete(x.replace(/^~\s*/, '').trim()));
       continue;
     }
+    // Anuncios que la web genera al aprobar un coche de una cuenta (llevan el enlace a su
+    // ficha): ese coche ya está en la web, no se vuelve a crear desde el chat.
+    if (/#coche\/[a-z0-9-]+/i.test(msg.body) && /vercel\.app|touge/i.test(msg.body)) continue;
     const photos = ATTACH_RE.map((re) => msg.body.match(re)?.[1]).filter(Boolean);
     const fields = parseTemplate(msg.body);
     const isCard = (fields.brand || fields.model) && Object.keys(fields).length >= 3;

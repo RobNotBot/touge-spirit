@@ -6,6 +6,11 @@
 export const CONFIG = {
   /** Enlace de invitación a la comunidad de WhatsApp (https://chat.whatsapp.com/…) */
   whatsappCommunity: 'https://chat.whatsapp.com/JRvbCxQHkvS97uoAjH0L6j',
+  /**
+   * Grupo de WhatsApp de THE GARAGE. Al aprobar un coche, el admin tiene un botón que copia
+   * el anuncio y abre este grupo para pegarlo (WhatsApp no permite publicar en grupos de forma automática).
+   */
+  garageGroup: 'https://chat.whatsapp.com/HYdLJNwb3PTDWI6COB9Dsk',
   /** Usuario de Instagram del club, sin @ */
   instagram: 'tougespiritcrew',
   /** Días que una ficha del garaje se marca como "Nuevo" */

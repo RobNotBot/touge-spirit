@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, effect, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, effect, input, output, signal, viewChild } from '@angular/core';
 
 /** Recuadro en coordenadas relativas (0–1) a la foto. */
 interface Box { x: number; y: number; w: number; h: number }
@@ -23,6 +23,8 @@ const SMALL_W = 640;
 @Component({
   selector: 'app-plate-tool',
   templateUrl: './plate-tool.html',
+  styleUrl: './plate-tool.css',
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PlateTool {

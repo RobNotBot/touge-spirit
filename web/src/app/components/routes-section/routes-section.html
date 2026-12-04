@@ -6,6 +6,9 @@
       <p class="section-head__lead">Cada ruta tiene su propio cartel con destino, punto de encuentro, horarios e inscripciones, y se publica en el canal <strong>Rutas Oficiales</strong>.</p>
     </header>
 
+    <!-- Sin hidratación: la próxima ruta depende de la fecha de hoy, no de la del día en que se compiló -->
+    <app-official-routes ngSkipHydration />
+
     <div class="start reveal" aria-labelledby="start-title">
       <div class="start__text">
         <p class="eyebrow">Inicio de tramo</p>

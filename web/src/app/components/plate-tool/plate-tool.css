@@ -1,0 +1,12 @@
+/* Herramienta de matrículas (sin encapsular: usa también estilos globales como .switch). */
+.plate-tool { display: grid; gap: 0.7rem; padding: 0.9rem; background: var(--bg); border: 1px solid var(--line-2); }
+.plate-tool__help { font-size: 0.86rem; color: var(--muted); }
+.plate-tool__help strong { color: #fff; }
+.plate-tool__stage { position: relative; min-height: 120px; background: #000; touch-action: none; user-select: none; cursor: crosshair; }
+.plate-tool__stage canvas { display: block; width: 100%; height: auto; }
+.plate-tool__box { position: absolute; border: 2px dashed var(--amber); background: rgba(255, 178, 26, 0.15); pointer-events: none; }
+.plate-tool__box.is-done { border-style: solid; background: none; }
+.plate-tool__loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+.plate-tool__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.plate-tool__count { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: #dcdbe0; }
+.plate-tool__actions { display: flex; gap: 0.5rem; }

@@ -2,7 +2,8 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { type Catalog, loadCatalog } from '../catalog';
 import type { Car } from '../models';
 import { GarageService } from './garage.service';
-import type { PublicCar } from './pass-api';
+import { CONFIG } from '../config';
+import type { CarInput, PublicCar } from './pass-api';
 import { PassService } from './pass.service';
 
 /**
@@ -30,6 +31,55 @@ export class AccountGarageService {
     this.claim.set(claimId);
     this.open.set(true);
     void this.pass.start();
+  }
+
+  /** Id con el que sale en El Garaje un coche de cuenta (#coche/<id>). */
+  publicId(c: { id: string; claimCarId: string | null }) {
+    return c.claimCarId ?? `u-${c.id.slice(0, 8)}`;
+  }
+
+  /**
+   * Anuncio para el grupo de WhatsApp, con la plantilla del canal THE GARAGE.
+   * La última línea (enlace a la ficha) sirve también para que `npm run sync`
+   * no vuelva a crear este coche desde el chat: ya está en la web por su cuenta.
+   */
+  announcement(c: CarInput & { id: string }, owner: string, _update = false) {
+    const url = `${location.origin}/#coche/${this.publicId(c)}`;
+    const mods = c.mods.split('\n').map((m) => m.trim()).filter(Boolean);
+    const or = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : String(v));
+    return [
+      `↳ Dueño / Apodo: ${or(owner)}`,
+      `↳ Marca: ${or(c.brand)}`,
+      `↳ Modelo: ${or(c.model)}`,
+      `↳ Año: ${or(c.year)}`,
+      `↳ Motor: ${or(c.engine)}`,
+      `↳ Potencia (CV): ${c.cv ? `${c.cv}cv` : '—'}`,
+      `↳ Modificaciones: ${mods.length ? mods.join(', ') : 'De serie'}`,
+      `↳ Instagram: ${c.instagram ? `https://instagram.com/${c.instagram}` : '—'}`,
+      '',
+      `Ficha en la web: ${url}`,
+    ].join('\n');
+  }
+
+  /**
+   * WhatsApp no deja publicar en un grupo desde una web: se copia el anuncio y se abre
+   * el grupo para pegarlo. Devuelve si se pudo copiar.
+   */
+  async shareToGroup(text: string) {
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      /* sin permiso de portapapeles: queda el botón de compartir */
+    }
+    window.open(CONFIG.garageGroup, '_blank', 'noopener');
+    return copied;
+  }
+
+  /** Alternativa: el menú de compartir de WhatsApp con el texto ya escrito (eliges tú el chat). */
+  shareUrl(text: string) {
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
 
   /** ¿Algún miembro ya ha reclamado (o publicado) este coche? */

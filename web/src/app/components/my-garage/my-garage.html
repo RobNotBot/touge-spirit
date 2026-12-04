@@ -30,6 +30,19 @@
             </div>
           }
           @if (msg(); as m) { <p class="pass-msg acct__msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+          @if (announce(); as a) {
+            <div class="announce" role="region" aria-label="Anunciar en el grupo de WhatsApp">
+              <p class="announce__title"><i appIcon="whatsapp"></i>Anúncialo en el grupo de THE GARAGE</p>
+              <pre class="announce__text">{{ a.text }}</pre>
+              <div class="announce__actions">
+                <button class="btn btn--primary btn--sm" type="button" (click)="toGroup()"><i appIcon="whatsapp"></i><span>Copiar y abrir el grupo</span></button>
+                <a class="btn btn--ghost btn--sm" [href]="account.shareUrl(a.text)" target="_blank" rel="noopener"><span>Compartir…</span></a>
+                <button class="link-btn" type="button" (click)="announce.set(null)">Cerrar</button>
+              </div>
+              @if (a.copied === true) { <p class="acct__hint">Copiado. En el grupo, mantén pulsado el cuadro de texto → <strong>Pegar</strong> y envía.</p> }
+              @if (a.copied === false) { <p class="acct__hint">No se ha podido copiar: usa «Compartir…» y elige el grupo, o copia el texto de arriba.</p> }
+            </div>
+          }
 
           @switch (view()) {
             @case ('list') {
@@ -50,6 +63,7 @@
                         @if (c.status === 'rechazado' && c.adminNote) { <small class="my-car__note">Motivo: {{ c.adminNote }}</small> }
                       </span>
                       <span class="my-car__actions">
+                        @if (c.isPublished) { <button class="link-btn" type="button" (click)="announceMine(c)"><i appIcon="whatsapp"></i>Anunciar</button> }
                         <button class="link-btn" type="button" (click)="edit(c)"><i appIcon="pen"></i>Editar</button>
                         <button class="link-btn link-btn--danger" type="button" [disabled]="busy()" (click)="remove(c)"><i appIcon="trash"></i>Borrar</button>
                       </span>

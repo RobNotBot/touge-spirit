@@ -61,6 +61,8 @@ export class MyGarage {
   });
 
   protected readonly notes = signal<Record<string, string>>({});
+  /** Anuncio listo para el grupo de WhatsApp (tras aprobar o desde un coche publicado). */
+  protected readonly announce = signal<{ text: string; copied: boolean | null } | null>(null);
 
   constructor() {
     // Abrir/cerrar el <dialog> según el servicio
@@ -282,9 +284,20 @@ export class MyGarage {
     try {
       const r = await this.pass.adminDecide(item.id, approve, approve ? null : this.notes()[item.id] ?? '');
       this.msg.set({ ok: r.ok, text: r.message });
+      if (r.ok && approve) this.announce.set({ text: this.account.announcement(item, item.alias, !!item.published), copied: null });
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Anunciar uno de mis coches publicados. */
+  protected announceMine(c: MyCar) {
+    this.announce.set({ text: this.account.announcement(c, this.pass.profile()?.alias ?? '', false), copied: null });
+  }
+
+  protected async toGroup() {
+    const a = this.announce();
+    if (a) this.announce.set({ ...a, copied: await this.account.shareToGroup(a.text) });
   }
 
   protected modsList(m: string) {

@@ -6,10 +6,14 @@
 --
 -- Cómo funciona:
 --   · Cada miembro crea su cuenta en la web (email + contraseña + apodo).
---   · En cada ruta el organizador dice un código. El miembro lo mete en la
---     web mientras el check-in está abierto y suma los puntos de la ruta.
---   · Nadie puede escribirse puntos a mano: los check-ins solo se crean
---     con la función check_in(), que comprueba código, fechas e intentos.
+--   · En cada ruta, cada miembro enseña su QR personal (en su pase de la
+--     web; cambia cada 30 s, así una captura no sirve) y un organizador lo
+--     escanea con su móvil. Así solo suma puntos quien está allí. Si a
+--     alguien no le va el móvil, el organizador lo marca por su apodo.
+--   · Nadie puede escribirse puntos a mano: los check-ins solo los crea
+--     organizer_checkin(), que comprueba la firma del QR, la ruta y el
+--     plazo, y guarda qué organizador validó cada asistencia.
+--   · Organizadores: admins y quien tenga is_organizer (ver README).
 --   · El ranking muestra solo apodo y puntos (y cada uno puede ocultarse).
 -- =====================================================================
 
@@ -41,7 +45,7 @@ create table if not exists public.routes (
   kind            text not null default 'ruta' check (kind in ('ruta', 'quedada', 'evento')),
   date            date not null,
   points          int not null default 100 check (points between 0 and 1000),
-  code            text not null,                -- código que se da en la ruta (no se puede leer desde la web)
+  code            text,                         -- (antiguo, ya no se usa: el check-in es por QR)
   checkin_opens   timestamptz not null,
   checkin_closes  timestamptz not null,
   created_at      timestamptz not null default now(),
@@ -55,11 +59,12 @@ create table if not exists public.checkins (
   primary key (user_id, route_id)
 );
 
-create table if not exists public.checkin_attempts (
-  user_id     uuid not null references public.profiles (id) on delete cascade,
-  at          timestamptz not null default now()
-);
-create index if not exists checkin_attempts_user_at on public.checkin_attempts (user_id, at);
+-- Cambios sobre la primera versión (check-in con código): se pueden repetir sin problema.
+alter table public.routes alter column code drop not null;
+alter table public.checkins add column if not exists validated_by uuid references public.profiles (id) on delete set null;
+alter table public.profiles add column if not exists is_organizer boolean not null default false;
+drop function if exists public.check_in(text);
+drop table if exists public.checkin_attempts;
 
 -- ------------------------------------------------------ Permisos y RLS
 
@@ -67,7 +72,6 @@ alter table public.profiles         enable row level security;
 alter table public.seasons          enable row level security;
 alter table public.routes           enable row level security;
 alter table public.checkins         enable row level security;
-alter table public.checkin_attempts enable row level security;
 
 -- Perfiles: cada uno ve y edita el suyo (solo apodo y visibilidad).
 revoke all on public.profiles from anon, authenticated;
@@ -90,14 +94,11 @@ grant select (id, season_id, title, kind, date, points, checkin_opens, checkin_c
 drop policy if exists "rutas: leer" on public.routes;
 create policy "rutas: leer" on public.routes for select to anon, authenticated using (true);
 
--- Check-ins: cada uno ve los suyos; se crean solo con check_in().
+-- Check-ins: cada uno ve los suyos; se crean solo con organizer_checkin().
 revoke all on public.checkins from anon, authenticated;
 grant select on public.checkins to authenticated;
 drop policy if exists "checkins propios: leer" on public.checkins;
 create policy "checkins propios: leer" on public.checkins for select to authenticated using (user_id = auth.uid());
-
--- Intentos: nadie los lee desde la web.
-revoke all on public.checkin_attempts from anon, authenticated;
 
 -- ---------------------------------------------- Alta de perfil al registrarse
 
@@ -132,57 +133,196 @@ as $$
   select not exists (select 1 from public.profiles where lower(alias) = lower(trim(p_alias)));
 $$;
 
--- Check-in con el código de la ruta.
--- Devuelve {ok, error} en vez de lanzar errores: así el intento fallido
--- queda guardado (un error desharía también ese registro) y el límite
--- de 10 intentos por hora funciona de verdad.
-create or replace function public.check_in(p_code text)
+-- ------------------------------------------- Asistencia con QR personal
+-- El QR de cada miembro es "TS1.<id>.<ventana>.<firma>": la ventana cambia
+-- cada 30 s y la firma usa un secreto que solo conoce la base de datos
+-- (esquema "private", que la web no puede leer). Sin el secreto no se puede
+-- fabricar un QR, y uno viejo (más de ~90 s) ya no vale.
+
+create schema if not exists private;
+revoke all on schema private from public;
+create table if not exists private.secrets (name text primary key, value text not null);
+revoke all on private.secrets from public;
+insert into private.secrets (name, value)
+values ('checkin', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+on conflict (name) do nothing;
+
+create or replace function private.sign(p_msg text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select left(encode(sha256(convert_to(s.value || ':' || p_msg || ':' || s.value, 'UTF8')), 'hex'), 24)
+    from private.secrets s
+   where s.name = 'checkin';
+$$;
+revoke all on function private.sign(text) from public;
+
+-- ¿Puede validar asistencias? (admins y organizadores)
+create or replace function public.is_organizer()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select is_admin or is_organizer from public.profiles where id = auth.uid()), false);
+$$;
+
+-- Mi QR de asistencia (el móvil lo pide de nuevo cada pocos segundos).
+create or replace function public.my_checkin_token()
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_now  bigint := floor(extract(epoch from now()))::bigint;
+  v_win  bigint := v_now / 30;
+begin
+  if v_user is null then
+    return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
+  end if;
+  return json_build_object('ok', true,
+    'token', 'TS1.' || v_user || '.' || v_win || '.' || private.sign(v_user::text || '.' || v_win),
+    'expires_in', 30 - (v_now % 30));
+end;
+$$;
+
+-- ORGANIZADORES: validar la asistencia de alguien a una ruta, escaneando su
+-- QR (p_token) o, si no puede enseñarlo, por su apodo (p_alias).
+create or replace function public.organizer_checkin(p_route uuid, p_token text default null, p_alias text default null)
 returns json
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_user   uuid := auth.uid();
-  v_route  public.routes;
-  v_tries  int;
-  v_total  int;
+  v_route public.routes;
+  v_parts text[];
+  v_win   bigint;
+  v_now   bigint := floor(extract(epoch from now()))::bigint / 30;
+  v_user  uuid;
+  v_alias text;
+  v_cars  text;
+  v_new   boolean;
 begin
-  if v_user is null then
-    return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
+  if not public.is_organizer() then
+    return json_build_object('ok', false, 'error', 'Solo los organizadores pueden validar asistencias.');
   end if;
-
-  select count(*) into v_tries from public.checkin_attempts
-   where user_id = v_user and at > now() - interval '1 hour';
-  if v_tries >= 10 then
-    return json_build_object('ok', false, 'error', 'Demasiados intentos. Prueba otra vez dentro de un rato.');
-  end if;
-
   select r.* into v_route
     from public.routes r
     join public.seasons s on s.id = r.season_id and s.is_active
-   where upper(r.code) = upper(trim(coalesce(p_code, '')))
-     and now() between r.checkin_opens and r.checkin_closes
-   limit 1;
-
+   where r.id = p_route;
   if v_route.id is null then
-    insert into public.checkin_attempts (user_id) values (v_user);
-    return json_build_object('ok', false, 'error', 'Código no válido o fuera de plazo.');
+    return json_build_object('ok', false, 'error', 'Esa ruta no es de la temporada activa.');
+  end if;
+  if now() not between v_route.checkin_opens and v_route.checkin_closes then
+    return json_build_object('ok', false, 'error', 'El check-in de esta ruta está cerrado.');
   end if;
 
-  insert into public.checkins (user_id, route_id) values (v_user, v_route.id)
-  on conflict do nothing;
+  if nullif(trim(coalesce(p_token, '')), '') is not null then
+    v_parts := string_to_array(trim(p_token), '.');
+    if array_length(v_parts, 1) <> 4 or v_parts[1] <> 'TS1'
+       or v_parts[2] !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or v_parts[3] !~ '^[0-9]{1,12}$' then
+      return json_build_object('ok', false, 'error', 'Ese QR no es de un pase de Touge Spirit.');
+    end if;
+    if v_parts[4] is distinct from private.sign(v_parts[2] || '.' || v_parts[3]) then
+      return json_build_object('ok', false, 'error', 'QR no válido.');
+    end if;
+    v_win := v_parts[3]::bigint;
+    if v_win < v_now - 2 or v_win > v_now + 1 then
+      return json_build_object('ok', false, 'error', 'QR caducado: que lo vuelva a abrir en su móvil.');
+    end if;
+    v_user := v_parts[2]::uuid;
+  elsif nullif(trim(coalesce(p_alias, '')), '') is not null then
+    select id into v_user from public.profiles where lower(alias) = lower(trim(p_alias));
+  end if;
+
+  select alias into v_alias from public.profiles where id = v_user;
+  if v_alias is null then
+    return json_build_object('ok', false, 'error', 'No hay ninguna cuenta con ese QR o apodo.');
+  end if;
+
+  insert into public.checkins (user_id, route_id, validated_by) values (v_user, v_route.id, auth.uid())
+  on conflict do nothing
+  returning true into v_new;
+
+  -- Coches publicados de esa persona, para que el organizador compruebe que es quien tiene delante
+  select string_agg((c.published ->> 'brand') || ' ' || (c.published ->> 'model'), ', ')
+    into v_cars
+    from public.user_cars c
+   where c.user_id = v_user and c.published is not null and not c.is_hidden;
+
+  return json_build_object('ok', true, 'alias', v_alias, 'cars', v_cars, 'points', v_route.points,
+                           'already', v_new is null);
+end;
+$$;
+
+-- ORGANIZADORES: quitar una asistencia validada por error.
+create or replace function public.organizer_undo(p_route uuid, p_alias text)
+returns json
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_organizer() then
+    return json_build_object('ok', false, 'error', 'Solo los organizadores pueden quitar asistencias.');
+  end if;
+  delete from public.checkins c
+   using public.profiles p
+   where c.user_id = p.id and c.route_id = p_route and lower(p.alias) = lower(trim(p_alias));
   if not found then
-    return json_build_object('ok', false, 'error', 'Esta ruta ya estaba en tu pase.');
+    return json_build_object('ok', false, 'error', 'No estaba en la lista.');
   end if;
+  return json_build_object('ok', true);
+end;
+$$;
 
-  select coalesce(sum(r.points), 0) into v_total
-    from public.checkins c
-    join public.routes r on r.id = c.route_id
-    join public.seasons s on s.id = r.season_id and s.is_active
-   where c.user_id = v_user;
+-- ORGANIZADORES: quién ha venido a una ruta (y quién lo validó).
+create or replace function public.route_attendance(p_route uuid)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_organizer() then
+    return json_build_object('ok', false, 'error', 'Solo para organizadores.');
+  end if;
+  return json_build_object('ok', true, 'items', (
+    select coalesce(json_agg(json_build_object('alias', p.alias, 'at', c.created_at, 'by', v.alias)
+                             order by c.created_at desc), '[]'::json)
+      from public.checkins c
+      join public.profiles p on p.id = c.user_id
+      left join public.profiles v on v.id = c.validated_by
+     where c.route_id = p_route));
+end;
+$$;
 
-  return json_build_object('ok', true, 'route', v_route.title, 'points', v_route.points, 'total', v_total);
+-- ORGANIZADORES: buscar miembros por apodo (para marcarlos a mano).
+create or replace function public.organizer_find(p_q text)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_organizer() or char_length(trim(coalesce(p_q, ''))) < 2 then
+    return '[]'::json;
+  end if;
+  return (select coalesce(json_agg(a.alias order by a.alias), '[]'::json)
+            from (select alias from public.profiles
+                   where alias ilike '%' || replace(replace(trim(p_q), '%', ''), '_', '\_') || '%'
+                   order by alias limit 10) a);
 end;
 $$;
 
@@ -228,13 +368,23 @@ as $$
 $$;
 
 revoke all on function public.alias_available(text) from public;
-revoke all on function public.check_in(text) from public;
 revoke all on function public.leaderboard(int) from public;
 revoke all on function public.my_pass() from public;
+revoke all on function public.is_organizer() from public;
+revoke all on function public.my_checkin_token() from public;
+revoke all on function public.organizer_checkin(uuid, text, text) from public;
+revoke all on function public.organizer_undo(uuid, text) from public;
+revoke all on function public.route_attendance(uuid) from public;
+revoke all on function public.organizer_find(text) from public;
 grant execute on function public.alias_available(text) to anon, authenticated;
-grant execute on function public.check_in(text) to authenticated;
 grant execute on function public.leaderboard(int) to anon, authenticated;
 grant execute on function public.my_pass() to authenticated;
+grant execute on function public.is_organizer() to authenticated;
+grant execute on function public.my_checkin_token() to authenticated;
+grant execute on function public.organizer_checkin(uuid, text, text) to authenticated;
+grant execute on function public.organizer_undo(uuid, text) to authenticated;
+grant execute on function public.route_attendance(uuid) to authenticated;
+grant execute on function public.organizer_find(text) to authenticated;
 
 -- ------------------------------------------------------ Temporada inicial
 
@@ -287,10 +437,15 @@ drop policy if exists "talleres: leer" on public.workshops;
 create policy "talleres: leer" on public.workshops for select to anon, authenticated using (true);
 revoke all on public.reviews from anon, authenticated;
 
+-- Fotos (hasta 4) y un vídeo por reseña: [{type:'photo', src, w, h, color} | {type:'video', src}]
+alter table public.reviews add column if not exists media jsonb not null default '[]';
+
 -- Reseñas visibles (y las propias aunque estén ocultas, para que su autor lo sepa).
+drop function if exists public.workshop_reviews();
 create or replace function public.workshop_reviews()
 returns table (id uuid, workshop_id text, alias text, car text, service text, rating int, body text,
-               visited_on date, created_at timestamptz, updated_at timestamptz, is_mine boolean, is_hidden boolean)
+               visited_on date, created_at timestamptz, updated_at timestamptz, is_mine boolean, is_hidden boolean,
+               media jsonb)
 language sql
 stable
 security definer
@@ -299,7 +454,8 @@ as $$
   select r.id, r.workshop_id, p.alias, r.car, r.service, r.rating::int, r.body,
          r.visited_on, r.created_at, r.updated_at,
          coalesce(r.user_id = auth.uid(), false) as is_mine,
-         coalesce(r.is_hidden and r.user_id = auth.uid(), false) as is_hidden
+         coalesce(r.is_hidden and r.user_id = auth.uid(), false) as is_hidden,
+         r.media
     from public.reviews r
     join public.profiles p on p.id = r.user_id
    where not r.is_hidden or r.user_id = auth.uid()
@@ -308,18 +464,22 @@ as $$
 $$;
 
 -- Crear o editar mi reseña de un taller. Devuelve {ok, error}.
+drop function if exists public.save_review(text, text, text, int, text, date);
 create or replace function public.save_review(p_workshop text, p_car text, p_service text, p_rating int,
-                                              p_body text, p_visited date default null)
+                                              p_body text, p_visited date default null, p_media jsonb default '[]')
 returns json
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_user uuid := auth.uid();
-  v_car  text := regexp_replace(trim(coalesce(p_car, '')), '\s+', ' ', 'g');
-  v_body text := trim(coalesce(p_body, ''));
-  v_new  boolean;
+  v_user  uuid := auth.uid();
+  v_car   text := regexp_replace(trim(coalesce(p_car, '')), '\s+', ' ', 'g');
+  v_body  text := trim(coalesce(p_body, ''));
+  v_media jsonb := coalesce(p_media, '[]'::jsonb);
+  v_clean jsonb;
+  v_m     jsonb;
+  v_new   boolean;
 begin
   if v_user is null then
     return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
@@ -343,43 +503,81 @@ begin
   if p_visited is not null and (p_visited > current_date or p_visited < date '2000-01-01') then
     return json_build_object('ok', false, 'error', 'La fecha de la visita no es válida.');
   end if;
+  if jsonb_typeof(v_media) <> 'array'
+     or (select count(*) from jsonb_array_elements(v_media) e where e.value ->> 'type' = 'photo') > 4
+     or (select count(*) from jsonb_array_elements(v_media) e where e.value ->> 'type' = 'video') > 1 then
+    return json_build_object('ok', false, 'error', 'Como máximo 4 fotos y 1 vídeo por reseña.');
+  end if;
+  for v_m in select value from jsonb_array_elements(v_media) loop
+    if jsonb_typeof(v_m) <> 'object' or not (
+         (v_m ->> 'type' = 'photo'
+          and coalesce(v_m ->> 'src', '') ~ ('^r/' || v_user::text || '/[0-9a-f-]{36}$')
+          and coalesce(v_m ->> 'w', '') ~ '^[1-9][0-9]{0,3}$'
+          and coalesce(v_m ->> 'h', '') ~ '^[1-9][0-9]{0,3}$'
+          and coalesce(v_m ->> 'color', '') ~ '^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$')
+      or (v_m ->> 'type' = 'video'
+          and coalesce(v_m ->> 'src', '') ~ ('^r/' || v_user::text || '/[0-9a-f-]{36}\.(mp4|webm|mov)$'))) then
+      return json_build_object('ok', false, 'error', 'Alguna foto o vídeo no es válido. Vuelve a subirlo.');
+    end if;
+  end loop;
+  select coalesce(jsonb_agg(case when e.value ->> 'type' = 'photo'
+           then jsonb_build_object('type', 'photo', 'src', e.value ->> 'src', 'w', (e.value ->> 'w')::int,
+                                   'h', (e.value ->> 'h')::int, 'color', e.value ->> 'color')
+           else jsonb_build_object('type', 'video', 'src', e.value ->> 'src') end order by e.ord), '[]'::jsonb)
+    into v_clean
+    from jsonb_array_elements(v_media) with ordinality as e(value, ord);
 
-  insert into public.reviews (workshop_id, user_id, car, service, rating, body, visited_on)
-  values (p_workshop, v_user, v_car, p_service, p_rating, v_body, date_trunc('month', p_visited)::date)
+  insert into public.reviews (workshop_id, user_id, car, service, rating, body, visited_on, media)
+  values (p_workshop, v_user, v_car, p_service, p_rating, v_body, date_trunc('month', p_visited)::date, v_clean)
   on conflict (workshop_id, user_id) do update
      set car = excluded.car, service = excluded.service, rating = excluded.rating,
-         body = excluded.body, visited_on = excluded.visited_on, updated_at = now()
+         body = excluded.body, visited_on = excluded.visited_on, media = excluded.media, updated_at = now()
   returning (xmax = 0) into v_new;
 
   return json_build_object('ok', true, 'created', v_new);
 end;
 $$;
 
--- Borrar mi reseña de un taller.
+-- Borrar mi reseña de un taller. Devuelve sus fotos/vídeos para borrarlos del almacenamiento.
 create or replace function public.delete_review(p_workshop text)
 returns json
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_media jsonb;
 begin
   if auth.uid() is null then
     return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
   end if;
-  delete from public.reviews where workshop_id = p_workshop and user_id = auth.uid();
-  if found then
-    return json_build_object('ok', true);
+  delete from public.reviews where workshop_id = p_workshop and user_id = auth.uid() returning media into v_media;
+  if v_media is not null then
+    return json_build_object('ok', true, 'media', v_media);
   end if;
   return json_build_object('ok', false, 'error', 'No tenías reseña en este taller.');
 end;
 $$;
 
 revoke all on function public.workshop_reviews() from public;
-revoke all on function public.save_review(text, text, text, int, text, date) from public;
+revoke all on function public.save_review(text, text, text, int, text, date, jsonb) from public;
 revoke all on function public.delete_review(text) from public;
 grant execute on function public.workshop_reviews() to anon, authenticated;
-grant execute on function public.save_review(text, text, text, int, text, date) to authenticated;
+grant execute on function public.save_review(text, text, text, int, text, date, jsonb) to authenticated;
 grant execute on function public.delete_review(text) to authenticated;
+
+-- Fotos y vídeos de las reseñas: bucket público "reviews" (máx. 40 MB por archivo).
+-- Cada cuenta sube y borra solo en su carpeta (<id de usuario>/...).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('reviews', 'reviews', true, 41943040, array['image/webp', 'image/jpeg', 'video/mp4', 'video/webm', 'video/quicktime'])
+on conflict (id) do update
+  set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "reseñas: subir a mi carpeta" on storage.objects;
+create policy "reseñas: subir a mi carpeta" on storage.objects for insert to authenticated
+  with check (bucket_id = 'reviews' and (storage.foldername(name))[1] = (select auth.uid()::text));
+drop policy if exists "reseñas: borrar de mi carpeta" on storage.objects;
+create policy "reseñas: borrar de mi carpeta" on storage.objects for delete to authenticated
+  using (bucket_id = 'reviews' and (storage.foldername(name))[1] = (select auth.uid()::text));
 
 -- Talleres afiliados
 insert into public.workshops (id, name) values

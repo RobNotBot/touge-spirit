@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Icon } from '../icon/icon';
+import { OfficialRoutes } from '../official-routes/official-routes';
 import { RevealDirective } from '../../directives/reveal.directive';
 import { ScrollService } from '../../services/scroll.service';
 import { UiService } from '../../services/ui.service';
@@ -10,7 +11,7 @@ const CIRC = 2 * Math.PI * 52;
 /** Así rodamos: demostración de la salida escalonada y galería de fotos del grupo. */
 @Component({
   selector: 'app-routes-section',
-  imports: [Icon, RevealDirective],
+  imports: [Icon, RevealDirective, OfficialRoutes],
   templateUrl: './routes-section.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

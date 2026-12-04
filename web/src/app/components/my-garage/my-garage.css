@@ -80,21 +80,7 @@
 .photo-list__cover { position: absolute; left: 0.4rem; top: 0.4rem; padding: 0.1rem 0.4rem; font-family: var(--font-tech); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; background: var(--accent); }
 .photo-list__tools { position: absolute; right: 0.3rem; bottom: 0.3rem; display: flex; gap: 0.25rem; }
 .photo-list__tools .icon-btn { width: 32px; height: 32px; font-size: 0.8rem; }
-.file-btn { position: relative; justify-self: start; cursor: pointer; }
-.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-.plate-tool { display: grid; gap: 0.7rem; padding: 0.9rem; background: var(--bg); border: 1px solid var(--line-2); }
-.plate-tool__help { font-size: 0.86rem; color: var(--muted); }
-.plate-tool__help strong { color: #fff; }
-.plate-tool__stage { position: relative; min-height: 120px; background: #000; touch-action: none; user-select: none; cursor: crosshair; }
-.plate-tool__stage canvas { display: block; width: 100%; height: auto; }
-.plate-tool__box { position: absolute; border: 2px dashed var(--amber); background: rgba(255, 178, 26, 0.15); pointer-events: none; }
-.plate-tool__box.is-done { border-style: solid; background: none; }
-.plate-tool__loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
-.plate-tool__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; }
-.plate-tool__count { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 0.85rem; color: #dcdbe0; }
-.plate-tool__actions { display: flex; gap: 0.5rem; }
 
 .review-queue { display: grid; gap: 1rem; }
 .rq { display: grid; gap: 0.45rem; padding: 1rem; background: var(--bg); border: 1px solid var(--line-2); border-left: 3px solid var(--amber); }
@@ -121,5 +107,9 @@
 }
 .pass-form label.switch { display: flex; align-items: center; gap: 0.55rem; }
 .pass-form label.car-form__confirm { align-items: flex-start; }
-.pass-form label.file-btn { display: inline-flex; }
 .rq p, .rq h3, .my-car__body small { margin: 0; }
+.announce { display: grid; gap: 0.6rem; margin-bottom: 1rem; padding: 0.9rem 1rem; background: rgba(61, 220, 132, 0.06); border: 1px solid rgba(61, 220, 132, 0.35); }
+.announce__title { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-weight: 700; }
+.announce__title .icon { color: var(--green); }
+.announce__text { margin: 0; padding: 0.7rem 0.8rem; white-space: pre-wrap; font: inherit; font-size: 0.85rem; color: #dcdbe0; background: var(--bg); border: 1px solid var(--line); }
+.announce__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; }

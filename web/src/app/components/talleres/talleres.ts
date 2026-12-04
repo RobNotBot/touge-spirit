@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { RevealDirective } from '../../directives/reveal.directive';
 import { GarageService } from '../../services/garage.service';
-import type { Review } from '../../services/pass-api';
+import type { Review, ReviewMedia } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 import { REVIEW_SERVICES, WORKSHOPS, type Workshop } from '../../talleres.config';
 import { Icon } from '../icon/icon';
+import { PlateTool, type ProcessedPhoto } from '../plate-tool/plate-tool';
 
 interface Msg { shop: string; ok: boolean; text: string }
 
@@ -13,11 +14,14 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 const avgFmt = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Reseñas que se ven de cada taller antes de pulsar "Ver todas". */
 const PREVIEW = 3;
+const MAX_PHOTOS = 4;
+const MAX_VIDEO_MB = 40;
+const MAX_VIDEO_S = 90;
 
 /** Talleres afiliados: contacto y reseñas de los miembros (con la cuenta del pase). */
 @Component({
   selector: 'app-talleres',
-  imports: [RevealDirective, Icon],
+  imports: [RevealDirective, Icon, PlateTool],
   templateUrl: './talleres.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -40,6 +44,16 @@ export class Talleres {
   protected readonly msg = signal<Msg | null>(null);
   protected readonly rating = signal(0);
   protected readonly bodyLen = signal(0);
+  /** Fotos y vídeo de la reseña que se está escribiendo. */
+  protected readonly media = signal<ReviewMedia[]>([]);
+  /** Fotos pendientes de pasar por la herramienta de matrículas. */
+  protected readonly queue = signal<File[]>([]);
+  protected readonly uploading = signal<string | null>(null);
+  protected readonly maxPhotos = MAX_PHOTOS;
+  /** Subidas de esta edición (se borran si se cancela). */
+  private uploaded = new Set<string>();
+  protected readonly photoCount = computed(() => this.media().filter((m) => m.type === 'photo').length);
+  protected readonly hasVideo = computed(() => this.media().some((m) => m.type === 'video'));
 
   /** Sugerencias para el campo "Tu coche": los coches del garaje. */
   protected readonly carNames = computed(() =>
@@ -100,6 +114,7 @@ export class Talleres {
   }
 
   protected toggleForm(id: string) {
+    void this.discardUploads();
     if (this.openForm() === id) {
       this.openForm.set(null);
       return;
@@ -107,8 +122,97 @@ export class Talleres {
     const mine = this.byShop()[id].mine;
     this.rating.set(mine?.rating ?? 0);
     this.bodyLen.set(mine?.body.length ?? 0);
+    this.media.set([...(mine?.media ?? [])]);
+    this.queue.set([]);
+    this.removedSaved = [];
     this.msg.set(null);
     this.openForm.set(id);
+  }
+
+  // ------------------------------------------------------------ Fotos y vídeo
+
+  /** Archivos ya guardados que se han quitado en esta edición (se borran al guardar). */
+  private removedSaved: string[] = [];
+
+  /** Fotos primero y el vídeo al final (ocupa todo el ancho). */
+  protected ordered(media: ReviewMedia[]) {
+    return [...media.filter((m) => m.type === 'photo'), ...media.filter((m) => m.type === 'video')];
+  }
+
+  protected mediaPhotoUrl(m: ReviewMedia, size: 640 | 1400) {
+    return this.pass.photoUrl(m.src, size);
+  }
+
+  protected mediaVideoUrl(m: ReviewMedia) {
+    return this.pass.videoUrl(m.src);
+  }
+
+  protected async onFiles(e: Event, shop: string) {
+    const input = e.target as HTMLInputElement;
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    const images = files.filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    const videos = files.filter((f) => f.type.startsWith('video/'));
+    const room = MAX_PHOTOS - this.photoCount() - this.queue().length;
+    if (images.length > room) this.msg.set({ shop, ok: false, text: `Como máximo ${MAX_PHOTOS} fotos por reseña.` });
+    this.queue.update((q) => [...q, ...images.slice(0, Math.max(0, room))]);
+    if (videos.length) await this.addVideo(videos[0], shop);
+  }
+
+  private async addVideo(file: File, shop: string) {
+    if (this.hasVideo()) return this.msg.set({ shop, ok: false, text: 'Solo un vídeo por reseña. Quita el que hay para cambiarlo.' });
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) return this.msg.set({ shop, ok: false, text: `El vídeo pesa demasiado: máximo ${MAX_VIDEO_MB} MB.` });
+    const seconds = await this.duration(file);
+    if (seconds > MAX_VIDEO_S + 0.5) return this.msg.set({ shop, ok: false, text: `El vídeo dura demasiado: máximo ${MAX_VIDEO_S} segundos.` });
+    this.uploading.set('Subiendo vídeo…');
+    try {
+      const r = await this.pass.uploadVideo(file);
+      if (r.error || !r.src) return this.msg.set({ shop, ok: false, text: r.error ?? 'No se ha podido subir el vídeo.' });
+      this.uploaded.add(r.src);
+      this.media.update((m) => [...m, { type: 'video', src: r.src! }]);
+    } finally {
+      this.uploading.set(null);
+    }
+  }
+
+  private duration(file: File) {
+    return new Promise<number>((resolve) => {
+      const v = document.createElement('video');
+      const url = URL.createObjectURL(file);
+      v.preload = 'metadata';
+      v.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(v.duration || 0); };
+      v.onerror = () => { URL.revokeObjectURL(url); resolve(0); }; // si el navegador no lo lee, que decida el servidor
+      v.src = url;
+    });
+  }
+
+  protected async onProcessed(p: ProcessedPhoto, shop: string) {
+    this.uploading.set('Subiendo foto…');
+    try {
+      const r = await this.pass.uploadPhoto({ 640: p[640], 1400: p[1400] }, 'reviews');
+      if (r.error || !r.src) return this.msg.set({ shop, ok: false, text: r.error ?? 'No se ha podido subir la foto.' });
+      this.uploaded.add(r.src);
+      this.media.update((m) => [...m, { type: 'photo', src: r.src!, w: p.w, h: p.h, color: p.color }]);
+      this.queue.update((q) => q.slice(1));
+    } finally {
+      this.uploading.set(null);
+    }
+  }
+
+  protected skipPhoto() {
+    this.queue.update((q) => q.slice(1));
+  }
+
+  protected removeMedia(i: number) {
+    const m = this.media()[i];
+    this.media.update((list) => list.filter((_, j) => j !== i));
+    if (this.uploaded.delete(m.src)) void this.pass.removePhotos([m.src]);
+    else this.removedSaved.push(m.src);
+  }
+
+  private async discardUploads() {
+    if (this.uploaded.size) await this.pass.removePhotos([...this.uploaded]);
+    this.uploaded.clear();
   }
 
   protected async onSubmit(e: Event, shop: string) {
@@ -117,6 +221,10 @@ export class Talleres {
     const get = (k: string) => String(data.get(k) ?? '').trim();
     if (!this.rating()) {
       this.msg.set({ shop, ok: false, text: 'Elige una nota de 1 a 5 estrellas.' });
+      return;
+    }
+    if (this.queue().length || this.uploading()) {
+      this.msg.set({ shop, ok: false, text: 'Espera a que terminen de subirse las fotos (o descarta las pendientes).' });
       return;
     }
     const month = get('visited');
@@ -129,9 +237,15 @@ export class Talleres {
         rating: this.rating(),
         body: get('body'),
         visitedOn: month ? `${month}-01` : null,
+        media: this.media(),
       });
       this.msg.set({ shop, ok: r.ok, text: r.message });
-      if (r.ok) this.openForm.set(null);
+      if (r.ok) {
+        this.uploaded.clear();
+        if (this.removedSaved.length) void this.pass.removePhotos(this.removedSaved);
+        this.removedSaved = [];
+        this.openForm.set(null);
+      }
     } finally {
       this.busy.set(false);
     }
@@ -143,7 +257,10 @@ export class Talleres {
     try {
       const r = await this.pass.deleteReview(shop);
       this.msg.set({ shop, ok: r.ok, text: r.message });
-      if (r.ok) this.openForm.set(null);
+      if (r.ok) {
+        void this.discardUploads();
+        this.openForm.set(null);
+      }
     } finally {
       this.busy.set(false);
     }

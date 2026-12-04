@@ -2581,6 +2581,25 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   .review__when { margin-left: 0; width: 100%; }
 }
 
+/* ----------------------------- Fotos y vídeos de reseñas -------------- */
+.file-btn { position: relative; justify-self: start; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pass-form label.file-btn { display: inline-flex; }
+.review-media { display: grid; gap: 0.6rem; margin: 0; padding: 0; border: 0; }
+.review-media legend { margin-bottom: 0.4rem; font-size: 0.85rem; color: #dcdbe0; }
+.review-media legend small { color: var(--dim); }
+.media-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 0.5rem; }
+.media-list li { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.media-list img, .media-list video { width: 100%; height: 100%; object-fit: cover; }
+.media-list .icon-btn { position: absolute; right: 0.25rem; bottom: 0.25rem; width: 30px; height: 30px; font-size: 0.75rem; }
+.media-list__tag { position: absolute; left: 0.3rem; top: 0.3rem; padding: 0.05rem 0.35rem; font-family: var(--font-tech); font-size: 0.6rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; background: var(--accent); }
+.review__media { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.4rem; margin-top: 0.2rem; }
+.review__media a { display: block; aspect-ratio: 4 / 3; overflow: hidden; border: 1px solid var(--line); }
+.review__media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s var(--ease); }
+.review__media a:hover img { transform: scale(1.04); }
+.review__media video { grid-column: 1 / -1; width: 100%; max-height: 360px; background: #000; border: 1px solid var(--line); }
+
 /* ----------------------------- Mi garaje (cuentas) -------------------- */
 .garage__sync { flex-wrap: wrap; }
 .garage__add { margin-left: calc(10px + 0.8rem); }
@@ -2707,4 +2726,83 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   .hero__speedlines { display: none; }
   .marquee__track { animation: none; }
   .js .reveal { opacity: 1; transform: none; }
+}
+.pass-form label.switch { display: flex; align-items: center; gap: 0.55rem; }
+.me__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.4rem; }
+.me__actions .btn--primary { flex: 1 1 100%; justify-content: center; }
+
+/* ----------------------------- Coches del día y equipo destacado -------- */
+.daily { margin-bottom: clamp(1.8rem, 4vw, 2.6rem); }
+.daily__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.8rem, 2vw, 1.2rem); }
+.daily__car {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  color: #fff;
+  background: var(--c, var(--panel));
+  border: 0;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--line-2);
+  transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease);
+}
+.daily__car img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); }
+.daily__car::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(5, 5, 8, 0.92)); }
+.daily__car:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.7), 0 30px 60px -25px rgba(var(--accent-rgb), 0.5); }
+.daily__car:hover img { transform: scale(1.05); }
+.daily__car:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.daily__info { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: grid; gap: 0.15rem; padding: clamp(0.9rem, 2.5vw, 1.4rem); }
+.daily__brand { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-tech); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-hi); }
+.daily__model { font-family: var(--font-display); font-weight: 800; font-style: italic; font-stretch: 112%; font-size: clamp(1.3rem, 3vw, 2rem); line-height: 1.05; text-transform: uppercase; }
+.daily__owner { font-size: 0.9rem; color: #dcdbe0; }
+
+/* Coches del equipo (con rol): marco ámbar */
+.car--staff .car__btn { box-shadow: 0 0 0 2px var(--amber), 0 18px 40px -20px rgba(255, 178, 26, 0.55); }
+.car--staff .car__btn:hover { box-shadow: 0 0 0 2px var(--amber), 0 26px 50px -20px rgba(255, 178, 26, 0.65); }
+
+@media (max-width: 640px) {
+  .daily__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ----------------------------- Rutas oficiales -------------------------- */
+.next-route {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  gap: clamp(1.4rem, 4vw, 3rem);
+  align-items: start;
+  margin-bottom: clamp(2rem, 4vw, 3rem);
+  padding: clamp(1.1rem, 3vw, 1.8rem);
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-top: 3px solid var(--accent);
+}
+.next-route__poster { display: block; overflow: hidden; border-radius: var(--radius); box-shadow: 0 30px 60px -30px #000; }
+.next-route__poster img { display: block; width: 100%; height: auto; transition: transform 0.6s var(--ease); }
+.next-route__poster:hover img { transform: scale(1.02); }
+.next-route__body { display: grid; gap: 0.9rem; align-content: start; }
+.next-route__body .eyebrow { margin: 0; }
+.next-route__title { font-family: var(--font-display); font-weight: 800; font-style: italic; font-stretch: 112%; font-size: clamp(2.2rem, 6vw, 3.6rem); line-height: 0.95; text-transform: uppercase; }
+.next-route__place { margin: 0; color: var(--muted); }
+.next-route__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--line); border: 1px solid var(--line); }
+.next-route__facts div { padding: 0.7rem 0.9rem; background: var(--bg); }
+.next-route__facts .wide { grid-column: 1 / -1; }
+.next-route__facts dt { font-family: var(--font-tech); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+.next-route__facts dd { margin: 0.15rem 0 0; font-weight: 600; color: #fff; }
+.next-route__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.next-route__notes { display: grid; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; font-size: 0.88rem; color: var(--muted); }
+.next-route__notes a { color: var(--accent-hi); }
+.done-routes { margin-bottom: clamp(2.5rem, 5vw, 4rem); }
+.done-routes__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.5rem; }
+.done-routes__list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.9rem; padding: 0.8rem 1rem; background: var(--panel); border: 1px solid var(--line); }
+.done-routes__n { font-family: var(--font-display); font-weight: 800; font-style: italic; font-size: 1.6rem; line-height: 1; color: var(--accent-hi); }
+.done-routes__name { display: grid; gap: 0.1rem; }
+.done-routes__name strong { font-family: var(--font-display); font-style: italic; font-weight: 700; text-transform: uppercase; }
+.done-routes__name small { color: var(--muted); font-size: 0.8rem; }
+.done-routes__date { font-family: var(--font-tech); font-size: 0.72rem; color: var(--dim); }
+@media (max-width: 760px) {
+  .next-route { grid-template-columns: minmax(0, 1fr); }
+  .next-route__poster { max-width: 380px; }
 }

@@ -1,0 +1,19 @@
+<dialog class="qr-modal" #dialog aria-labelledby="qr-title" (close)="close()">
+  <div class="qr-modal__inner">
+    <button class="icon-btn qr-modal__close" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
+    <p class="eyebrow">Tu pase · {{ pass.season()?.name }}</p>
+    <h2 class="qr-modal__title" id="qr-title">{{ pass.profile()?.alias }}</h2>
+    @if (validated(); as v) {
+      <p class="qr-modal__ok" role="status"><i appIcon="circle-check"></i>¡Validado! {{ v }}</p>
+    }
+    <div class="qr-modal__code">
+      <canvas #canvas role="img" aria-label="Tu código QR de asistencia"></canvas>
+    </div>
+    @if (error(); as e) {
+      <p class="pass-msg" role="alert">{{ e }}</p>
+    } @else {
+      <p class="qr-modal__timer">Se renueva en <strong>{{ seconds() }} s</strong></p>
+    }
+    <p class="qr-modal__help">Enséñaselo a un organizador para que lo escanee. Cambia cada 30 segundos: una captura no sirve, tiene que verte allí. Sube el brillo si no lo lee.</p>
+  </div>
+</dialog>

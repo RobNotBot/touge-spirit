@@ -8,8 +8,8 @@
 
     <ol class="pass-steps reveal">
       <li><i appIcon="user"></i><strong>Crea tu cuenta</strong><span>Con tu email y el apodo que saldrá en el ranking.</span></li>
-      <li><i appIcon="route"></i><strong>Ven a la ruta</strong><span>Al llegar, el organizador da un código. Solo vale ese día.</span></li>
-      <li><i appIcon="ticket"></i><strong>Mete el código</strong><span>Aquí, desde el móvil, y los puntos se suman a tu pase.</span></li>
+      <li><i appIcon="route"></i><strong>Ven a la ruta</strong><span>Los puntos solo se ganan estando allí, en persona.</span></li>
+      <li><i appIcon="ticket"></i><strong>Enseña tu QR</strong><span>Abre «Mi QR» en tu pase y un organizador lo escanea. Los puntos entran al momento.</span></li>
     </ol>
 
     <div class="pass-grid">
@@ -82,10 +82,15 @@
                 </div>
               </div>
 
-              <form class="pass-form pass-form--code" (submit)="onCheckIn($event)">
-                <label>Código de la ruta<input name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="Ej.: TOUGE7" required></label>
-                <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><i appIcon="ticket"></i><span>Sumar</span></button>
-              </form>
+              <div class="me__actions">
+                <button class="btn btn--primary" type="button" (click)="qrOpen.set(true)"><i appIcon="ticket"></i><span>Mi QR de asistencia</span></button>
+                @if (pass.isOrganizer()) {
+                  <button class="btn btn--ghost btn--sm" type="button" (click)="attOpen.set(true)"><i appIcon="flag-checkered"></i><span>Validar asistencia</span></button>
+                }
+              </div>
+              <!-- Se descargan solo al abrirlos (el lector de QR pesa) -->
+              @defer (when qrOpen()) { <app-checkin-qr [open]="qrOpen()" (closed)="qrOpen.set(false)" /> }
+              @defer (when attOpen()) { <app-attendance [open]="attOpen()" (closed)="attOpen.set(false)" /> }
               @if (checkMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
 
               @if (pass.mine().routes.length) {

@@ -181,7 +181,7 @@ etiqueta en su tarjeta y su ficha: `"Fundador"`, `"Desarrollador web"`…
 
 ## Pase de temporada (Supabase)
 
-Cuentas, check-in con código, niveles y ranking. Los datos viven en
+Cuentas, check-in con QR, niveles y ranking. Los datos viven en
 [Supabase](https://supabase.com) (gratis para este tamaño). Mientras
 `supabase.url` esté vacío en `web/src/app/config.ts`, la sección muestra los
 niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.config.ts`.
@@ -209,27 +209,49 @@ niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.conf
    **Nunca** pongas la *secret* / *service_role* en la web.
 6. `npm run deploy`.
 
+### Cómo se ganan los puntos (check-in con QR)
+
+1. Cada miembro abre **Mi QR de asistencia** en su pase. Es personal y cambia
+   cada 30 segundos (lo firma la base de datos con un secreto que la web no
+   puede leer), así que una captura reenviada por WhatsApp no sirve.
+2. Un **organizador** pulsa **Validar asistencia** en su pase, elige la ruta y
+   escanea con la cámara. Ve el apodo y el coche de cada uno para comprobar que
+   es quien tiene delante. Si a alguien no le va el móvil, lo marca por su apodo.
+3. Los puntos entran al momento (al miembro le sale «¡Validado!»). Si se valida
+   a alguien por error, el organizador lo quita de la lista. Queda guardado qué
+   organizador validó cada asistencia.
+
+Solo se puede validar mientras el check-in de la ruta está abierto
+(entre `checkin_opens` y `checkin_closes`).
+
 ### Del día a día (admins, desde el panel de Supabase)
 
-**Crear una ruta con su código** (SQL Editor). El check-in solo funciona entre
-`checkin_opens` y `checkin_closes`; usa un código distinto en cada ruta y
-dilo en persona, no por el grupo:
+**Crear una ruta** (SQL Editor):
 
 ```sql
-insert into routes (season_id, title, kind, date, points, code, checkin_opens, checkin_closes)
-select id, 'Ruta Alboloduy', 'ruta', '2027-01-17', 100, 'ALBO27',
+insert into routes (season_id, title, kind, date, points, checkin_opens, checkin_closes)
+select id, 'Ruta Alboloduy', 'ruta', '2027-01-17', 100,
        '2027-01-17 08:00+01', '2027-01-17 23:59+01'
 from seasons where is_active;
 ```
 
 `kind` puede ser `ruta`, `quedada` o `evento`, y `points` lo que valga.
 
-**Dar puntos a mano** (alguien que vino pero no pudo meter el código):
+**Nombrar organizadores** (pueden validar asistencias, nada más; los admins ya lo son):
 
 ```sql
-insert into checkins (user_id, route_id)
-select p.id, r.id from profiles p, routes r
-where p.alias = 'Apodo' and r.title = 'Ruta Alboloduy';
+update profiles set is_organizer = true  where lower(alias) = lower('Apodo');
+update profiles set is_organizer = false where lower(alias) = lower('Apodo');  -- quitarlo
+```
+
+**Ver quién validó qué** en una ruta:
+
+```sql
+select p.alias, c.created_at, v.alias as validado_por
+from checkins c join profiles p on p.id = c.user_id
+left join profiles v on v.id = c.validated_by
+join routes r on r.id = c.route_id
+where r.title = 'Ruta Alboloduy' order by c.created_at;
 ```
 
 **Nueva temporada** (los puntos vuelven a cero; los de la anterior se guardan):
@@ -245,11 +267,12 @@ insert into seasons (name, is_active) values ('Temporada 2', true);
 ### Probarlo
 
 - `npm run test:pase` prueba el esquema en una base de datos local (PGlite):
-  que nadie pueda leer los códigos, sumarse puntos a mano o hacerse admin, el
-  límite de 10 intentos fallidos por hora, el ranking y las temporadas.
+  que nadie pueda sumarse puntos a mano, fabricar o reutilizar un QR (firma,
+  caducidad), que solo los organizadores validen, el ranking y las temporadas.
 - En desarrollo (`npm run dev`), abre `http://localhost:4200/?pase-demo#pase`
-  para probar la sección con datos simulados (código de prueba `DEMO1`). En la
-  web publicada ese modo no existe.
+  para probarlo con datos simulados: la cuenta demo es organizadora y puede
+  validarse a sí misma o a «Piloto demo 1/2/3» por apodo. En la web publicada
+  ese modo no existe.
 
 ## Talleres afiliados y reseñas
 
@@ -269,6 +292,11 @@ La sección `#talleres` muestra los talleres de `web/src/app/talleres.config.ts`
 - **Añadir un taller**: añádelo a `talleres.config.ts` y a la tabla `workshops`
   (`insert into public.workshops (id, name) values ('mi-taller', 'Mi Taller');`).
   Con `is_active = false` deja de admitir reseñas nuevas.
+- **Fotos y vídeo**: cada reseña admite hasta 4 fotos (pasan por la misma
+  herramienta que tapa matrículas) y 1 vídeo de hasta 90 s y 40 MB (MP4, WebM o
+  MOV), en el bucket público `reviews`. Los vídeos no se pueden tapar: el autor
+  confirma que no se leen matrículas. El plan gratuito de Supabase da 1 GB de
+  almacenamiento: vigila el uso en Storage si se suben muchos vídeos.
 - `npm run test:pase` también prueba las reseñas (nadie escribe reseñas a mano
   ni borra las de otro, validaciones, ocultar). En desarrollo,
   `/?pase-demo#talleres` trae dos reseñas de prueba.
@@ -296,6 +324,13 @@ estaba en El Garaje («¿Es tu coche? Reclámalo» en su ficha).
 - **Reclamar**: el admin debe confirmar por el grupo que quien reclama es el
   dueño. Al aprobarlo, la ficha del canal se sustituye por la de la cuenta (con
   el mismo enlace `#coche/…`, el mismo rol y la misma fecha de entrada).
+- **Anunciarlo en WhatsApp**: al aprobar un coche aparece el anuncio ya escrito
+  (coche, dueño, datos, mods y enlace a su ficha) con el botón **Copiar y abrir el
+  grupo**: abre el grupo de THE GARAGE (`garageGroup` en `web/src/app/config.ts`) y
+  solo queda pegar y enviar. Los dueños tienen el mismo botón («Anunciar») en sus
+  coches publicados. No se publica solo porque WhatsApp no permite que una web
+  escriba en un grupo (los bots no oficiales incumplen sus normas y pueden hacer que
+  bloqueen el número).
 - **Retirar un coche** de El Garaje (SQL Editor):
   `select public.admin_set_hidden('<id>', true);` (los ids: `select id, brand, model from public.user_cars;`).
 - **Fotos**: bucket público `garage` de Supabase Storage (lo crea `schema.sql`;

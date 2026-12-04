@@ -104,6 +104,31 @@
                       <textarea name="body" rows="4" minlength="20" maxlength="1000" required (input)="bodyLen.set($any($event.target).value.length)"
                                 placeholder="Qué te hicieron, trato, plazo, precio…">{{ info.mine?.body ?? '' }}</textarea>
                     </label>
+                    <fieldset class="review-media">
+                      <legend>Fotos y vídeo <small>(opcional: hasta {{ maxPhotos }} fotos y 1 vídeo de 90 s / 40 MB)</small></legend>
+                      @if (media().length) {
+                        <ul class="media-list">
+                          @for (m of media(); track m.src; let i = $index) {
+                            <li>
+                              @if (m.type === 'photo') { <img [src]="mediaPhotoUrl(m, 640)" alt="Foto de la reseña"> }
+                              @else { <video [src]="mediaVideoUrl(m)" muted playsinline preload="metadata"></video><span class="media-list__tag">Vídeo</span> }
+                              <button type="button" class="icon-btn" (click)="removeMedia(i)" aria-label="Quitar"><i appIcon="trash"></i></button>
+                            </li>
+                          }
+                        </ul>
+                      }
+                      @if (queue()[0]; as f) {
+                        @defer (on immediate) {
+                          <app-plate-tool [file]="f" (done)="onProcessed($event, s.id)" (cancel)="skipPhoto()" />
+                        } @loading { <p class="pass-card__note" role="status">Preparando…</p> }
+                      } @else if (photoCount() < maxPhotos || !hasVideo()) {
+                        <label class="btn btn--ghost btn--sm file-btn"><i appIcon="play"></i><span>Añadir fotos o vídeo</span>
+                          <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple (change)="onFiles($event, s.id)">
+                        </label>
+                      }
+                      @if (uploading(); as u) { <p class="pass-card__note" role="status">{{ u }}</p> }
+                      <p class="pass-card__note">En las fotos se tapan las matrículas antes de subirlas. En los vídeos no se puede: sube solo vídeos donde no se lean matrículas ni salgan caras de otras personas sin su permiso.</p>
+                    </fieldset>
                     <p class="pass-card__note">Se publica con tu apodo <strong>{{ pass.profile()?.alias }}</strong>. Cuenta tu experiencia con respeto y sin datos personales de nadie; los administradores pueden ocultar reseñas que no cumplan el reglamento. <a href="/privacidad" target="_blank" rel="noopener">Privacidad</a>.</p>
                     <div class="review-form__foot">
                       <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ info.mine ? 'Guardar cambios' : 'Publicar reseña' }}</span></button>
@@ -130,6 +155,17 @@
                         </div>
                         <p class="review__meta"><i appIcon="car-side"></i>{{ r.car }} <span>·</span> {{ serviceLabel[r.service] || r.service }}</p>
                         <p class="review__body">{{ r.body }}</p>
+                        @if (r.media.length) {
+                          <div class="review__media">
+                            @for (m of ordered(r.media); track m.src) {
+                              @if (m.type === 'photo') {
+                                <a [href]="mediaPhotoUrl(m, 1400)" target="_blank" rel="noopener"><img [src]="mediaPhotoUrl(m, 640)" [width]="m.w" [height]="m.h" [style.background]="m.color" alt="Foto de la reseña" loading="lazy"></a>
+                              } @else {
+                                <video [src]="mediaVideoUrl(m)" controls playsinline preload="metadata"></video>
+                              }
+                            }
+                          </div>
+                        }
                         @if (r.isHidden) { <p class="review__hidden">Un administrador ha ocultado esta reseña: solo la ves tú.</p> }
                       </li>
                     }

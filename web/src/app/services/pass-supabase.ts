@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { AdminItem, AuthEvent, CarInput, CarPhoto, CheckInResult, MyCar, MyPass, PassApi, PassProfile, PassRoute, PassSeason, PublicCar, RankRow, Review, ReviewInput, ReviewResult, SimpleResult } from './pass-api';
+import type { AdminItem, AuthEvent, CarInput, CarPhoto, AttendResult, AttendRow, MyCar, MyPass, PassApi, PassProfile, PassRoute, PassSeason, PublicCar, RankRow, Review, ReviewInput, ReviewResult, SimpleResult } from './pass-api';
 
 type Row = Record<string, unknown>;
 /** Fila de la base de datos (snake_case) a datos de la web. */
@@ -9,7 +9,9 @@ const toInput = (r: Row): CarInput => ({
   mods: String(r['mods'] ?? ''), instagram: (r['instagram'] as string | null) ?? null, catalogId: (r['catalog_id'] as string | null) ?? null,
   claimCarId: (r['claim_car_id'] as string | null) ?? null, photos: (r['photos'] as CarPhoto[]) ?? [],
 });
-const BUCKET = 'garage';
+/** Almacenes de fotos: "u/…" → garage (Mi garaje), "r/…" → reviews (reseñas). */
+const BUCKETS: Record<string, string> = { u: 'garage', r: 'reviews' };
+const splitSrc = (src: string) => ({ bucket: BUCKETS[src.slice(0, 1)], path: src.slice(2) });
 
 /** Backend real del pase: Supabase (se carga solo en el navegador y solo si está configurado). */
 export class SupabasePassApi implements PassApi {
@@ -85,11 +87,11 @@ export class SupabasePassApi implements PassApi {
     if (!season) return [];
     const { data, error } = await this.db
       .from('routes')
-      .select('title, kind, date, points, checkin_opens, checkin_closes')
+      .select('id, title, kind, date, points, checkin_opens, checkin_closes')
       .eq('season_id', season.id)
       .order('date', { ascending: true });
     SupabasePassApi.fail(error);
-    return (data ?? []).map((r) => ({ title: r.title, kind: r.kind, date: r.date, points: r.points, opens: r.checkin_opens, closes: r.checkin_closes }));
+    return (data ?? []).map((r) => ({ id: r.id, title: r.title, kind: r.kind, date: r.date, points: r.points, opens: r.checkin_opens, closes: r.checkin_closes }));
   }
 
   async leaderboard(limit: number): Promise<RankRow[]> {
@@ -101,9 +103,9 @@ export class SupabasePassApi implements PassApi {
   }
 
   async profile(userId: string): Promise<PassProfile | null> {
-    const { data, error } = await this.db.from('profiles').select('alias, is_public, is_admin').eq('id', userId).maybeSingle();
+    const { data, error } = await this.db.from('profiles').select('alias, is_public, is_admin, is_organizer').eq('id', userId).maybeSingle();
     SupabasePassApi.fail(error);
-    return data ? { alias: data.alias, isPublic: data.is_public, isAdmin: data.is_admin } : null;
+    return data ? { alias: data.alias, isPublic: data.is_public, isAdmin: data.is_admin, isOrganizer: data.is_organizer } : null;
   }
 
   async setPublic(userId: string, value: boolean) {
@@ -117,10 +119,36 @@ export class SupabasePassApi implements PassApi {
     return { points: data?.points ?? 0, routes: data?.routes ?? [] };
   }
 
-  async checkIn(code: string): Promise<CheckInResult> {
-    const { data, error } = await this.db.rpc('check_in', { p_code: code });
+  async checkinToken() {
+    const { data, error } = await this.db.rpc('my_checkin_token');
     SupabasePassApi.fail(error);
-    return data as CheckInResult;
+    if (!data?.ok) throw new Error(data?.error ?? 'my_checkin_token');
+    return { token: String(data.token), expiresIn: Number(data.expires_in) };
+  }
+
+  async organizerCheckin(routeId: string, token: string | null, alias: string | null): Promise<AttendResult> {
+    const { data, error } = await this.db.rpc('organizer_checkin', { p_route: routeId, p_token: token, p_alias: alias });
+    SupabasePassApi.fail(error);
+    return data as AttendResult;
+  }
+
+  async organizerUndo(routeId: string, alias: string): Promise<SimpleResult> {
+    const { data, error } = await this.db.rpc('organizer_undo', { p_route: routeId, p_alias: alias });
+    SupabasePassApi.fail(error);
+    return data as SimpleResult;
+  }
+
+  async routeAttendance(routeId: string): Promise<AttendRow[]> {
+    const { data, error } = await this.db.rpc('route_attendance', { p_route: routeId });
+    SupabasePassApi.fail(error);
+    if (!data?.ok) throw new Error(data?.error ?? 'route_attendance');
+    return data.items as AttendRow[];
+  }
+
+  async organizerFind(q: string): Promise<string[]> {
+    const { data, error } = await this.db.rpc('organizer_find', { p_q: q });
+    SupabasePassApi.fail(error);
+    return (data ?? []) as string[];
   }
 
   async reviews(): Promise<Review[]> {
@@ -129,13 +157,14 @@ export class SupabasePassApi implements PassApi {
     return (data ?? []).map((r: Record<string, string | number | boolean | null>) => ({
       id: r['id'], workshopId: r['workshop_id'], alias: r['alias'], car: r['car'], service: r['service'],
       rating: r['rating'], body: r['body'], visitedOn: r['visited_on'], createdAt: r['created_at'],
-      updatedAt: r['updated_at'], isMine: r['is_mine'], isHidden: r['is_hidden'],
+      updatedAt: r['updated_at'], isMine: r['is_mine'], isHidden: r['is_hidden'], media: r['media'] ?? [],
     }) as Review);
   }
 
   async saveReview(i: ReviewInput): Promise<ReviewResult> {
     const { data, error } = await this.db.rpc('save_review', {
       p_workshop: i.workshopId, p_car: i.car, p_service: i.service, p_rating: i.rating, p_body: i.body, p_visited: i.visitedOn,
+      p_media: i.media,
     });
     SupabasePassApi.fail(error);
     return data as ReviewResult;
@@ -150,8 +179,16 @@ export class SupabasePassApi implements PassApi {
   // ------------------------------------------------------------ Mi garaje
 
   photoUrl(src: string, size: 640 | 1400) {
-    const base = src.startsWith('u/') ? `${this.url}/storage/v1/object/public/${BUCKET}/${src.slice(2)}` : src;
-    return `${base}-${size}.webp`;
+    return `${this.storageUrl(src)}-${size}.webp`;
+  }
+
+  videoUrl(src: string) {
+    return this.storageUrl(src);
+  }
+
+  private storageUrl(src: string) {
+    const { bucket, path } = splitSrc(src);
+    return /^[ur]\//.test(src) ? `${this.url}/storage/v1/object/public/${bucket}/${path}` : src;
   }
 
   async publicCars(): Promise<PublicCar[]> {
@@ -172,20 +209,36 @@ export class SupabasePassApi implements PassApi {
     }));
   }
 
-  async uploadPhoto(userId: string, sizes: { 640: Blob; 1400: Blob }) {
+  async uploadPhoto(userId: string, sizes: { 640: Blob; 1400: Blob }, kind: 'garage' | 'reviews' = 'garage') {
     const name = crypto.randomUUID();
     for (const size of [640, 1400] as const) {
-      const { error } = await this.db.storage.from(BUCKET).upload(`${userId}/${name}-${size}.webp`, sizes[size], {
+      const { error } = await this.db.storage.from(kind).upload(`${userId}/${name}-${size}.webp`, sizes[size], {
         contentType: sizes[size].type || 'image/webp', cacheControl: '31536000', upsert: false,
       });
       SupabasePassApi.fail(error);
     }
-    return `u/${userId}/${name}`;
+    return `${kind === 'garage' ? 'u' : 'r'}/${userId}/${name}`;
+  }
+
+  async uploadVideo(userId: string, file: File) {
+    const ext = file.type === 'video/webm' ? 'webm' : file.type === 'video/quicktime' ? 'mov' : 'mp4';
+    const name = `${crypto.randomUUID()}.${ext}`;
+    const { error } = await this.db.storage.from('reviews').upload(`${userId}/${name}`, file, {
+      contentType: file.type || 'video/mp4', cacheControl: '31536000', upsert: false,
+    });
+    SupabasePassApi.fail(error);
+    return `r/${userId}/${name}`;
   }
 
   async removePhotos(srcs: string[]) {
-    const paths = srcs.filter((s) => s.startsWith('u/')).flatMap((s) => [`${s.slice(2)}-640.webp`, `${s.slice(2)}-1400.webp`]);
-    if (paths.length) await this.db.storage.from(BUCKET).remove(paths); // si falla, solo queda una foto huérfana
+    // Fotos: sus dos tamaños; vídeos (con extensión): el archivo tal cual. Si falla, solo queda un archivo huérfano.
+    for (const bucket of Object.keys(BUCKETS)) {
+      const paths = srcs.filter((s) => s.startsWith(`${bucket}/`)).flatMap((s) => {
+        const { path } = splitSrc(s);
+        return /\.(mp4|webm|mov)$/.test(path) ? [path] : [`${path}-640.webp`, `${path}-1400.webp`];
+      });
+      if (paths.length) await this.db.storage.from(BUCKETS[bucket]).remove(paths);
+    }
   }
 
   async saveCar(id: string | null, c: CarInput): Promise<SimpleResult> {

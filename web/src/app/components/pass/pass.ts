@@ -4,6 +4,8 @@ import { PASS_LEVELS, REWARD_LABEL, type RewardType } from '../../pass.config';
 import { RevealDirective } from '../../directives/reveal.directive';
 import { AccountGarageService } from '../../services/account-garage.service';
 import { PassService } from '../../services/pass.service';
+import { Attendance } from '../attendance/attendance';
+import { CheckinQr } from '../checkin-qr/checkin-qr';
 import { Icon, type IconName } from '../icon/icon';
 
 type Mode = 'signin' | 'signup' | 'reset';
@@ -15,7 +17,7 @@ const KIND_LABEL: Record<string, string> = { ruta: 'Ruta', quedada: 'Quedada', e
 /** Pase de temporada: niveles, cuenta, check-in con código y ranking. */
 @Component({
   selector: 'app-pass',
-  imports: [RevealDirective, Icon],
+  imports: [RevealDirective, Icon, CheckinQr, Attendance],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -34,6 +36,8 @@ export class Pass {
   protected readonly busy = signal(false);
   protected readonly authMsg = signal<Msg | null>(null);
   protected readonly checkMsg = signal<Msg | null>(null);
+  protected readonly qrOpen = signal(false);
+  protected readonly attOpen = signal(false);
 
   protected readonly myRank = computed(() => {
     const i = this.pass.ranking().findIndex((r) => r.isMe);
@@ -110,14 +114,7 @@ export class Pass {
     this.authMsg.set(error ? { ok: false, text: error } : { ok: true, text: 'Contraseña cambiada.' });
   }
 
-  protected async onCheckIn(e: Event) {
-    e.preventDefault();
-    const form = e.target as HTMLFormElement;
-    const code = String(new FormData(form).get('code') ?? '');
-    const r = await this.busyWhile(() => this.pass.checkIn(code));
-    this.checkMsg.set({ ok: r.ok, text: r.message });
-    if (r.ok) form.reset();
-  }
+
 
   protected async onTogglePublic(e: Event) {
     const value = (e.target as HTMLInputElement).checked;

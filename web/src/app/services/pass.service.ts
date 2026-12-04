@@ -2,7 +2,7 @@ import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
 import { CONFIG } from '../config';
 import { levelFor } from '../pass.config';
 import { ScrollService } from './scroll.service';
-import { type MyPass, type PassApi, type PassProfile, type PassRoute, type PassSeason, type RankRow, type Review, type ReviewInput, type AdminItem, type CarInput, type MyCar, type PublicCar, authErrorText } from './pass-api';
+import { type MyPass, type PassApi, type PassProfile, type PassRoute, type PassSeason, type RankRow, type Review, type ReviewInput, type AdminItem, type AttendResult, type AttendRow, type CarInput, type MyCar, type PublicCar, authErrorText } from './pass-api';
 
 export type PassStatus = 'closed' | 'loading' | 'ready' | 'error';
 
@@ -35,6 +35,8 @@ export class PassService {
   /** Solo admins: coches pendientes de revisión. */
   readonly adminQueue = signal<AdminItem[]>([]);
   readonly isAdmin = computed(() => !!this.profile()?.isAdmin);
+  /** Puede validar asistencias (admins y organizadores). */
+  readonly isOrganizer = computed(() => !!(this.profile()?.isAdmin || this.profile()?.isOrganizer));
 
   readonly level = computed(() => levelFor(this.mine().points));
 
@@ -166,17 +168,65 @@ export class PassService {
     return error;
   }
 
-  async checkIn(code: string): Promise<{ ok: boolean; message: string }> {
-    if (!this.api) return { ok: false, message: 'El pase todavía no está disponible.' };
-    if (!code.trim()) return { ok: false, message: 'Escribe el código que da el organizador.' };
+  // ------------------------------------------------------------ Asistencia con QR
+
+  /** Mi QR de asistencia (o null si no se pudo pedir). */
+  async checkinToken(): Promise<{ token: string; expiresIn: number } | null> {
+    if (!this.api || !this.userId()) return null;
     try {
-      const r = await this.api.checkIn(code);
-      if (!r.ok) return { ok: false, message: r.error };
-      await Promise.all([this.refreshUser(), this.refreshRanking()]);
-      return { ok: true, message: `+${r.points} puntos por «${r.route}». Llevas ${r.total} esta temporada.` };
+      return await this.api.checkinToken();
     } catch (e) {
       console.error('[pase]', e);
-      return { ok: false, message: authErrorText(e instanceof Error ? e.message : String(e)) };
+      return null;
+    }
+  }
+
+  /** Recarga mis puntos y el ranking (p. ej. tras validarme un organizador). */
+  async refreshMine() {
+    await Promise.all([this.refreshUser(), this.refreshRanking()]);
+  }
+
+  private fail(e: unknown) {
+    console.error('[pase]', e);
+    return { ok: false as const, error: authErrorText(e instanceof Error ? e.message : String(e)) };
+  }
+
+  async organizerCheckin(routeId: string, token: string | null, alias: string | null): Promise<AttendResult> {
+    if (!this.api) return { ok: false, error: 'El pase no está disponible.' };
+    try {
+      const r = await this.api.organizerCheckin(routeId, token, alias);
+      if (r.ok) void this.refreshMine();
+      return r;
+    } catch (e) {
+      return this.fail(e);
+    }
+  }
+
+  async organizerUndo(routeId: string, alias: string) {
+    if (!this.api) return { ok: false as const, error: 'El pase no está disponible.' };
+    try {
+      const r = await this.api.organizerUndo(routeId, alias);
+      if (r.ok) void this.refreshMine();
+      return r;
+    } catch (e) {
+      return this.fail(e);
+    }
+  }
+
+  async routeAttendance(routeId: string): Promise<AttendRow[]> {
+    try {
+      return this.api ? await this.api.routeAttendance(routeId) : [];
+    } catch (e) {
+      console.error('[pase]', e);
+      return [];
+    }
+  }
+
+  async organizerFind(q: string): Promise<string[]> {
+    try {
+      return this.api ? await this.api.organizerFind(q) : [];
+    } catch {
+      return [];
     }
   }
 
@@ -198,6 +248,7 @@ export class PassService {
     try {
       const r = await this.api.deleteReview(workshopId);
       if (!r.ok) return { ok: false, message: r.error };
+      await this.removePhotos((r.media ?? []).map((m) => m.src));
       await this.refreshReviews();
       return { ok: true, message: 'Reseña borrada.' };
     } catch (e) {
@@ -212,12 +263,29 @@ export class PassService {
     return this.api ? this.api.photoUrl(src, size) : `${src}-${size}.webp`;
   }
 
+  videoUrl(src: string) {
+    return this.api ? this.api.videoUrl(src) : src;
+  }
+
+  /** Sube un vídeo de reseña. Devuelve su src o un error legible. */
+  async uploadVideo(file: File): Promise<{ src?: string; error?: string }> {
+    const id = this.userId();
+    if (!this.api || !id) return { error: 'Entra con tu cuenta para subir vídeos.' };
+    try {
+      return { src: await this.api.uploadVideo(id, file) };
+    } catch (e) {
+      console.error('[reseñas]', e);
+      const m = e instanceof Error ? e.message : String(e);
+      return { error: /size|too large|exceeded|413/i.test(m) ? 'El vídeo pesa demasiado (máximo 40 MB).' : /mime|type/i.test(m) ? 'Formato de vídeo no admitido (usa MP4, WebM o MOV).' : authErrorText(m) };
+    }
+  }
+
   /** Sube una foto ya procesada. Devuelve su src o un error legible. */
-  async uploadPhoto(sizes: { 640: Blob; 1400: Blob }): Promise<{ src?: string; error?: string }> {
+  async uploadPhoto(sizes: { 640: Blob; 1400: Blob }, kind: 'garage' | 'reviews' = 'garage'): Promise<{ src?: string; error?: string }> {
     const id = this.userId();
     if (!this.api || !id) return { error: 'Entra con tu cuenta para subir fotos.' };
     try {
-      return { src: await this.api.uploadPhoto(id, sizes) };
+      return { src: await this.api.uploadPhoto(id, sizes, kind) };
     } catch (e) {
       console.error('[garaje]', e);
       const m = e instanceof Error ? e.message : String(e);

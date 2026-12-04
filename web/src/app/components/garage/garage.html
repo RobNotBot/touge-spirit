@@ -14,6 +14,24 @@
       </div>
     </header>
 
+    @if (garage.daily().length === 2) {
+      <section class="daily reveal" aria-labelledby="daily-title">
+        <p class="eyebrow" id="daily-title"><span class="dot" aria-hidden="true"></span>Coches del día · 今日の車</p>
+        <div class="daily__grid">
+          @for (car of garage.daily(); track car.id) {
+            <button type="button" class="daily__car" [style.--c]="car.photos[0].color" (click)="openCar(car, $event)">
+              <img [src]="url(car.photos[0], 1400)" [attr.srcset]="srcset(car.photos[0])" sizes="(min-width: 960px) 600px, 100vw" alt="" [width]="car.photos[0].w" [height]="car.photos[0].h" loading="lazy" decoding="async">
+              <span class="daily__info">
+                <span class="daily__brand">{{ car.brand }}@if (car.role) { <span class="tag tag--role">{{ car.role }}</span> }</span>
+                <span class="daily__model">{{ car.model || car.brand }}</span>
+                <span class="daily__owner">{{ car.owner }}@if (cvText(car); as cv) { · {{ cv }} CV }</span>
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+    }
+
     <div class="toolbar reveal" role="search">
       <label class="search">
         <span class="visually-hidden">Buscar en el garaje</span>
@@ -57,7 +75,7 @@
 
     <ul class="garage__grid" #grid>
       @for (car of garage.visible(); track car.id; let i = $index) {
-        <li class="car" [style.--i]="i % 16" [style.--c]="car.photos[0]?.color || 'var(--panel)'">
+        <li class="car" [class.car--staff]="!!car.role" [style.--i]="i % 16" [style.--c]="car.photos[0]?.color || 'var(--panel)'">
           <button type="button" class="car__btn" (click)="openCar(car, $event)">
             @if (car.photos[0]; as photo) {
               <img class="car__img" [src]="url(photo, 640)" [attr.srcset]="srcset(photo)" sizes="(min-width: 1100px) 300px, (min-width: 720px) 33vw, 50vw" alt="" [width]="photo.w" [height]="photo.h" loading="lazy" decoding="async">

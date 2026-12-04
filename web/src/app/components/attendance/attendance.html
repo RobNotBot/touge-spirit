@@ -1,0 +1,72 @@
+<dialog class="att" #dialog aria-labelledby="att-title" (close)="close()">
+  <div class="att__inner">
+    <header class="att__head">
+      <div>
+        <p class="eyebrow">Organizadores · 出席</p>
+        <h2 class="att__title" id="att-title">Validar asistencia</h2>
+      </div>
+      <button class="icon-btn" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
+    </header>
+
+    @if (!openRoutes().length) {
+      <p class="att__text">Ahora mismo no hay ninguna ruta con el check-in abierto. El check-in de cada ruta se abre y se cierra en las horas que ponga el admin al crearla.</p>
+    } @else {
+      <div class="att__routes" role="radiogroup" aria-label="Ruta">
+        @for (r of openRoutes(); track r.id) {
+          <button type="button" role="radio" [attr.aria-checked]="routeId() === r.id" (click)="pickRoute(r.id)">
+            {{ r.title }}<small>{{ r.points }} pts</small>
+          </button>
+        }
+      </div>
+
+      @if (route(); as rt) {
+        @if (result(); as res) {
+          <div class="att__result" [class.is-ok]="res.ok" role="status" aria-live="assertive">
+            <strong>{{ res.title }}</strong>
+            @if (res.sub) { <span>{{ res.sub }}</span> }
+          </div>
+        }
+
+        <section class="att__scan" aria-label="Escanear QR">
+          @if (scanning()) {
+            <div class="att__video">
+              <video #video playsinline muted></video>
+              <span class="att__frame" aria-hidden="true"></span>
+            </div>
+            <button class="btn btn--ghost btn--sm" type="button" (click)="stopCamera()"><span>Parar cámara</span></button>
+          } @else {
+            <button class="btn btn--primary att__start" type="button" (click)="startCamera()"><i appIcon="ticket"></i><span>Escanear QR</span></button>
+          }
+          @if (cameraError(); as ce) { <p class="pass-msg" role="alert">{{ ce }}</p> }
+          <p class="att__hint">Cada miembro abre <strong>Mi QR de asistencia</strong> en su pase. Al escanearlo verás su apodo y su coche: comprueba que es quien tienes delante.</p>
+        </section>
+
+        <form class="pass-form att__manual" (submit)="markByAlias($event)">
+          <label>¿No le va el móvil? Márcalo por su apodo
+            <input type="text" autocomplete="off" list="att-aliases" [value]="query()" (input)="onQuery($event)" placeholder="Apodo">
+          </label>
+          <datalist id="att-aliases">
+            @for (a of suggestions(); track a) { <option [value]="a"></option> }
+          </datalist>
+          <button class="btn btn--ghost btn--sm" type="submit" [disabled]="busy() || !query().trim()"><span>Marcar</span></button>
+        </form>
+
+        <section class="att__list" aria-labelledby="att-list-title">
+          <p class="cm__section-title" id="att-list-title">Han venido a «{{ rt.title }}» ({{ list().length }})</p>
+          @if (list().length) {
+            <ul>
+              @for (a of list(); track a.alias) {
+                <li>
+                  <span class="att__who"><strong>{{ a.alias }}</strong><small>{{ time(a.at) }}@if (a.by) { · validó {{ a.by }} }</small></span>
+                  <button class="link-btn link-btn--danger" type="button" (click)="undo(a)">Quitar</button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="att__text">Todavía nadie. ¡Empieza a escanear!</p>
+          }
+        </section>
+      }
+    }
+  </div>
+</dialog>

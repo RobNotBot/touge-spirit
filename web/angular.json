@@ -24,6 +24,7 @@
                 "input": "public"
               }
             ],
+            "allowedCommonJsDependencies": ["jsqr"],
             "styles": [
               "src/fonts.css",
               "src/styles.css"
