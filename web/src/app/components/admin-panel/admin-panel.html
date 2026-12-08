@@ -29,6 +29,10 @@
             <label>Abre el check-in<input name="opens" type="datetime-local" required [value]="a.opens"></label>
             <label>Cierra el check-in<input name="closes" type="datetime-local" required [value]="a.closes"></label>
             <label>Experiencia (XP)<input name="xp" type="number" min="0" max="1000" step="10" [value]="a.xp ?? 100"><small>100 = un nivel · 50 = medio · 0 = no suma</small></label>
+            <label class="wide">Plazas de salida (punto de encuentro)<span class="select"><select name="layout_id">
+              <option value="" [selected]="!a.layout_id">Sin plazas (el organizador arma los convoyes a mano)</option>
+              @for (l of layouts(); track l.id) { <option [value]="l.id" [selected]="a.layout_id === l.id">{{ l.name }} · {{ l.spots.length }} plazas</option> }
+            </select></span><small>Con plazas, cada miembro elige la suya en el mapa al apuntarse y eso decide su convoy.</small></label>
             <div class="adm__row wide">
               <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ a.id ? 'Guardar cambios' : 'Crear actividad' }}</span></button>
               <button class="link-btn" type="button" (click)="editing.set(null)">Cancelar</button>
@@ -40,7 +44,7 @@
         <ul class="adm__list">
           @for (a of activities(); track a.id) {
             <li>
-              <span><strong>{{ a.title }}</strong><small>{{ kindLabel[a.kind] }} · {{ a.date }} · {{ a.counts && a.xp ? '+' + a.xp + ' XP' : 'no suma' }} · {{ a.attendees }} asistentes</small>
+              <span><strong>{{ a.title }}</strong><small>{{ kindLabel[a.kind] }} · {{ a.date }} · {{ a.counts && a.xp ? '+' + a.xp + ' XP' : 'no suma' }} · {{ a.signups }} apuntados · {{ a.attendees }} asistentes@if (layoutName(a.layout_id); as ln) { · 📍 {{ ln }} }</small>
                 <small>Check-in: {{ dt(a.opens) }} → {{ dt(a.closes) }}</small></span>
               <span class="adm__row">
                 <button class="link-btn" type="button" (click)="editActivity(a)"><i appIcon="pen"></i>Editar</button>
@@ -48,6 +52,40 @@
               </span>
             </li>
           } @empty { <li><span class="acct__hint">Todavía no hay actividades en esta temporada.</span></li> }
+        </ul>
+
+        <p class="cm__section-title">Puntos de encuentro (plazas de salida)</p>
+        <p class="acct__hint">Pega las plazas como las pasa Moche desde Google Maps: «Convoy 1», «Líder - Plaza 101: 36.83956, -2.43323», «Plaza 99: …». La primera de cada convoy con «Líder» es la del líder (solo la asigna un organizador).</p>
+        @if (editLayout(); as el) {
+          <form class="pass-form adm__form" (submit)="saveLayout($event)">
+            <label class="wide">Nombre<input name="name" required minlength="3" maxlength="60" [value]="el.name" placeholder="Parking de salida"></label>
+            <label class="wide">Plazas
+              <textarea class="adm__spots" rows="10" [value]="layoutText()" (input)="layoutText.set($any($event.target).value)"
+                        placeholder="Convoy 1&#10;Líder - Plaza 101: 36.8395607, -2.4332350&#10;Plaza 99: 36.8395414, -2.4332336"></textarea>
+              <small>
+                {{ layoutParsed().spots.length }} plazas en {{ layoutConvoys() }} convoyes
+                @if (layoutParsed().errors.length) { · <span class="adm__err">{{ layoutParsed().errors.length }} líneas sin entender: «{{ layoutParsed().errors[0] }}»</span> }
+              </small>
+            </label>
+            <div class="adm__row wide">
+              <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy() || !layoutParsed().spots.length"><span>{{ el.id ? 'Guardar cambios' : 'Crear punto de encuentro' }}</span></button>
+              <button class="link-btn" type="button" (click)="editLayout.set(null)">Cancelar</button>
+            </div>
+          </form>
+        } @else {
+          <button class="btn btn--ghost btn--sm" type="button" (click)="newLayout()"><i appIcon="location"></i><span>Nuevo punto de encuentro</span></button>
+        }
+        <ul class="adm__list">
+          @for (l of layouts(); track l.id) {
+            <li>
+              <span><strong>{{ l.name }}</strong><small>{{ convoysOf(l) }} convoyes · {{ l.spots.length }} plazas · lo usan {{ l.routes }} actividades</small></span>
+              <span class="adm__row">
+                <a class="link-btn" [href]="'https://www.google.com/maps?q=' + l.spots[0]?.lat + ',' + l.spots[0]?.lng" target="_blank" rel="noopener"><i appIcon="location"></i>Mapa</a>
+                <button class="link-btn" type="button" (click)="startLayout(l)"><i appIcon="pen"></i>Editar</button>
+                <button class="link-btn link-btn--danger" type="button" (click)="deleteLayout(l)"><i appIcon="trash"></i>Borrar</button>
+              </span>
+            </li>
+          } @empty { <li><span class="acct__hint">Todavía no hay puntos de encuentro.</span></li> }
         </ul>
       }
 

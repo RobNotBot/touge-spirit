@@ -242,9 +242,23 @@ niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.conf
   organizador. Se puede desapuntar hasta el día de la actividad.
 - Los miembros con cuenta ven quién va (apodo y coche); sin cuenta solo se ve cuántos
   van. Las notas solo las ven los organizadores.
-- Los **organizadores** reparten a la gente en convoyes (A–H), marcan quién lidera cada
-  uno (uno por convoy) o lo reparten solo de 5 en 5, y pueden **copiar los convoyes**
+- Los **organizadores** reparten a la gente en convoyes (1, 2, 3…), marcan quién lidera
+  cada uno (uno por convoy) o lo reparten solo de 5 en 5, y pueden **copiar los convoyes**
   para pegarlos en el grupo de WhatsApp. Al miembro le llega un aviso con su convoy.
+- **Plazas de salida:** en el panel de admin → Actividades → «Puntos de encuentro» se
+  pegan las plazas del aparcamiento tal y como salen de Google Maps:
+
+  ```
+  Convoy 1
+  Líder - Plaza 101: 36.8395607, -2.4332350
+  Plaza 99: 36.8395414, -2.4332336
+  ```
+
+  Cada actividad elige su punto de encuentro (ya viene cargado el «Parking de salida»,
+  7 convoyes y 35 plazas). Entonces, al apuntarse, cada miembro elige su plaza en un
+  mapa dibujado con esas coordenadas (el norte arriba), y la plaza decide su convoy. Las
+  plazas de líder (★) solo las asigna un organizador, que también puede mover a la gente
+  o «dar plaza a quien no tiene». Desde su plaza hay un enlace «Cómo llegar» a Google Maps.
 
 ### Cómo se validan las asistencias (QR)
 

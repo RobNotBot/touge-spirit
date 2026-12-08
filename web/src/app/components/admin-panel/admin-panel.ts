@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { KIND_LABEL, SUPPORTER_COLOR } from '../../pass.config';
 import { AccountGarageService } from '../../services/account-garage.service';
 import { REWARD_TYPE } from '../../pass.config';
-import type { ActivityKind, CarPhoto, PassLevel, RewardType } from '../../services/pass-api';
+import type { ActivityKind, CarPhoto, MeetingLayout, PassLevel, RewardType } from '../../services/pass-api';
+import { parseSpots, spotsToText } from '../../utils/spots';
 import { resizeImage } from '../../utils/image';
 import { PassService } from '../../services/pass.service';
 import { Icon } from '../icon/icon';
 
 type Tab = 'actividades' | 'miembros' | 'recompensas' | 'finanzas' | 'temporada' | 'talleres';
-interface Activity { id: string; title: string; kind: ActivityKind; date: string; xp: number; counts: boolean; opens: string; closes: string; attendees: number }
+interface Activity { id: string; title: string; kind: ActivityKind; date: string; xp: number; counts: boolean; opens: string; closes: string; attendees: number; signups: number; layout_id: number | null }
+interface AdminLayout extends MeetingLayout { routes: number }
 interface Member { alias: string; is_admin: boolean; is_organizer: boolean; level: number; xp: number; premium: boolean; supporter: string | null; missions: { code: string; progress: number }[] }
 interface AdminMission { code: string; title: string; description: string; kind: string; target: number; reward: string | null; physical: boolean; active: boolean }
 interface Finance {
@@ -53,6 +55,12 @@ export class AdminPanel {
 
   protected readonly activities = signal<Activity[]>([]);
   protected readonly editing = signal<Partial<Activity> | null>(null);
+  /** Puntos de encuentro (plazas del aparcamiento) y el que se está editando. */
+  protected readonly layouts = signal<AdminLayout[]>([]);
+  protected readonly editLayout = signal<{ id: number | null; name: string } | null>(null);
+  protected readonly layoutText = signal('');
+  protected readonly layoutParsed = computed(() => parseSpots(this.layoutText()));
+  protected readonly layoutConvoys = computed(() => new Set(this.layoutParsed().spots.map((s) => s.convoy)).size);
   protected readonly members = signal<Member[]>([]);
   protected readonly memberQuery = signal('');
   protected readonly rewards = signal<RewardItem[]>([]);
@@ -116,7 +124,11 @@ export class AdminPanel {
       if (!r.ok) this.msg.set({ ok: false, text: r.error });
       return r.ok ? (r as T) : null;
     };
-    if (t === 'actividades') this.activities.set((await get<{ items: Activity[] }>('admin_activities'))?.items ?? []);
+    if (t === 'actividades') {
+      const [acts, lays] = await Promise.all([get<{ items: Activity[] }>('admin_activities'), get<{ items: AdminLayout[] }>('admin_layouts')]);
+      this.activities.set(acts?.items ?? []);
+      this.layouts.set(lays?.items ?? []);
+    }
     if (t === 'miembros') {
       this.members.set((await get<{ items: Member[] }>('admin_members', { p_q: this.memberQuery() }))?.items ?? []);
       if (!this.missions().length) this.missions.set((await get<{ items: AdminMission[] }>('admin_missions'))?.items ?? []);
@@ -135,7 +147,7 @@ export class AdminPanel {
   // ------------------------------------------------------------ Actividades
   protected newActivity() {
     const d = new Date().toISOString().slice(0, 10);
-    this.editing.set({ title: '', kind: 'ruta', date: d, xp: 100, counts: true, opens: `${d}T08:00`, closes: `${d}T23:59` });
+    this.editing.set({ title: '', kind: 'ruta', date: d, xp: 100, counts: true, opens: `${d}T08:00`, closes: `${d}T23:59`, layout_id: [...this.layouts()].sort((a, b) => b.routes - a.routes)[0]?.id ?? null });
   }
   protected editActivity(a: Activity) {
     this.editing.set({ ...a, opens: fmtDT(new Date(new Date(a.opens).getTime() - new Date().getTimezoneOffset() * 60000).toISOString()),
@@ -148,10 +160,38 @@ export class AdminPanel {
     const ok = await this.act('admin_save_activity', {
       p: {
         id: this.editing()?.id ?? null, title: f.get('title'), kind: f.get('kind'), date: f.get('date'),
-        opens: local('opens'), closes: local('closes'), xp: Number(f.get('xp') || 0),
+        opens: local('opens'), closes: local('closes'), xp: Number(f.get('xp') || 0), layout_id: f.get('layout_id') || null,
       },
     }, 'Actividad guardada.');
     if (ok) this.editing.set(null);
+  }
+  protected layoutName(id: number | null | undefined) {
+    return this.layouts().find((l) => l.id === id)?.name ?? null;
+  }
+
+  // ------------------------------------------------------------ Puntos de encuentro
+  protected newLayout() {
+    this.editLayout.set({ id: null, name: '' });
+    this.layoutText.set('');
+  }
+  protected startLayout(l: AdminLayout) {
+    this.editLayout.set({ id: l.id, name: l.name });
+    this.layoutText.set(spotsToText(l.spots));
+  }
+  protected async saveLayout(e: Event) {
+    e.preventDefault();
+    const name = String(new FormData(e.target as HTMLFormElement).get('name') ?? '');
+    const { spots, errors } = this.layoutParsed();
+    if (errors.length) return this.msg.set({ ok: false, text: `No se entiende: «${errors[0]}»` });
+    const ok = await this.act('admin_save_layout', { p_id: this.editLayout()?.id ?? null, p_name: name, p_spots: spots }, `Punto de encuentro guardado (${spots.length} plazas).`);
+    if (ok) this.editLayout.set(null);
+  }
+  protected async deleteLayout(l: AdminLayout) {
+    if (confirm(`¿Borrar «${l.name}»?${l.routes ? ` Lo usan ${l.routes} actividades: se quedarán sin plazas.` : ''}`))
+      await this.act('admin_delete_layout', { p_id: l.id }, 'Punto de encuentro borrado.');
+  }
+  protected convoysOf(l: MeetingLayout) {
+    return new Set(l.spots.map((s) => s.convoy)).size;
   }
   protected async deleteActivity(a: Activity) {
     if (confirm(`¿Borrar «${a.title}»?`)) await this.act('admin_delete_activity', { p_id: a.id }, 'Actividad borrada.');

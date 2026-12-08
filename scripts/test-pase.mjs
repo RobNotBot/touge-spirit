@@ -521,27 +521,88 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   pp = await call(C, 'public.route_people($1)', [R1]);
   ok(pp.organizer && pp.people.some((x) => x.note === 'Voy con copiloto'), 'el organizador ve las notas');
 
-  r = await call(A, `public.organizer_convoy($1, 'Rob', 'A', true)`, [R1]);
+  r = await call(A, `public.organizer_convoy($1, 'Rob', '1', true)`, [R1]);
   ok(!r.ok, 'un miembro NO puede organizar convoyes');
-  r = await call(C, `public.organizer_convoy($1, 'Rob', 'A', true)`, [R1]);
-  ok(r.ok, 'el organizador mete a alguien en el convoy A como líder');
-  r = await call(C, `public.organizer_convoy($1, 'Ghosty', 'a', true)`, [R1]);
+  r = await call(C, `public.organizer_convoy($1, 'Rob', '1', true)`, [R1]);
+  ok(r.ok, 'el organizador mete a alguien en el convoy 1 como líder');
+  r = await call(C, `public.organizer_convoy($1, 'Ghosty', '01', true)`, [R1]);
   pp = await call(B, 'public.route_people($1)', [R1]);
-  ok(r.ok && pp.people.filter((x) => x.convoy === 'A' && x.leader).length === 1 && pp.people.find((x) => x.alias === 'Ghosty').leader, 'un solo líder por convoy');
-  r = await call(C, `public.organizer_convoy($1, 'Rob', 'Z', false)`, [R1]);
+  ok(r.ok && pp.people.filter((x) => x.convoy === '1' && x.leader).length === 1 && pp.people.find((x) => x.alias === 'Ghosty').leader, 'un solo líder por convoy');
+  r = await call(C, `public.organizer_convoy($1, 'Rob', '25', false)`, [R1]);
   ok(!r.ok, 'convoy no válido rechazado');
-  r = await call(C, `public.organizer_convoy($1, 'Zeddexx', 'B', false)`, [R1]);
+  r = await call(C, `public.organizer_convoy($1, 'Zeddexx', '2', false)`, [R1]);
   ok(!r.ok && /apuntada/.test(r.error), 'NO se puede meter en un convoy a quien no está apuntado');
   notes = (await as(A, 'select public.my_notifications() as n')).rows[0].n;
-  ok(notes.some((n) => /convoy A y lo lideras tú/.test(n.text)), 'al miembro le llega un aviso con su convoy');
+  ok(notes.some((n) => /convoy 1 y lo lideras tú/.test(n.text)), 'al miembro le llega un aviso con su convoy');
   sum = await call(A, 'public.routes_signups()');
   s1 = sum.find((x) => x.id === R1);
-  ok(s1.me && s1.convoy === 'A' && s1.leader, 'cada uno ve en qué convoy va');
+  ok(s1.me && s1.convoy === '1' && s1.leader, 'cada uno ve en qué convoy va');
   await call(A, `public.route_signup($1, null, 'Supra', 'cambio de coche')`, [R1]);
-  ok((await call(A, 'public.routes_signups()')).find((x) => x.id === R1).convoy === 'A', 'cambiar de coche no le saca del convoy');
+  ok((await call(A, 'public.routes_signups()')).find((x) => x.id === R1).convoy === '1', 'cambiar de coche no le saca del convoy');
   r = await call(A, 'public.route_unsignup($1)', [R1]);
   ok(r.ok && r.count === 1 && !(await call(A, 'public.routes_signups()')).find((x) => x.id === R1).me, 'desapuntarse');
   ok(!(await call(A, 'public.route_unsignup($1)', [R3])).ok, 'NO se puede desapuntar de una actividad pasada');
+}
+
+// --- Puntos de encuentro y plazas
+{
+  const layouts = (await call(D, 'public.admin_layouts()')).items;
+  const salida = layouts.find((l) => l.name.startsWith('Parking de salida'));
+  ok(salida && salida.spots.length === 35 && salida.spots.filter((x) => x.leader).length === 7, 'el aparcamiento de salida viene cargado (7 convoyes, 35 plazas, 7 de líder)');
+  ok(!(await call(A, `public.admin_save_layout(null, 'Mío', '[]')`)).ok, 'solo los admins crean puntos de encuentro');
+  r = await call(D, `public.admin_save_layout(null, 'Prueba', $1)`, [JSON.stringify([{ convoy: 1, plaza: '1', leader: true, lat: 36.8, lng: -2.4 }, { convoy: 1, plaza: '1', lat: 36.8, lng: -2.4 }])]);
+  ok(!r.ok && /repetida/.test(r.error), 'plazas repetidas rechazadas');
+  r = await call(D, `public.admin_save_layout(null, 'Prueba', $1)`, [JSON.stringify([{ convoy: 1, plaza: '1', lat: 'x', lng: -2.4 }])]);
+  ok(!r.ok, 'coordenadas mal rechazadas');
+
+  // Una ruta nueva con ese punto de encuentro
+  r = await call(D, 'public.admin_save_activity($1)', [JSON.stringify({ title: 'Ruta con plazas', kind: 'ruta', date: new Date().toISOString().slice(0, 10),
+    opens: new Date(Date.now() - 3600e3).toISOString(), closes: new Date(Date.now() + 5 * 3600e3).toISOString(), xp: 100, layout_id: salida.id })]);
+  const RP = r.id;
+  const acts = (await call(D, 'public.admin_activities()')).items;
+  ok(r.ok && acts.find((a) => a.id === RP).layout_id === salida.id && acts.find((a) => a.id === RP).xp === 100, 'la actividad guarda su punto de encuentro (y la lista del panel trae la XP)');
+
+  r = await call(A, `public.route_signup($1, null, 'Celica', '', '1-99')`, [RP]);
+  let pp = await call(A, 'public.route_people($1)', [RP]);
+  ok(r.ok && pp.me.spot === '1-99' && pp.me.convoy === '1' && !pp.me.leader && pp.layout?.spots.length === 35, 'elegir plaza al apuntarse: la plaza decide el convoy');
+  r = await call(B, `public.route_signup($1, null, 'Civic', '', '1-99')`, [RP]);
+  ok(!r.ok && /Ghosty/.test(r.error), 'una plaza ocupada no se puede coger (y dice quién la tiene)');
+  r = await call(B, `public.route_signup($1, null, 'Civic', '', '1-101')`, [RP]);
+  ok(!r.ok && /líder/.test(r.error), 'las plazas de líder no las elige un miembro');
+  r = await call(B, `public.route_signup($1, null, 'Civic', '', '9-999')`, [RP]);
+  ok(!r.ok && /no existe/.test(r.error), 'plaza que no existe rechazada');
+  r = await call(B, `public.route_signup($1, null, 'Civic', '', '5-95')`, [RP]);
+  ok(r.ok, 'otra plaza libre, sí');
+  r = await call(B, `public.route_signup($1, null, 'Civic EK9', 'nota', null)`, [RP]);
+  pp = await call(B, 'public.route_people($1)', [RP]);
+  ok(r.ok && pp.me.spot === '5-95' && pp.me.convoy === '5', 'cambiar coche o nota no le quita la plaza');
+  r = await call(A, `public.route_signup($1, null, 'Celica', '', '1-97')`, [RP]);
+  pp = await call(A, 'public.route_people($1)', [RP]);
+  ok(r.ok && pp.me.spot === '1-97', 'cambiarse de plaza');
+  ok((await call(B, `public.route_signup($1, null, 'Civic', '', '1-99')`, [RP])).ok, 'la plaza que deja libre la puede coger otro');
+
+  ok(!(await call(A, `public.organizer_spot($1, 'Rob', '1-101')`, [RP])).ok, 'un miembro NO reparte plazas');
+  r = await call(C, `public.organizer_spot($1, 'Rob', '1-101')`, [RP]);
+  pp = await call(C, 'public.route_people($1)', [RP]);
+  const rob = pp.people.find((x) => x.alias === 'Rob');
+  ok(r.ok && rob.spot === '1-101' && rob.leader && rob.convoy === '1', 'el organizador pone a alguien en la plaza de líder (y pasa a liderar)');
+  r = await call(C, `public.organizer_spot($1, 'Rob', '1-97')`, [RP]);
+  ok(!r.ok && /Ghosty/.test(r.error), 'el organizador no pisa la plaza de otro');
+  notes = (await as(B, 'select public.my_notifications() as n')).rows[0].n;
+  ok(notes.some((n) => /tu plaza es la 101 \(convoy 1\) y lideras el convoy/.test(n.text)), 'aviso al miembro con su plaza');
+  r = await call(B, `public.route_signup($1, null, 'Civic', '', null)`, [RP]);
+  pp = await call(B, 'public.route_people($1)', [RP]);
+  ok(r.ok && pp.me.spot === '1-101', 'el líder puede guardar cambios sin perder su plaza de líder');
+  const sum = (await call(B, 'public.routes_signups()')).find((x) => x.id === RP);
+  ok(sum.layout && sum.spot === '101' && sum.convoy === '1' && sum.leader, 'en la lista de actividades se ve mi plaza');
+  ok(await fails(A, `insert into public.route_signups (route_id, user_id, spot) values ('${RP}', '${D}', '1-93')`), 'nadie escribe plazas a mano');
+  ok(await fails(A, 'select * from public.meeting_layouts'), 'nadie lee los puntos de encuentro directamente');
+
+  // Quitar el punto de encuentro de la actividad: las plazas se borran
+  r = await call(D, 'public.admin_save_activity($1)', [JSON.stringify({ id: RP, title: 'Ruta con plazas', kind: 'ruta', date: new Date().toISOString().slice(0, 10),
+    opens: new Date(Date.now() - 3600e3).toISOString(), closes: new Date(Date.now() + 5 * 3600e3).toISOString(), xp: 100, layout_id: null })]);
+  pp = await call(C, 'public.route_people($1)', [RP]);
+  ok(r.ok && pp.layout === null && pp.people.every((x) => !x.spot && !x.convoy), 'sin punto de encuentro, las plazas se quitan');
 }
 
 // --- La camiseta del nivel 20 y las imágenes propias de la web

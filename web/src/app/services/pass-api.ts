@@ -235,9 +235,30 @@ export interface RouteSignupSummary {
   id: string;
   count: number;
   open: boolean;
+  /** La actividad tiene punto de encuentro con plazas. */
+  layout: boolean;
   me: boolean;
   convoy: string | null;
   leader: boolean;
+  /** Número de mi plaza ("101"). */
+  spot: string | null;
+}
+
+/** Plaza de un punto de encuentro (de las coordenadas de Google Maps). */
+export interface Spot {
+  /** "convoy-plaza", p. ej. "1-101". */
+  id: string;
+  convoy: string;
+  plaza: string;
+  leader: boolean;
+  lat: number;
+  lng: number;
+}
+
+export interface MeetingLayout {
+  id: number;
+  name: string;
+  spots: Spot[];
 }
 
 export interface RoutePerson {
@@ -248,6 +269,7 @@ export interface RoutePerson {
   car: string | null;
   convoy: string | null;
   leader: boolean;
+  spot: string | null;
   is_me: boolean;
   /** Ya validado en la actividad. */
   checked: boolean;
@@ -258,7 +280,8 @@ export interface RoutePerson {
 export interface RoutePeople {
   open: boolean;
   organizer: boolean;
-  me: { car_id: string | null; car_text: string | null; note: string; convoy: string | null; leader: boolean } | null;
+  me: { car_id: string | null; car_text: string | null; note: string; convoy: string | null; leader: boolean; spot: string | null } | null;
+  layout: MeetingLayout | null;
   people: RoutePerson[];
 }
 

@@ -418,8 +418,8 @@
                   </button>
                   @if (r.signup?.open) {
                     <button class="season-routes__go" type="button" [class.is-on]="r.signup?.me" (click)="routeOpen.set(r)">
-                      @if (r.signup?.me) { ✔ {{ r.signup?.convoy ? 'Convoy ' + r.signup!.convoy + (r.signup!.leader ? ' · líder' : '') : 'Apuntado' }} }
-                      @else { Apuntarme }
+                      @if (r.signup?.me) { ✔ {{ r.signup?.spot ? 'Plaza ' + r.signup!.spot + ' · C' + r.signup!.convoy : r.signup?.convoy ? 'Convoy ' + r.signup!.convoy : 'Apuntado' }}{{ r.signup?.leader ? ' · líder' : '' }} }
+                      @else { {{ r.signup?.layout ? 'Elegir plaza' : 'Apuntarme' }} }
                     </button>
                   } @else {
                     <span class="season-routes__state">{{ r.state === 'abierta' ? 'Check-in abierto' : r.state === 'proxima' ? 'Próximamente' : 'Cerrada' }}</span>

@@ -2493,27 +2493,50 @@ grant execute on function public.season_info() to anon, authenticated;
 grant execute on function public.leaderboard(int) to anon, authenticated;
 
 -- =====================================================================
--- INSCRIPCIONES A LAS ACTIVIDADES Y CONVOYES
+-- INSCRIPCIONES A LAS ACTIVIDADES, CONVOYES Y PLAZAS
 -- ---------------------------------------------------------------------
 --   · Cada miembro con cuenta se apunta a una actividad (con qué coche
 --     viene y una nota para el organizador) y se puede desapuntar.
 --   · La lista (apodo y coche) la ven los miembros con cuenta; sin cuenta
 --     solo se ve cuántos van. La nota solo la ven los organizadores.
---   · Los organizadores reparten a la gente en convoyes (A, B, C…) y
---     marcan quién lidera cada uno; al miembro le llega un aviso.
+--   · Convoyes numerados (1, 2, 3…). Los organizadores reparten a la gente
+--     y marcan quién lidera cada uno; al miembro le llega un aviso.
+--   · Puntos de encuentro: el admin pega las plazas del aparcamiento
+--     (convoy, plaza y coordenadas de Google Maps) y cada actividad usa uno.
+--     Entonces cada miembro elige su plaza en el mapa, y la plaza decide su
+--     convoy. Las plazas de líder solo las asigna un organizador.
 -- =====================================================================
+create table if not exists public.meeting_layouts (
+  id          serial primary key,
+  name        text not null check (char_length(name) between 3 and 60),
+  -- [{id: "1-101", convoy: 1, plaza: "101", leader: true, lat: 36.83956, lng: -2.43323}, …]
+  spots       jsonb not null default '[]' check (jsonb_typeof(spots) = 'array' and jsonb_array_length(spots) <= 300),
+  created_at  timestamptz not null default now()
+);
+alter table public.meeting_layouts enable row level security;
+revoke all on public.meeting_layouts from anon, authenticated;
+alter table public.routes add column if not exists layout_id int references public.meeting_layouts (id) on delete set null;
+
 create table if not exists public.route_signups (
   route_id    uuid not null references public.routes (id) on delete cascade,
   user_id     uuid not null references public.profiles (id) on delete cascade,
   car_id      uuid references public.user_cars (id) on delete set null,
   car_text    text check (char_length(car_text) <= 60),           -- si no tiene el coche en Mi garaje
   note        text not null default '' check (char_length(note) <= 200),
-  convoy      text check (convoy ~ '^[A-H]$'),
+  convoy      text,
   is_leader   boolean not null default false,
+  spot        text check (spot ~ '^[0-9]{1,2}-[0-9A-Za-z]{1,8}$'),   -- plaza del punto de encuentro ("1-101")
   created_at  timestamptz not null default now(),
   primary key (route_id, user_id)
 );
+alter table public.route_signups add column if not exists spot text check (spot ~ '^[0-9]{1,2}-[0-9A-Za-z]{1,8}$');
+-- Convoyes con número (antes eran letras A-H)
+alter table public.route_signups drop constraint if exists route_signups_convoy_check;
+update public.route_signups set convoy = (ascii(convoy) - 64)::text where convoy ~ '^[A-H]$';
+alter table public.route_signups add constraint route_signups_convoy_check check (convoy ~ '^[1-9][0-9]?$');
 create index if not exists route_signups_user on public.route_signups (user_id);
+-- Cada plaza, de una sola persona
+create unique index if not exists route_signups_spot on public.route_signups (route_id, spot) where spot is not null;
 alter table public.route_signups enable row level security;
 revoke all on public.route_signups from anon, authenticated;
 
@@ -2535,13 +2558,29 @@ as $$
                     and now() < r.checkin_closes);
 $$;
 
--- Apuntarme (o cambiar coche y nota, sin perder el convoy asignado)
-create or replace function public.route_signup(p_route uuid, p_car uuid default null, p_car_text text default null, p_note text default '')
+-- Una plaza del punto de encuentro de la actividad (o null si no existe)
+create or replace function public.route_spot(p_route uuid, p_spot text)
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  select s from public.routes r join public.meeting_layouts l on l.id = r.layout_id,
+         jsonb_array_elements(l.spots) s
+   where r.id = p_route and s ->> 'id' = p_spot
+   limit 1;
+$$;
+
+-- Apuntarme (o cambiar coche, nota y plaza). p_spot: '' = sin plaza; null = no tocarla.
+drop function if exists public.route_signup(uuid, uuid, text, text);
+create or replace function public.route_signup(p_route uuid, p_car uuid default null, p_car_text text default null,
+                                               p_note text default '', p_spot text default null)
 returns json language plpgsql security definer set search_path = ''
 as $$
 declare
-  v_user uuid := auth.uid();
-  v_new  boolean;
+  v_user   uuid := auth.uid();
+  v_new    boolean;
+  v_old    public.route_signups;
+  v_layout int := (select layout_id from public.routes where id = p_route);
+  v_spot   jsonb;
+  v_owner  text;
 begin
   if v_user is null then
     return json_build_object('ok', false, 'error', 'Entra con tu cuenta para apuntarte.');
@@ -2555,11 +2594,40 @@ begin
   if char_length(coalesce(p_car_text, '')) > 60 or char_length(coalesce(p_note, '')) > 200 then
     return json_build_object('ok', false, 'error', 'El coche o la nota son demasiado largos.');
   end if;
-  v_new := not exists (select 1 from public.route_signups where route_id = p_route and user_id = v_user);
-  insert into public.route_signups (route_id, user_id, car_id, car_text, note)
-  values (p_route, v_user, p_car, case when p_car is null then nullif(trim(coalesce(p_car_text, '')), '') end, trim(coalesce(p_note, '')))
-  on conflict (route_id, user_id) do update
-    set car_id = excluded.car_id, car_text = excluded.car_text, note = excluded.note;
+  select * into v_old from public.route_signups where route_id = p_route and user_id = v_user;
+  v_new := v_old.user_id is null;
+  if v_layout is not null and nullif(p_spot, '') is not null and p_spot is distinct from v_old.spot then
+    v_spot := public.route_spot(p_route, p_spot);
+    if v_spot is null then
+      return json_build_object('ok', false, 'error', 'Esa plaza no existe.');
+    end if;
+    if coalesce((v_spot ->> 'leader')::boolean, false) and not public.is_organizer() then
+      return json_build_object('ok', false, 'error', 'Las plazas de líder las asigna un organizador.');
+    end if;
+    select p.alias into v_owner from public.route_signups x join public.profiles p on p.id = x.user_id
+     where x.route_id = p_route and x.spot = p_spot and x.user_id <> v_user;
+    if v_owner is not null then
+      return json_build_object('ok', false, 'error', format('La plaza %s ya la tiene %s.', v_spot ->> 'plaza', v_owner));
+    end if;
+  end if;
+  begin
+    insert into public.route_signups (route_id, user_id, car_id, car_text, note)
+    values (p_route, v_user, p_car, case when p_car is null then nullif(trim(coalesce(p_car_text, '')), '') end, trim(coalesce(p_note, '')))
+    on conflict (route_id, user_id) do update
+      set car_id = excluded.car_id, car_text = excluded.car_text, note = excluded.note;
+    -- La plaza decide el convoy (y si lidera)
+    if v_layout is not null and p_spot is not null then
+      if p_spot = '' then
+        update public.route_signups set spot = null, convoy = null, is_leader = false where route_id = p_route and user_id = v_user;
+      elsif p_spot is distinct from v_old.spot then
+        update public.route_signups
+           set spot = p_spot, convoy = v_spot ->> 'convoy', is_leader = coalesce((v_spot ->> 'leader')::boolean, false)
+         where route_id = p_route and user_id = v_user;
+      end if;
+    end if;
+  exception when unique_violation then
+    return json_build_object('ok', false, 'error', 'Alguien acaba de coger esa plaza. Elige otra.');
+  end;
   return json_build_object('ok', true, 'new', v_new,
     'count', (select count(*)::int from public.route_signups where route_id = p_route));
 end;
@@ -2580,7 +2648,7 @@ begin
 end;
 $$;
 
--- Resumen para la lista de actividades: cuántos van y, con sesión, si voy yo y en qué convoy
+-- Resumen para la lista de actividades: cuántos van y, con sesión, si voy yo, mi convoy y mi plaza
 create or replace function public.routes_signups()
 returns json language sql stable security definer set search_path = ''
 as $$
@@ -2588,14 +2656,16 @@ as $$
            'id', r.id,
            'count', (select count(*)::int from public.route_signups x where x.route_id = r.id),
            'open', public.signup_open(r.id),
+           'layout', r.layout_id is not null,
            'me', (auth.uid() is not null and exists (select 1 from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid())),
            'convoy', (select x.convoy from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid()),
-           'leader', coalesce((select x.is_leader from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid()), false))
+           'leader', coalesce((select x.is_leader from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid()), false),
+           'spot', (select public.route_spot(r.id, x.spot) ->> 'plaza' from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid()))
          order by r.date), '[]'::json)
     from public.routes r join public.seasons s on s.id = r.season_id and s.is_active;
 $$;
 
--- Quién va (solo miembros con cuenta). Los organizadores ven además la nota.
+-- Quién va (solo miembros con cuenta) y el mapa de plazas. Los organizadores ven además la nota.
 create or replace function public.route_people(p_route uuid)
 returns json language plpgsql stable security definer set search_path = ''
 as $$
@@ -2614,15 +2684,16 @@ begin
   return json_build_object('ok', true,
     'open', public.signup_open(p_route),
     'organizer', v_org,
-    'me', (select json_build_object('car_id', x.car_id, 'car_text', x.car_text, 'note', x.note, 'convoy', x.convoy, 'leader', x.is_leader)
+    'layout', (select json_build_object('id', l.id, 'name', l.name, 'spots', l.spots) from public.meeting_layouts l where l.id = v_r.layout_id),
+    'me', (select json_build_object('car_id', x.car_id, 'car_text', x.car_text, 'note', x.note, 'convoy', x.convoy, 'leader', x.is_leader, 'spot', x.spot)
              from public.route_signups x where x.route_id = p_route and x.user_id = v_user),
     'people', (select coalesce(json_agg(json_build_object(
                  'alias', p.alias, 'avatar', public.member_avatar(p.id), 'frame', public.member_frame(p.id),
                  'title', public.member_title(p.id), 'car', public.signup_car(x.car_id, x.car_text),
-                 'convoy', x.convoy, 'leader', x.is_leader, 'is_me', p.id = v_user,
+                 'convoy', x.convoy, 'leader', x.is_leader, 'spot', x.spot, 'is_me', p.id = v_user,
                  'checked', exists (select 1 from public.checkins c where c.route_id = p_route and c.user_id = p.id),
                  'note', case when v_org then nullif(x.note, '') end)
-               order by x.convoy nulls last, x.is_leader desc, x.created_at), '[]'::json)
+               order by x.convoy::int nulls last, x.is_leader desc, x.created_at), '[]'::json)
                  from public.route_signups x join public.profiles p on p.id = x.user_id
                 where x.route_id = p_route));
 end;
@@ -2636,15 +2707,16 @@ declare
   v_user   uuid;
   v_old    public.route_signups;
   v_title  text;
-  v_convoy text := nullif(upper(trim(coalesce(p_convoy, ''))), '');
-  v_leader boolean := coalesce(p_leader, false) and nullif(upper(trim(coalesce(p_convoy, ''))), '') is not null;
+  v_convoy text := nullif(trim(coalesce(p_convoy, '')), '');
+  v_leader boolean := coalesce(p_leader, false) and nullif(trim(coalesce(p_convoy, '')), '') is not null;
 begin
   if not public.is_organizer() then
     return json_build_object('ok', false, 'error', 'Solo los organizadores pueden organizar convoyes.');
   end if;
-  if v_convoy is not null and v_convoy !~ '^[A-H]$' then
-    return json_build_object('ok', false, 'error', 'Los convoyes van de la A a la H.');
+  if v_convoy is not null and (v_convoy !~ '^[0-9]{1,2}$' or v_convoy::int not between 1 and 20) then
+    return json_build_object('ok', false, 'error', 'Los convoyes van del 1 al 20.');
   end if;
+  v_convoy := v_convoy::int::text;
   select id into v_user from public.profiles where lower(alias) = lower(trim(p_alias));
   select * into v_old from public.route_signups where route_id = p_route and user_id = v_user;
   if v_old.user_id is null then
@@ -2666,11 +2738,197 @@ begin
 end;
 $$;
 
+-- Organizador: pone a alguien en una plaza (también las de líder) o se la quita ('')
+create or replace function public.organizer_spot(p_route uuid, p_alias text, p_spot text)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user  uuid;
+  v_old   public.route_signups;
+  v_spot  jsonb;
+  v_owner text;
+  v_title text;
+begin
+  if not public.is_organizer() then
+    return json_build_object('ok', false, 'error', 'Solo los organizadores pueden repartir plazas.');
+  end if;
+  select id into v_user from public.profiles where lower(alias) = lower(trim(p_alias));
+  select * into v_old from public.route_signups where route_id = p_route and user_id = v_user;
+  if v_old.user_id is null then
+    return json_build_object('ok', false, 'error', 'Esa persona no está apuntada.');
+  end if;
+  if nullif(p_spot, '') is null then
+    update public.route_signups set spot = null, convoy = null, is_leader = false where route_id = p_route and user_id = v_user;
+    return json_build_object('ok', true);
+  end if;
+  v_spot := public.route_spot(p_route, p_spot);
+  if v_spot is null then
+    return json_build_object('ok', false, 'error', 'Esa plaza no existe en el punto de encuentro de esta actividad.');
+  end if;
+  select p.alias into v_owner from public.route_signups x join public.profiles p on p.id = x.user_id
+   where x.route_id = p_route and x.spot = p_spot and x.user_id <> v_user;
+  if v_owner is not null then
+    return json_build_object('ok', false, 'error', format('La plaza %s ya la tiene %s: quítasela primero.', v_spot ->> 'plaza', v_owner));
+  end if;
+  update public.route_signups
+     set spot = p_spot, convoy = v_spot ->> 'convoy', is_leader = coalesce((v_spot ->> 'leader')::boolean, false)
+   where route_id = p_route and user_id = v_user;
+  if v_old.spot is distinct from p_spot then
+    select title into v_title from public.routes where id = p_route;
+    perform public.notify(v_user, format('«%s»: tu plaza es la %s (convoy %s)%s.', v_title, v_spot ->> 'plaza', v_spot ->> 'convoy',
+                                         case when coalesce((v_spot ->> 'leader')::boolean, false) then ' y lideras el convoy' else '' end), '#pase');
+  end if;
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- Admin: puntos de encuentro (plazas pegadas desde Google Maps)
+create or replace function public.admin_layouts()
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.is_organizer() then return json_build_object('ok', false, 'error', 'Solo para organizadores.'); end if;
+  return json_build_object('ok', true, 'items', (
+    select coalesce(json_agg(json_build_object('id', l.id, 'name', l.name, 'spots', l.spots,
+             'routes', (select count(*)::int from public.routes r where r.layout_id = l.id)) order by l.name), '[]'::json)
+      from public.meeting_layouts l));
+end;
+$$;
+
+create or replace function public.admin_save_layout(p_id int, p_name text, p_spots jsonb)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_clean jsonb;
+  v_bad   int;
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 3 and 60 then
+    return json_build_object('ok', false, 'error', 'Ponle un nombre (entre 3 y 60 caracteres).');
+  end if;
+  if jsonb_typeof(p_spots) <> 'array' or jsonb_array_length(p_spots) = 0 or jsonb_array_length(p_spots) > 300 then
+    return json_build_object('ok', false, 'error', 'No se ha encontrado ninguna plaza (máximo 300).');
+  end if;
+  select count(*) into v_bad from jsonb_array_elements(p_spots) s
+   where coalesce(s ->> 'convoy', '') !~ '^[0-9]{1,2}$' or (s ->> 'convoy')::int not between 1 and 20
+      or coalesce(s ->> 'plaza', '') !~ '^[0-9A-Za-z]{1,8}$'
+      or coalesce(s ->> 'lat', '') !~ '^-?[0-9]{1,2}(\.[0-9]+)?$' or coalesce(s ->> 'lng', '') !~ '^-?[0-9]{1,3}(\.[0-9]+)?$'
+      or abs((s ->> 'lat')::numeric) > 90 or abs((s ->> 'lng')::numeric) > 180;
+  if v_bad > 0 then
+    return json_build_object('ok', false, 'error', 'Hay plazas con el convoy, el número o las coordenadas mal.');
+  end if;
+  select jsonb_agg(jsonb_build_object('id', ((s ->> 'convoy')::int)::text || '-' || (s ->> 'plaza'), 'convoy', ((s ->> 'convoy')::int)::text,
+                                      'plaza', s ->> 'plaza', 'leader', coalesce((s ->> 'leader')::boolean, false),
+                                      'lat', round((s ->> 'lat')::numeric, 8), 'lng', round((s ->> 'lng')::numeric, 8)))
+    into v_clean from jsonb_array_elements(p_spots) s;
+  if (select count(distinct x ->> 'id') from jsonb_array_elements(v_clean) x) <> jsonb_array_length(v_clean) then
+    return json_build_object('ok', false, 'error', 'Hay una plaza repetida en el mismo convoy.');
+  end if;
+  if p_id is null then
+    insert into public.meeting_layouts (name, spots) values (trim(p_name), v_clean) returning id into p_id;
+  else
+    update public.meeting_layouts set name = trim(p_name), spots = v_clean where id = p_id;
+    if not found then return json_build_object('ok', false, 'error', 'Ese punto de encuentro no existe.'); end if;
+    -- Quien tenía una plaza que ya no existe, la pierde (y se queda sin convoy)
+    update public.route_signups x set spot = null, convoy = null, is_leader = false
+      from public.routes r
+     where r.id = x.route_id and r.layout_id = p_id and x.spot is not null
+       and not exists (select 1 from jsonb_array_elements(v_clean) s where s ->> 'id' = x.spot);
+  end if;
+  return json_build_object('ok', true, 'id', p_id, 'spots', jsonb_array_length(v_clean));
+end;
+$$;
+
+create or replace function public.admin_delete_layout(p_id int)
+returns json language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  update public.route_signups x set spot = null
+    from public.routes r where r.id = x.route_id and r.layout_id = p_id;
+  delete from public.meeting_layouts where id = p_id;
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- Actividades: ahora también con su punto de encuentro (y la XP en la lista del panel)
+create or replace function public.admin_activities()
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.is_organizer() then return json_build_object('ok', false, 'error', 'Solo para organizadores.'); end if;
+  return json_build_object('ok', true, 'items', (
+    select coalesce(json_agg(json_build_object('id', r.id, 'title', r.title, 'kind', r.kind, 'date', r.date, 'counts', r.counts, 'xp', r.xp,
+             'opens', r.checkin_opens, 'closes', r.checkin_closes, 'layout_id', r.layout_id,
+             'attendees', (select count(*) from public.checkins c where c.route_id = r.id),
+             'signups', (select count(*) from public.route_signups x where x.route_id = r.id)) order by r.date desc), '[]'::json)
+      from public.routes r join public.seasons s on s.id = r.season_id and s.is_active));
+end;
+$$;
+
+create or replace function public.admin_save_activity(p jsonb)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_id     uuid := nullif(p ->> 'id', '')::uuid;
+  v_title  text := trim(coalesce(p ->> 'title', ''));
+  v_kind   text := coalesce(nullif(p ->> 'kind', ''), 'ruta');
+  v_xp     int;
+  v_layout int;
+  v_old    int;
+  v_date   date;
+  v_opens  timestamptz;
+  v_closes timestamptz;
+  v_season int := (select id from public.seasons where is_active limit 1);
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if v_season is null then return json_build_object('ok', false, 'error', 'No hay ninguna temporada activa.'); end if;
+  begin
+    v_date := (p ->> 'date')::date;
+    v_opens := (p ->> 'opens')::timestamptz;
+    v_closes := (p ->> 'closes')::timestamptz;
+    v_xp := coalesce(nullif(p ->> 'xp', '')::int, 100);
+    v_layout := nullif(p ->> 'layout_id', '')::int;
+  exception when others then
+    return json_build_object('ok', false, 'error', 'Revisa la fecha, las horas del check-in y la XP.');
+  end;
+  if char_length(v_title) not between 3 and 80 then return json_build_object('ok', false, 'error', 'El nombre tiene que tener entre 3 y 80 caracteres.'); end if;
+  if v_kind not in ('ruta', 'quedada', 'evento', 'benefico', 'exposicion', 'solidaria', 'otro') then return json_build_object('ok', false, 'error', 'Tipo de actividad no válido.'); end if;
+  if v_xp not between 0 and 1000 then return json_build_object('ok', false, 'error', 'La XP tiene que estar entre 0 y 1000.'); end if;
+  if v_date is null or v_opens is null or v_closes is null or v_closes <= v_opens then
+    return json_build_object('ok', false, 'error', 'El check-in tiene que cerrarse después de abrirse.');
+  end if;
+  if v_layout is not null and not exists (select 1 from public.meeting_layouts where id = v_layout) then
+    return json_build_object('ok', false, 'error', 'Ese punto de encuentro no existe.');
+  end if;
+  if v_id is null then
+    insert into public.routes (season_id, title, kind, date, points, xp, counts, checkin_opens, checkin_closes, layout_id)
+    values (v_season, v_title, v_kind, v_date, 0, v_xp, v_xp > 0, v_opens, v_closes, v_layout)
+    returning id into v_id;
+  else
+    select layout_id into v_old from public.routes where id = v_id;
+    update public.routes set title = v_title, kind = v_kind, date = v_date, xp = v_xp, counts = v_xp > 0,
+           checkin_opens = v_opens, checkin_closes = v_closes, layout_id = v_layout
+     where id = v_id;
+    if not found then return json_build_object('ok', false, 'error', 'Esa actividad no existe.'); end if;
+    -- Si cambia el punto de encuentro, las plazas elegidas ya no valen
+    if v_old is distinct from v_layout then
+      update public.route_signups set spot = null, convoy = case when spot is not null then null else convoy end,
+             is_leader = case when spot is not null then false else is_leader end
+       where route_id = v_id;
+    end if;
+  end if;
+  return json_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
 do $$
 declare f text;
 begin
-  foreach f in array array['route_signup(uuid, uuid, text, text)', 'route_unsignup(uuid)', 'route_people(uuid)',
-                           'organizer_convoy(uuid, text, text, boolean)']
+  foreach f in array array['route_signup(uuid, uuid, text, text, text)', 'route_unsignup(uuid)', 'route_people(uuid)',
+                           'organizer_convoy(uuid, text, text, boolean)', 'organizer_spot(uuid, text, text)',
+                           'admin_layouts()', 'admin_save_layout(int, text, jsonb)', 'admin_delete_layout(int)',
+                           'admin_activities()', 'admin_save_activity(jsonb)']
   loop
     execute format('revoke all on function public.%s from public', f);
     execute format('grant execute on function public.%s to authenticated', f);
@@ -2678,8 +2936,36 @@ begin
 end $$;
 revoke all on function public.signup_car(uuid, text) from public;
 revoke all on function public.signup_open(uuid) from public;
+revoke all on function public.route_spot(uuid, text) from public;
 revoke all on function public.routes_signups() from public;
 grant execute on function public.routes_signups() to anon, authenticated;
+
+-- El aparcamiento de salida de los convoyes (las plazas que pasó Moche), listo para usar
+do $$
+begin
+  if not exists (select 1 from private.migrations where name = 'plazas-salida') then
+    insert into public.meeting_layouts (name, spots)
+    select 'Parking de salida (7 convoyes)', jsonb_agg(jsonb_build_object('id', v.c || '-' || v.p, 'convoy', v.c::text, 'plaza', v.p,
+             'leader', v.l, 'lat', v.lat, 'lng', v.lng) order by v.c, v.l desc, v.n)
+      from (values
+        (1, '101', true, 36.8395607, -2.4332350, 1), (1, '99', false, 36.8395414, -2.4332336, 2), (1, '97', false, 36.8395229, -2.4332400, 3),
+        (1, '95', false, 36.8394987, -2.4332373, 4), (1, '93', false, 36.8394767, -2.4332246, 5),
+        (2, '89', true, 36.8394311, -2.4332206, 1), (2, '87', false, 36.8394110, -2.4332229, 2), (2, '85', false, 36.8393863, -2.4332192, 3),
+        (2, '83', false, 36.8393635, -2.4332182, 4), (2, '81', false, 36.8393388, -2.4332145, 5),
+        (3, '102', true, 36.8395607, -2.4332990, 1), (3, '100', false, 36.8395411, -2.4332967, 2), (3, '98', false, 36.8395180, -2.4332930, 3),
+        (3, '96', false, 36.8394952, -2.4332869, 4), (3, '94', false, 36.8394705, -2.4332869, 5),
+        (4, '90', true, 36.83942750, -2.43328403, 1), (4, '88', false, 36.83940619, -2.43327894, 2), (4, '86', false, 36.83938365, -2.43327894, 3),
+        (4, '84', false, 36.83936165, -2.43327491, 4), (4, '82', false, 36.83933911, -2.43327424, 5),
+        (5, '97', true, 36.83955374, -2.43341903, 1), (5, '95', false, 36.83952959, -2.43341903, 2), (5, '93', false, 36.83950866, -2.43341567, 3),
+        (5, '91', false, 36.83948719, -2.43341165, 4), (5, '89', false, 36.83946250, -2.43340830, 5),
+        (6, '85', true, 36.83942225, -2.43340494, 1), (6, '83', false, 36.83939972, -2.43340427, 2), (6, '81', false, 36.83937557, -2.43340092, 3),
+        (6, '79', false, 36.83935249, -2.43339690, 4), (6, '77', false, 36.83933049, -2.43339489, 5),
+        (7, '98', true, 36.83954889, -2.43347578, 1), (7, '96', false, 36.83952689, -2.43347310, 2), (7, '94', false, 36.83950435, -2.43346908, 3),
+        (7, '92', false, 36.83948181, -2.43346707, 4), (7, '90', false, 36.83946142, -2.43346573, 5)
+      ) as v(c, p, l, lat, lng, n);
+    insert into private.migrations (name) values ('plazas-salida');
+  end if;
+end $$;
 
 -- La camiseta de la Temporada 1 como imagen del nivel 20 (fotos de la propia web)
 do $$

@@ -130,8 +130,8 @@ export class PassService {
   }
 
   /** Apuntarme a una actividad (o cambiar coche y nota). */
-  async signupRoute(routeId: string, car: { id: string | null; text: string | null }, note: string) {
-    const r = await this.call<{ new: boolean; count: number }>('route_signup', { p_route: routeId, p_car: car.id, p_car_text: car.text, p_note: note });
+  async signupRoute(routeId: string, car: { id: string | null; text: string | null }, note: string, spot: string | null = null) {
+    const r = await this.call<{ new: boolean; count: number }>('route_signup', { p_route: routeId, p_car: car.id, p_car_text: car.text, p_note: note, p_spot: spot });
     if (r.ok) await this.refreshSignups();
     return r;
   }
@@ -145,6 +145,11 @@ export class PassService {
   /** Quién va a una actividad (solo con sesión). */
   routePeople(routeId: string) {
     return this.call<RoutePeople>('route_people', { p_route: routeId });
+  }
+
+  /** Organizadores: pone a alguien en una plaza ('' = sin plaza). */
+  setSpot(routeId: string, alias: string, spot: string) {
+    return this.call('organizer_spot', { p_route: routeId, p_alias: alias, p_spot: spot });
   }
 
   /** Organizadores: mete a alguien en un convoy (null = sin convoy) y marca si lo lidera. */

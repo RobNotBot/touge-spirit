@@ -44,3 +44,6 @@
 .wide-row { flex-basis: 100%; }
 .file-btn { position: relative; cursor: pointer; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.adm__spots { width: 100%; min-height: 12rem; padding: 0.7rem; font-family: var(--font-tech); font-size: 0.8rem; line-height: 1.5; color: var(--text); background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius); resize: vertical; }
+.adm__err { color: var(--amber); }

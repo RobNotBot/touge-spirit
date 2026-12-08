@@ -1,19 +1,27 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { KIND_LABEL } from '../../pass.config';
-import type { PassRoute, RoutePeople, RoutePerson } from '../../services/pass-api';
+import type { PassRoute, RoutePeople, RoutePerson, Spot } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
+import { convoyColor } from '../../utils/spots';
 import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 
-const CONVOYS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+/** Convoyes cuando la actividad no tiene plazas (los arma el organizador a mano). */
+const CONVOYS = ['1', '2', '3', '4', '5', '6', '7', '8'];
 const dayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+/** Tamaño de cada plaza en el mapa, en metros (largo × ancho de un coche aparcado). */
+const SPOT_W = 4.4;
+const SPOT_H = 2;
+const PAD = 3;
+const SCALE = 10; // unidades del SVG por metro
 
 interface Msg { ok: boolean; text: string }
+interface MapSpot extends Spot { x: number; y: number; who: RoutePerson | null }
 
 /**
- * Ficha de una actividad: apuntarse (con qué coche y una nota), quién va y
- * los convoyes. Los organizadores reparten a la gente en convoyes y marcan
- * quién lidera cada uno; pueden copiar la lista para el grupo de WhatsApp.
+ * Ficha de una actividad: apuntarse (con qué coche, una nota y, si hay punto
+ * de encuentro, la plaza en el mapa), quién va y los convoyes. Los
+ * organizadores reparten plazas o convoyes y copian la lista para WhatsApp.
  */
 @Component({
   selector: 'app-route-sheet',
@@ -30,8 +38,10 @@ export class RouteSheet {
   protected readonly pass = inject(PassService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  protected readonly convoys = CONVOYS;
   protected readonly kindLabel = KIND_LABEL;
+  protected readonly color = convoyColor;
+  protected readonly spotW = SPOT_W * SCALE;
+  protected readonly spotH = SPOT_H * SCALE;
   protected readonly data = signal<RoutePeople | null>(null);
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
@@ -40,6 +50,8 @@ export class RouteSheet {
   protected readonly carChoice = signal('');
   protected readonly carText = signal('');
   protected readonly note = signal('');
+  /** Plaza elegida en el mapa ("1-99") o null. */
+  protected readonly spotChoice = signal<string | null>(null);
 
   protected readonly summary = computed(() => this.pass.signups().find((s) => s.id === this.route()?.id) ?? null);
   protected readonly day = computed(() => {
@@ -47,15 +59,43 @@ export class RouteSheet {
     return r ? dayFmt.format(new Date(`${r.date}T12:00:00`)) : '';
   });
   protected readonly myCars = computed(() => this.pass.myCars().filter((c) => c.status !== 'rechazado'));
+  protected readonly layout = computed(() => this.data()?.layout ?? null);
+  protected readonly isOrganizer = computed(() => !!this.data()?.organizer);
+  /** Convoyes posibles: los del punto de encuentro o 1-8. */
+  protected readonly convoys = computed(() => {
+    const l = this.layout();
+    return l ? [...new Set(l.spots.map((s) => s.convoy))].sort((a, b) => +a - +b) : CONVOYS;
+  });
+  /** Las plazas colocadas según sus coordenadas (norte arriba), con quién la tiene. */
+  protected readonly map = computed(() => {
+    const l = this.layout();
+    if (!l?.spots.length) return null;
+    const lat0 = l.spots.reduce((a, s) => a + s.lat, 0) / l.spots.length;
+    const kx = Math.cos((lat0 * Math.PI) / 180) * 111_320;
+    const ky = 110_540;
+    const minLng = Math.min(...l.spots.map((s) => s.lng));
+    const maxLat = Math.max(...l.spots.map((s) => s.lat));
+    const byspot = new Map((this.data()?.people ?? []).filter((p) => p.spot).map((p) => [p.spot!, p]));
+    const spots: MapSpot[] = l.spots.map((s) => ({
+      ...s,
+      x: ((s.lng - minLng) * kx + PAD) * SCALE,
+      y: ((maxLat - s.lat) * ky + PAD) * SCALE,
+      who: byspot.get(s.id) ?? null,
+    }));
+    const w = Math.max(...spots.map((s) => s.x)) + PAD * SCALE;
+    const h = Math.max(...spots.map((s) => s.y)) + PAD * SCALE;
+    return { spots, viewBox: `${-SPOT_W * SCALE / 2} ${-SPOT_H * SCALE} ${w + SPOT_W * SCALE} ${h + SPOT_H * SCALE * 2}` };
+  });
+  protected readonly chosen = computed(() => this.layout()?.spots.find((s) => s.id === this.spotChoice()) ?? null);
   /** Gente agrupada: un bloque por convoy con gente y, al final, quien aún no tiene convoy. */
   protected readonly groups = computed(() => {
     const people = this.data()?.people ?? [];
-    const groups = CONVOYS.map((c) => ({ convoy: c as string | null, people: people.filter((p) => p.convoy === c) })).filter((g) => g.people.length);
+    const order = [...new Set([...this.convoys(), ...people.map((p) => p.convoy).filter((c): c is string => !!c)])];
+    const groups = order.map((c) => ({ convoy: c as string | null, people: people.filter((p) => p.convoy === c) })).filter((g) => g.people.length);
     const loose = people.filter((p) => !p.convoy);
     if (loose.length) groups.push({ convoy: null, people: loose });
     return groups;
   });
-  protected readonly isOrganizer = computed(() => !!this.data()?.organizer);
 
   constructor() {
     effect(() => {
@@ -92,7 +132,38 @@ export class RouteSheet {
       this.carChoice.set(me?.car_id ?? (me?.car_text ? 'otro' : cars.length === 1 ? cars[0].id : ''));
       this.carText.set(me?.car_text ?? '');
       this.note.set(me?.note ?? '');
+      this.spotChoice.set(me?.spot ?? null);
     }
+  }
+
+  /** ¿Puedo elegir esta plaza? (libre o la mía; las de líder, solo organizadores). */
+  protected canPick(s: MapSpot) {
+    if (!this.data()?.open) return false;
+    if (s.who && !s.who.is_me) return false;
+    return !s.leader || this.isOrganizer() || !!s.who?.is_me;
+  }
+
+  protected pick(s: MapSpot) {
+    if (!this.canPick(s)) return;
+    this.spotChoice.set(this.spotChoice() === s.id && !s.who?.is_me ? null : s.id);
+  }
+
+  protected spotTitle(s: MapSpot) {
+    const base = `Plaza ${s.plaza} · convoy ${s.convoy}${s.leader ? ' · líder' : ''}`;
+    if (s.who) return `${base} · ${s.who.alias}${s.who.car ? ` (${s.who.car})` : ''}`;
+    return s.leader && !this.isOrganizer() ? `${base} · la asigna un organizador` : `${base} · libre`;
+  }
+
+  protected short(alias: string) {
+    return alias.length > 10 ? `${alias.slice(0, 9)}…` : alias;
+  }
+
+  protected mapsLink(s: Spot) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
+  }
+
+  protected plazaOf(spotId: string | null) {
+    return this.layout()?.spots.find((s) => s.id === spotId) ?? null;
   }
 
   protected async signup() {
@@ -101,12 +172,15 @@ export class RouteSheet {
     const choice = this.carChoice();
     const car = choice === 'otro' ? { id: null, text: this.carText().trim() || null } : { id: choice || null, text: null };
     this.busy.set(true);
-    const res = await this.pass.signupRoute(r.id, car, this.note().trim());
+    const res = await this.pass.signupRoute(r.id, car, this.note().trim(), this.layout() ? (this.spotChoice() ?? '') : null);
     this.busy.set(false);
+    const spot = this.chosen();
     this.msg.set(res.ok
-      ? { ok: true, text: res.new ? '¡Apuntado! El organizador te dirá en qué convoy vas.' : 'Cambios guardados.' }
+      ? { ok: true, text: res.new
+          ? spot ? `¡Apuntado! Tu plaza es la ${spot.plaza} (convoy ${spot.convoy}).` : '¡Apuntado! El organizador te dirá en qué convoy vas.'
+          : 'Cambios guardados.' }
       : { ok: false, text: res.error });
-    if (res.ok) await this.load();
+    await this.load(!res.ok);
   }
 
   protected async unsignup() {
@@ -134,18 +208,39 @@ export class RouteSheet {
     void this.setConvoy(p, v, v === p.convoy && p.leader);
   }
 
-  /** Reparte en convoyes de N coches, por orden de inscripción, a quien aún no tenga. */
-  protected async autoFill(size: number) {
+  protected async onSpot(p: RoutePerson, e: Event) {
+    const r = this.route();
+    if (!r) return;
+    this.busy.set(true);
+    const res = await this.pass.setSpot(r.id, p.alias, (e.target as HTMLSelectElement).value);
+    this.busy.set(false);
+    if (!res.ok) this.msg.set({ ok: false, text: res.error });
+    await Promise.all([this.load(p.is_me), this.pass.refreshSignups()]);
+  }
+
+  /** Reparte a quien no tenga: en plazas libres (no de líder) o en convoyes de 5. */
+  protected async autoFill() {
     const r = this.route();
     const d = this.data();
     if (!r || !d) return;
-    const counts = new Map(CONVOYS.map((c) => [c, d.people.filter((p) => p.convoy === c).length]));
     this.busy.set(true);
-    for (const p of d.people.filter((x) => !x.convoy)) {
-      const c = CONVOYS.find((k) => (counts.get(k) ?? 0) < size);
-      if (!c) break;
-      counts.set(c, (counts.get(c) ?? 0) + 1);
-      await this.pass.setConvoy(r.id, p.alias, c, false);
+    const l = this.layout();
+    if (l) {
+      const taken = new Set(d.people.map((p) => p.spot).filter(Boolean));
+      const free = l.spots.filter((s) => !s.leader && !taken.has(s.id));
+      for (const p of d.people.filter((x) => !x.spot)) {
+        const s = free.shift();
+        if (!s) break;
+        await this.pass.setSpot(r.id, p.alias, s.id);
+      }
+    } else {
+      const counts = new Map(CONVOYS.map((c) => [c, d.people.filter((p) => p.convoy === c).length]));
+      for (const p of d.people.filter((x) => !x.convoy)) {
+        const c = CONVOYS.find((k) => (counts.get(k) ?? 0) < 5);
+        if (!c) break;
+        counts.set(c, (counts.get(c) ?? 0) + 1);
+        await this.pass.setConvoy(r.id, p.alias, c, false);
+      }
     }
     this.busy.set(false);
     await Promise.all([this.load(), this.pass.refreshSignups()]);
@@ -155,13 +250,18 @@ export class RouteSheet {
   protected async copyForWhatsapp() {
     const r = this.route();
     if (!r) return;
-    const lines = [`🏁 *${r.title.toUpperCase()}* · ${this.day()}`, ''];
+    const lines = [`🏁 *${r.title.toUpperCase()}* · ${this.day()}`];
+    if (this.layout()) lines.push(`📍 ${this.layout()!.name}`);
+    lines.push('');
     for (const g of this.groups()) {
       lines.push(g.convoy ? `🚗 *Convoy ${g.convoy}*` : '⏳ *Sin convoy todavía*');
-      for (const p of g.people) lines.push(`${p.leader ? '⭐' : '•'} ${p.alias}${p.leader ? ' (líder)' : ''}${p.car ? ` · ${p.car}` : ''}`);
+      for (const p of g.people) {
+        const plaza = this.plazaOf(p.spot)?.plaza;
+        lines.push(`${p.leader ? '⭐' : '•'} ${p.alias}${p.leader ? ' (líder)' : ''}${plaza ? ` · plaza ${plaza}` : ''}${p.car ? ` · ${p.car}` : ''}`);
+      }
       lines.push('');
     }
-    lines.push(`Apúntate en la web: ${location.origin}/#pase`);
+    lines.push(`Apúntate y elige plaza en la web: ${location.origin}/#pase`);
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       this.msg.set({ ok: true, text: 'Convoyes copiados: pégalos en el grupo.' });

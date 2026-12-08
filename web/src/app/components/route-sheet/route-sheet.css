@@ -55,3 +55,37 @@
   .rs__group li { grid-template-columns: auto minmax(0, 1fr); }
   .rs__org { grid-column: 2; }
 }
+
+/* Mapa de plazas (dibujado con las coordenadas; el norte arriba) */
+.rs { width: min(720px, calc(100vw - 1.5rem)); }
+.rs__map { display: grid; gap: 0.6rem; padding: 0.9rem; background: #08080b; border: 1px solid var(--line-2); border-radius: var(--radius); }
+.rs__map-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.rs__map-head .eyebrow { margin: 0; }
+.rs__legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; font-family: var(--font-tech); font-size: 0.66rem; color: var(--muted); }
+.rs__legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.rs__legend span::before { content: ''; width: 0.7rem; height: 0.7rem; border-radius: 2px; background: var(--c); }
+.rs__svg { width: 100%; height: auto; max-height: 60vh; background:
+  repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 40px), #111116; border-radius: 4px; }
+.rs__spot rect { fill: color-mix(in srgb, var(--c) 14%, #15151b); stroke: var(--c); stroke-width: 1.5; }
+.rs__spot text { font-family: var(--font-tech); font-weight: 700; dominant-baseline: middle; pointer-events: none; }
+.rs__spot-num { font-size: 7.5px; fill: #fff; text-anchor: middle; }
+.rs__spot-who { font-size: 5.6px; font-weight: 600 !important; fill: #fff; text-anchor: middle; }
+.rs__spot.is-leader rect { stroke-dasharray: 3 2; stroke-width: 2; }
+.rs__spot.is-taken rect { fill: var(--c); }
+.rs__spot.is-taken text { fill: #0b0b0e; }
+.rs__spot.is-me rect { fill: #f4c14f; stroke: #fff; stroke-width: 2.5; }
+.rs__spot.is-me text { fill: #1d1300; }
+.rs__spot.is-pickable { cursor: pointer; }
+.rs__spot.is-pickable:hover rect, .rs__spot.is-pickable:focus-visible rect { stroke: #fff; stroke-width: 2.5; }
+.rs__spot:focus { outline: none; }
+.rs__spot.is-chosen rect { fill: #fff; stroke: #fff; stroke-width: 3; }
+.rs__spot.is-chosen text { fill: #0b0b0e; }
+.rs__map-help { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.rs__map-help a { color: var(--accent-hi); }
+.rs__map-help .icon { font-size: 0.7em; }
+.rs__hint { color: var(--dim); font-size: 0.78rem; }
+.rs__group { border-left-color: var(--c, #e0393e); }
+.rs__spot.is-me.is-chosen rect { fill: #f4c14f; stroke: #fff; stroke-width: 3; }
+.rs__spot.is-me.is-chosen text { fill: #1d1300; }
+.rs__map-scroll { overflow: auto; max-height: 62vh; border-radius: 4px; overscroll-behavior: contain; }
+.rs__map-scroll .rs__svg { display: block; min-width: 520px; max-height: none; }
