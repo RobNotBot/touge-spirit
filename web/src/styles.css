@@ -3354,3 +3354,18 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   .ranking__tabs button { padding: 0.45rem 0.3rem; font-size: 0.64rem; letter-spacing: 0.02em; }
   .ranking__tabs button .icon { display: none; }
 }
+
+/* Avisos en móvil y tablet (sin menú arriba la campana queda a la izquierda y el panel
+   se salía de la pantalla): panel fijo debajo de la barra, a lo ancho en el móvil */
+@media (max-width: 960px) {
+  .bell__panel {
+    position: fixed;
+    top: calc(var(--nav-h) + 0.3rem);
+    left: auto;
+    right: 0.75rem;
+    width: min(420px, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - var(--nav-h) - 1.2rem);
+    overscroll-behavior: contain;
+  }
+  .bell__panel li { font-size: 0.9rem; overflow-wrap: anywhere; }
+}

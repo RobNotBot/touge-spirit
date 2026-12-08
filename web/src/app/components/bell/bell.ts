@@ -33,17 +33,19 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
       }
     }
   `,
-  host: { class: 'bell', '(document:keydown.escape)': 'open.set(false)', '(document:click)': 'outside($event)' },
+  host: { class: 'bell', '(document:keydown.escape)': 'open.set(false)', '(document:click)': 'outside($event)', '(window:scroll)': 'onScroll()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Bell {
   protected readonly pass = inject(PassService);
   private readonly host = inject(ElementRef<HTMLElement>);
   protected readonly open = signal(false);
+  private openedAt = 0;
 
   protected async toggle() {
     const next = !this.open();
     this.open.set(next);
+    this.openedAt = scrollY;
     if (next) {
       await this.pass.refreshNotices();
       void this.pass.readNotices();
@@ -52,6 +54,11 @@ export class Bell {
 
   protected outside(e: MouseEvent) {
     if (this.open() && !this.host.nativeElement.contains(e.target as Node)) this.open.set(false);
+  }
+
+  /** Si se desplaza la página, la barra se esconde: el panel se cierra con ella. */
+  protected onScroll() {
+    if (this.open() && Math.abs(scrollY - this.openedAt) > 60) this.open.set(false);
   }
 
   protected when(iso: string) {
