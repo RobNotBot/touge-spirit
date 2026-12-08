@@ -13,9 +13,9 @@ const toInput = (r: Row): CarInput => ({
 });
 
 /** Almacenes de archivos según el prefijo del src. */
-const BUCKETS: Record<string, string> = { u: 'garage', r: 'reviews', w: 'workshops' };
-export type UploadKind = 'garage' | 'reviews' | 'workshops';
-const PREFIX: Record<UploadKind, string> = { garage: 'u', reviews: 'r', workshops: 'w' };
+const BUCKETS: Record<string, string> = { u: 'garage', r: 'reviews', w: 'workshops', c: 'claims', p: 'rewards' };
+export type UploadKind = 'garage' | 'reviews' | 'workshops' | 'claims' | 'rewards';
+const PREFIX: Record<UploadKind, string> = { garage: 'u', reviews: 'r', workshops: 'w', claims: 'c', rewards: 'p' };
 const isVideo = (path: string) => /\.(mp4|webm|mov)$/.test(path);
 
 /** Todo lo que la web pide a la base de datos de las cuentas. */
@@ -44,7 +44,7 @@ export class PassApi {
     if (!p.ok) throw new Error(p.error);
     return p as MyProfile;
   }
-  setProfile(changes: { avatar?: CarPhoto | null; title?: string | null; is_public?: boolean }) {
+  setProfile(changes: { avatar?: CarPhoto | null; title?: string | null; frame?: string | null; is_public?: boolean }) {
     return this.t.rpc<Ok>('set_profile', { p_changes: changes });
   }
   async leaderboard(limit: number) { return (await this.t.rpc<RankRow[]>('leaderboard', { p_limit: limit })) ?? []; }

@@ -123,10 +123,10 @@ await validate(C, R1, null, 'Rob');
 ok(JSON.stringify((await as(C, `select public.organizer_find('gho') as r`)).rows[0].r) === '["Ghosty"]', 'buscar miembros por apodo (organizadores)');
 ok(JSON.stringify((await as(B, `select public.organizer_find('gho') as r`)).rows[0].r) === '[]', 'un miembro normal no puede buscar la lista de miembros');
 
-// --- Ranking y perfil (niveles: 1 actividad = 1 nivel)
+// --- Ranking y perfil (experiencia: 100 XP por actividad y por nivel)
 let lb = (await as(null, 'select * from public.leaderboard(10)')).rows;
-ok(lb.length === 3 && lb[0].alias === 'Ghosty' && lb[0].level === 2 && lb.some((x) => x.alias === 'Rob' && x.level === 1), `ranking por nivel: ${lb.map((x) => `${x.alias} nv${x.level}`).join(' · ')}`);
-ok(lb[0].title === 'Rookie', `el ranking muestra el título del nivel: ${lb[0].title}`);
+ok(lb.length === 3 && lb[0].alias === 'Ghosty' && lb[0].level === 2 && lb[0].xp === 200 && lb.some((x) => x.alias === 'Rob' && x.level === 1), `ranking por experiencia: ${lb.map((x) => `${x.alias} ${x.xp} XP nv${x.level}`).join(' · ')}`);
+ok(lb[0].title === null, 'sin títulos reclamados, el ranking no muestra título');
 await as(B, `select public.set_profile('{"is_public": false}'::jsonb)`);
 lb = (await as(null, 'select * from public.leaderboard(10)')).rows;
 ok(lb.length === 2 && !lb.some((x) => x.alias === 'Rob'), 'quien se oculta desaparece del ranking público');
@@ -134,8 +134,9 @@ lb = (await as(B, 'select * from public.leaderboard(10)')).rows;
 ok(lb.some((x) => x.alias === 'Rob' && x.is_me), 'pero se sigue viendo a sí mismo, marcado como "yo"');
 const prof = async (u) => (await as(u, 'select public.my_profile() as p')).rows[0].p;
 let me = await prof(A);
-ok(me.ok && me.level === 2 && me.activities === 2 && me.history.length === 2, `mi perfil: nivel ${me.level}, ${me.history.length} actividades`);
-ok(JSON.stringify(me.titles) === '["Novato","Rookie"]' && me.title === 'Rookie', `títulos desbloqueados: ${me.titles.join(', ')}`);
+ok(me.ok && me.level === 2 && me.xp === 200 && me.next_at === 300 && me.activities === 2 && me.history.length === 2, `mi perfil: ${me.xp} XP, nivel ${me.level}, siguiente a ${me.next_at} XP`);
+ok(me.track.length === 25 && me.track[0].free.state === 'available' && me.track[2].free.state === 'locked', 'el pase muestra 25 niveles: los alcanzados, disponibles para reclamar');
+ok(me.inventory.titles.length === 0 && me.title === null, 'sin reclamar no hay títulos en el perfil');
 const empty = await prof(D);
 ok(empty.level === 0 && empty.history.length === 0, 'perfil sin actividades: nivel 0');
 ok(await fails(null, 'select public.my_profile()'), 'anónimo NO tiene perfil');
@@ -282,35 +283,54 @@ ok((await db.query(`select count(*)::int n from storage.objects where name = '${
 void up;
 ok((await db.query(`select public, allowed_mime_types from storage.buckets where id = 'garage'`)).rows[0]?.public === true, 'bucket "garage" creado (público, WebP o JPEG)');
 
-// --- Temporadas: niveles, misiones, foto, premium, recompensas y colaboradores
+// --- Temporadas (pase v2): XP, 25 niveles, sobrepase, reclamar recompensas, misiones y colaboradores
 const info = (await as(null, 'select public.season_info() as i')).rows[0].i;
-ok(info.season.name === 'Temporada 1' && info.season.levels === 20 && info.season.starts_on === '2026-12-01' && info.season.ends_on === '2027-06-30',
-  `temporada 1: ${info.season.starts_on} → ${info.season.ends_on}, ${info.season.levels} niveles`);
-ok(info.levels.length === 20 && info.levels[4].premium === 'Pegatina exclusiva' && info.levels[19].premium === 'Camiseta exclusiva de temporada', '20 niveles con recompensas premium en el 5, 10, 15 y 20');
-ok(info.missions.length >= 6 && info.routes.length === 3, `misiones (${info.missions.length}) y actividades (${info.routes.length}) públicas`);
-for (const t of ['season_passes', 'contributions', 'treasury', 'mission_grants', 'reward_deliveries'])
+ok(info.season.name === 'Temporada 1' && info.season.levels === 25 && info.season.main_levels === 20 && info.season.starts_on === '2026-12-01' && info.season.ends_on === '2027-06-30',
+  `temporada 1: ${info.season.starts_on} → ${info.season.ends_on}, ${info.season.main_levels} niveles + sobrepase hasta ${info.season.levels}`);
+ok(info.levels.length === 25 && info.levels.every((l) => l.xp === 100) && info.levels[24].cum === 2500, '25 niveles de 100 XP (2.500 XP en total)');
+ok(info.levels[4].premium.name === 'Ambientador' && info.levels[9].premium.name === 'Pegatina premium' && info.levels[14].premium.name === 'Llavero exclusivo'
+  && info.levels[19].premium.name === 'Reconocimiento de temporada 1' && info.levels.filter((l) => l.premium).length === 4, 'premium en los niveles 5, 10, 15 y 20');
+ok(info.levels.slice(20).every((l) => l.overpass && l.free.type === 'titulo' && !l.premium) && !info.levels[19].overpass, 'sobrepase: niveles 21-25, solo títulos');
+ok(info.levels.filter((l) => l.free).length === 25 && info.levels[6].free.photo, '25 recompensas gratis; el sticker personalizado (nivel 7) pide foto');
+ok(info.missions.length >= 7 && info.routes.length === 3 && info.routes.every((r) => r.xp === 100), `misiones (${info.missions.length}) y actividades con su XP`);
+for (const t of ['season_passes', 'contributions', 'treasury', 'mission_grants', 'reward_claims', 'mission_claims', 'xp_adjustments'])
   ok(await fails(A, `select * from public.${t}`), `nadie lee ${t} directamente`);
-await as(A, `select public.set_profile('{"title": "Novato"}'::jsonb)`);
-ok((await prof(A)).title === 'Novato', 'puedo elegir un título desbloqueado');
-await as(A, `select public.set_profile('{"title": "Leyenda del puerto"}'::jsonb)`);
-ok((await prof(A)).title === 'Rookie', 'un título no desbloqueado no se muestra (sale el de mi nivel)');
+const claimR = async (u, level, track = 'free', ph = null) => call0(u, 'public.claim_reward($1, $2, $3)', [level, track, ph ? JSON.stringify(ph) : null]);
+const call0 = async (user, sql, params = []) => (await as(user, `select ${sql} as r`, params)).rows[0].r;
+r = await claimR(A, 3);
+ok(!r.ok && /llegado/.test(r.error), 'no se reclama un nivel que no has alcanzado');
+r = await claimR(A, 2);
+me = await prof(A);
+ok(r.ok && r.digital && me.track[1].free.state === 'done' && JSON.stringify(me.inventory.titles) === '["Novato"]' && me.title === 'Novato', 'reclamar «Título: Novato» lo añade al perfil');
+ok(!(await claimR(A, 2)).ok, 'no se reclama dos veces');
+r = await claimR(A, 1);
+me = await prof(A);
+ok(r.ok && !r.digital && me.track[0].free.state === 'pending', 'una bolsita de chuches (objeto) queda pendiente de entrega');
+let notes = (await as(D, 'select public.my_notifications() as n')).rows[0].n;
+ok(notes.some((n) => /ha reclamado «Bolsita de chuches»/.test(n.text)), 'aviso a los admins para que la entreguen');
+await as(A, `select public.set_profile('{"title": "Copiloto"}'::jsonb)`);
+ok((await prof(A)).title === 'Novato', 'un título que no tienes no se puede mostrar');
 me = await prof(A);
 ok(me.streak.current === 2 && me.streak.best === 2, `racha: se perdió la ruta pasada y luego fue a 2 seguidas → actual ${me.streak.current}, mejor ${me.streak.best}`);
 const mis = (code) => me.missions.find((m) => m.code === code);
-ok(mis('veterano').progress === 2 && !mis('veterano').done, 'misión Veterano: 2/10');
+ok(mis('veterano').progress === 2 && !mis('veterano').done && mis('veterano').state === 'locked', 'misión Veterano: 2/10, recompensa bloqueada');
 await db.exec(`insert into public.mission_grants (mission_id, user_id, season_id) select id, '${A}', 1 from public.missions where code = 'lider'`);
 me = await prof(A);
-ok(mis('lider').done, 'misión manual (Líder) concedida por un admin');
-// Actividad que no cuenta para el pase
-await db.exec(`insert into public.routes (season_id, title, kind, date, points, counts, checkin_opens, checkin_closes) values
-  (1, 'Charla mecánica', 'otro', current_date, 0, false, now() - interval '1 hour', now() + interval '1 hour'),
-  (1, 'Recogida solidaria', 'solidaria', current_date, 0, true, now() - interval '1 hour', now() + interval '1 hour')`);
+ok(mis('lider').done && mis('lider').state === 'available', 'misión especial (Líder) marcada por un organizador: recompensa disponible');
+r = await call0(A, `public.claim_mission('lider')`);
+me = await prof(A);
+ok(r.ok && mis('lider').state === 'done' && me.inventory.badges.some((b) => b.name === 'Insignia Líder'), 'reclamar la misión añade la insignia al perfil');
+ok(!(await call0(A, `public.claim_mission('veterano')`)).ok, 'una misión sin completar no se reclama');
+// Actividad que no suma y media actividad (50 XP)
+await db.exec(`insert into public.routes (season_id, title, kind, date, points, xp, counts, checkin_opens, checkin_closes) values
+  (1, 'Charla mecánica', 'otro', current_date, 0, 0, false, now() - interval '1 hour', now() + interval '1 hour'),
+  (1, 'Recogida solidaria', 'solidaria', current_date, 0, 50, true, now() - interval '1 hour', now() + interval '1 hour')`);
 await validate(C, await routeId('Charla mecánica'), await token(A));
 me = await prof(A);
-ok(me.level === 2 && me.history.length === 3, 'una actividad con counts = false sale en el historial pero no sube nivel');
+ok(me.xp === 200 && me.history.length === 3, 'una actividad que no suma sale en el historial pero no da XP');
 await validate(C, await routeId('Recogida solidaria'), await token(A));
 me = await prof(A);
-ok(me.level === 3 && mis('solidario').done, 'actividad solidaria: sube nivel y completa la misión Solidario');
+ok(me.xp === 250 && me.level === 2 && me.level_start === 200 && me.next_at === 300 && mis('solidario').done, 'media actividad (50 XP): 250 XP, a mitad del nivel 3; completa Solidario');
 // Foto de perfil: por defecto la de su coche publicado
 r = await saveCar(A, null, { brand: 'Toyota', model: 'Celica', photos: [photo(A, 7)] });
 await as(D, `select public.admin_decide('${r.id}', true)`);
@@ -324,19 +344,32 @@ ok(!r.ok, 'NO puede poner una foto de la carpeta de otro');
 await as(A, `select public.set_profile('{"avatar": null}'::jsonb)`);
 ok((await prof(A)).avatar.src === photo(A, 7).src, 'y volver a la de su coche');
 ok((await as(null, 'select avatar from public.leaderboard(10) where alias = $1', ['Ghosty'])).rows[0].avatar.src === photo(A, 7).src, 'la foto sale en el ranking');
-// Premium y recompensas físicas
-for (let i = 0; i < 3; i++) {
+// Más niveles: premium, foto obligatoria y marco
+for (let i = 0; i < 5; i++) {
   await db.exec(`insert into public.routes (season_id, title, kind, date, points, checkin_opens, checkin_closes) values
     (1, 'Extra ${i}', 'quedada', current_date, 0, now() - interval '1 hour', now() + interval '1 hour')`);
   await validate(C, await routeId(`Extra ${i}`), await token(A));
 }
 me = await prof(A);
-ok(me.level === 6 && me.rewards.length === 0, 'nivel 6 sin premium: no hay recompensas físicas');
+ok(me.level === 7 && me.track[4].premium.state === 'locked', `nivel ${me.level} sin premium: la recompensa premium del 5 sigue bloqueada`);
+ok(!(await claimR(A, 5, 'premium')).ok, 'no se reclama premium sin pase premium');
 await db.exec(`insert into public.season_passes (user_id, season_id, amount, method) values ('${A}', 1, 35, 'bizum')`);
 me = await prof(A);
-ok(me.premium && me.rewards.length === 1 && me.rewards[0].text === 'Pegatina exclusiva' && !me.rewards[0].delivered_at, 'con premium (aunque llegue tarde): pegatina del nivel 5 pendiente');
-await db.exec(`insert into public.reward_deliveries (user_id, season_id, source, ref) values ('${A}', 1, 'nivel', '5')`);
-ok((await prof(A)).rewards[0].delivered_at, 'marcada como entregada');
+ok(me.premium && me.track[4].premium.state === 'available', 'con premium (aunque llegue tarde): el ambientador del nivel 5 se puede reclamar');
+r = await claimR(A, 5, 'premium');
+ok(r.ok && (await prof(A)).track[4].premium.state === 'pending', 'reclamado: pendiente de entrega');
+r = await claimR(A, 7);
+ok(!r.ok && /foto/.test(r.error), 'el sticker personalizado exige adjuntar una foto');
+const cPhoto = { src: `c/${A}/0000000c-aaaa-bbbb-cccc-000000000000`, w: 1400, h: 933, color: 'rgb(1,2,3)' };
+ok(!(await claimR(A, 7, 'free', { ...cPhoto, src: `c/${B}/0000000c-aaaa-bbbb-cccc-000000000000` })).ok, 'la foto tiene que ser suya');
+ok((await claimR(A, 7, 'free', cPhoto)).ok, 'con su foto, reclamado');
+await claimR(A, 6);
+await as(A, `select public.set_profile('{"frame": "1:6:free"}'::jsonb)`);
+me = await prof(A);
+ok(me.frame === '1:6:free' && me.inventory.frames.length === 1, 'reclama el marco de perfil y lo usa');
+await as(A, `select public.set_profile('{"frame": "1:16:free"}'::jsonb)`);
+ok((await prof(A)).frame === null, 'no puede usar un marco que no tiene');
+await as(A, `select public.set_profile('{"frame": "1:6:free"}'::jsonb)`);
 // Colaboradores (acumulativo)
 await db.exec(`insert into public.contributions (user_id, amount) values ('${A}', 15)`);
 ok((await prof(A)).supporter.rank === 'SUPPORTER', '15 € → SUPPORTER');
@@ -344,28 +377,37 @@ await db.exec(`insert into public.contributions (user_id, amount) values ('${A}'
 me = await prof(A);
 ok(me.supporter.rank === 'BOOSTER' && Number(me.supporter.total) === 25, '15 + 10 € → BOOSTER');
 lb = (await as(null, 'select * from public.leaderboard(10)')).rows;
-ok(lb[0].alias === 'Ghosty' && lb[0].supporter === 'BOOSTER' && lb[0].premium, 'el ranking muestra premium y distintivo de colaborador');
+ok(lb[0].alias === 'Ghosty' && lb[0].supporter === 'BOOSTER' && lb[0].premium && lb[0].frame === '1:6:free' && lb[0].title === 'Novato', 'el ranking muestra premium, distintivo, marco y título');
 
 // --- Panel de administración, tesorería y avisos
-const call = async (user, sql, params = []) => (await as(user, `select ${sql} as r`, params)).rows[0].r;
+const call = call0;
 ok(!(await call(B, `public.admin_members('')`)).ok, 'un miembro normal NO entra al panel de admin');
 let mem = await call(D, `public.admin_members('gho')`);
-ok(mem.ok && mem.items.length === 1 && mem.items[0].alias === 'Ghosty' && mem.items[0].premium && mem.items[0].supporter === 'BOOSTER', 'el admin busca miembros y ve premium y rango');
-r = await call(D, `public.admin_save_activity($1)`, [JSON.stringify({ title: 'Exposición Mojácar', kind: 'exposicion', date: '2026-12-20', opens: '2026-12-20T09:00:00+01', closes: '2026-12-20T20:00:00+01', counts: true })]);
-ok(r.ok && r.id, 'el admin crea una actividad (exposición)');
+ok(mem.ok && mem.items.length === 1 && mem.items[0].alias === 'Ghosty' && mem.items[0].premium && mem.items[0].xp === 750, 'el admin busca miembros y ve su XP y premium');
+r = await call(D, `public.admin_save_activity($1)`, [JSON.stringify({ title: 'Exposición Mojácar', kind: 'exposicion', date: '2026-12-20', xp: 50, opens: '2026-12-20T09:00:00+01', closes: '2026-12-20T20:00:00+01' })]);
+ok(r.ok && (await db.query(`select xp from public.routes where id = $1`, [r.id])).rows[0].xp === 50, 'el admin crea una actividad que da medio nivel (50 XP)');
 r = await call(D, `public.admin_save_activity($1)`, [JSON.stringify({ title: 'Mal', kind: 'ruta', date: '2026-12-20', opens: '2026-12-20T20:00:00+01', closes: '2026-12-20T09:00:00+01' })]);
 ok(!r.ok, `rechaza un check-in que cierra antes de abrir: ${r.error}`);
 r = await call(D, `public.admin_delete_activity($1)`, [R1]);
 ok(!r.ok && /asistentes/.test(r.error), 'NO se borra una actividad con asistentes');
 ok((await call(C, 'public.admin_activities()')).ok, 'los organizadores ven la lista de actividades');
-r = await call(D, `public.admin_save_level(5, 'Piloto de puerto', 'Título', 'Pegatina holográfica')`);
-ok(r.ok && (await as(null, 'select public.season_info() as i')).rows[0].i.levels[4].premium === 'Pegatina holográfica', 'el admin cambia la recompensa de un nivel');
+r = await call(D, `public.admin_add_xp('Ghosty', 50, 'Desafío especial: foto del mes')`);
+ok(r.ok && r.xp === 800 && r.level === 8, `el admin suma XP (desafío especial): ${r.xp} XP, nivel ${r.level}`);
+ok(!(await call(B, `public.admin_add_xp('Ghosty', 500)`)).ok, 'un miembro normal NO suma XP');
+const det = await call(D, `public.admin_member('Ghosty')`);
+ok(det.ok && det.adjustments.length === 1 && det.history.length >= 9 && det.track.length === 25, 'el admin ve el progreso detallado de un miembro');
+r = await call(D, `public.admin_save_level($1)`, [JSON.stringify({ level: 5, xp: 150, free: { name: 'Insignia especial', type: 'insignia' }, premium: { name: 'Ambientador navideño', type: 'objeto' } })]);
+let info2 = (await as(null, 'select public.season_info() as i')).rows[0].i;
+ok(r.ok && info2.levels[4].premium.name === 'Ambientador navideño' && info2.levels[4].xp === 150 && info2.levels[24].cum === 2550, 'el admin cambia la recompensa y la XP de un nivel');
+r = await call(D, `public.admin_save_level($1)`, [JSON.stringify({ level: 5, xp: 100, free: { name: 'X', type: 'raro' } })]);
+ok(!r.ok, 'rechaza un tipo de recompensa desconocido');
+await call(D, `public.admin_save_level($1)`, [JSON.stringify({ level: 5, xp: 100, free: { name: 'Insignia especial', type: 'insignia' }, premium: { name: 'Ambientador', type: 'objeto' } })]);
 r = await call(D, `public.admin_save_mission($1)`, [JSON.stringify({ code: 'fotografo', title: 'Fotógrafo', description: 'Sube 3 fotos de una ruta al grupo.', kind: 'manual', target: 3, reward: 'Insignia Fotógrafo' })]);
 ok(r.ok, 'el admin crea una misión manual');
 await call(D, `public.admin_grant_mission('fotografo', 'Rob', 2)`);
 r = await call(D, `public.admin_grant_mission('fotografo', 'Rob', 1)`);
 ok(r.ok && r.progress === 3, 'y suma progreso hasta completarla (3/3)');
-let notes = (await as(B, 'select public.my_notifications() as n')).rows[0].n;
+notes = (await as(B, 'select public.my_notifications() as n')).rows[0].n;
 ok(notes.some((n) => /Fotógrafo/.test(n.text)), 'aviso en la web: «¡Misión completada!»');
 r = await call(D, `public.admin_set_premium('Rob', true, 35, 'bizum')`);
 ok(r.ok && (await prof(B)).premium, 'el admin activa el premium de Rob (pagado por Bizum)');
@@ -377,16 +419,30 @@ ok(!(await call(null, 'public.treasury_summary()').catch(() => ({ ok: false })))
 const tre = await call(B, 'public.treasury_summary()');
 ok(tre.ok && Number(tre.balance) === 25 + 40 + 5 + 35 + 35 - 30 && Number(tre.gifts) === 30, `tesorería para miembros: saldo ${tre.balance} €, regalos y merch ${tre.gifts} €`);
 ok(!JSON.stringify(tre.movements).includes('Rob') && !JSON.stringify(tre.movements).includes('Ghosty'), 'los movimientos no dicen quién aporta');
-const rw = await call(D, 'public.admin_rewards()');
-ok(rw.ok && rw.items.some((x) => x.alias === 'Ghosty' && x.ref === '5' && x.delivered_at), 'el admin ve las recompensas (entregadas y pendientes)');
-await call(D, `public.admin_deliver('Ghosty', 'nivel', '5', false)`);
-ok(!(await prof(A)).rewards[0].delivered_at, 'y puede desmarcar una entrega');
+let rw = await call(D, 'public.admin_rewards()');
+const pend = rw.items.filter((x) => x.alias === 'Ghosty' && !x.delivered_at);
+ok(rw.ok && pend.length === 3 && pend.some((x) => x.text === 'Sticker personalizado' && x.photo?.src === cPhoto.src), 'el admin ve lo pendiente de entregar (con la foto del sticker)');
+r = await call(D, `public.admin_deliver('nivel', 'Ghosty', 1, '5:premium')`);
+me = await prof(A);
+ok(r.ok && me.track[4].premium.state === 'done', 'marcar entregado → «Reclamada y entregada»');
 notes = (await as(A, 'select public.my_notifications() as n')).rows[0].n;
+ok(notes.some((n) => /Recompensa entregada/.test(n.text)), 'aviso al miembro cuando se le entrega');
+rw = await call(D, 'public.admin_rewards()');
+ok(rw.items.some((x) => x.delivered_at && x.delivered_by === 'Zeddexx'), 'historial: queda quién la entregó');
 ok(notes.some((n) => /publicado en El Garaje/.test(n.text)), 'aviso al dueño cuando se aprueba su coche');
 await as(A, 'select public.read_notifications()');
 ok((await as(A, 'select public.my_notifications() as n')).rows[0].n.every((n) => n.read), 'marcar avisos como leídos');
-r = await call(D, `public.admin_new_season('Temporada 2', '2027-07-01', '2027-12-31', 20, false)`);
-ok(r.ok && (await db.query('select count(*)::int n from public.season_levels where season_id = $1', [r.id])).rows[0].n === 20, 'nueva temporada con los niveles copiados (sin activarla aún)');
+// Fin de temporada: se cierra la progresión, se conserva lo digital
+await db.exec(`update public.seasons set ends_on = current_date - 1 where name = 'Temporada 1'`);
+ok(!(await validate(C, await routeId('Extra 0'), await token(B))).ok, 'temporada terminada: ya no se valida experiencia');
+ok(!(await call(D, `public.admin_add_xp('Rob', 100)`)).ok, 'ni se suma XP a mano');
+me = await prof(A);
+ok(me.season_over && me.inventory.titles.includes('Novato') && me.frame === '1:6:free', 'pero se conservan títulos, insignias y marcos');
+await db.exec(`update public.seasons set ends_on = '2027-06-30' where name = 'Temporada 1'`);
+r = await call(D, `public.admin_new_season('Temporada 2', '2027-07-01', '2027-12-31', false)`);
+ok(r.ok && (await db.query('select count(*)::int n from public.season_levels where season_id = $1', [r.id])).rows[0].n === 25, 'nueva temporada con los 25 niveles copiados (sin activarla aún)');
+r = await call(D, `public.admin_update_season(1, 'Temporada 1', '2026-12-01', '2027-06-30', 20)`);
+ok(r.ok, 'el admin puede cambiar nombre y fechas de una temporada');
 
 // --- Talleres: ficha, propietarios, respuestas y votos
 let ws = await call(null, 'public.workshops_public()');

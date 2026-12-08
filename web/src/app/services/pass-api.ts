@@ -33,17 +33,37 @@ export interface PassRoute {
   title: string;
   kind: ActivityKind;
   date: string;
-  /** Sube nivel en el pase. */
+  /** Experiencia que da (100 = un nivel, 50 = medio). */
+  xp: number;
+  /** Sube experiencia en el pase. */
   counts: boolean;
   opens: string;
   closes: string;
 }
 
-export interface LevelRow {
+export type RewardType = 'titulo' | 'insignia' | 'marco' | 'ventaja' | 'objeto';
+/** bloqueada → disponible para reclamar → pendiente de entrega → reclamada (y entregada) */
+export type RewardState = 'locked' | 'available' | 'pending' | 'done';
+
+export interface Reward {
+  name: string;
+  type: RewardType;
+  image: CarPhoto | null;
+  /** Hay que adjuntar una foto al reclamarla. */
+  photo: boolean;
+  state: RewardState;
+}
+
+export interface PassLevel {
   level: number;
   title: string;
-  free: string | null;
-  premium: string | null;
+  /** XP que pide este nivel y XP acumulada para alcanzarlo. */
+  xp: number;
+  cum: number;
+  /** Sobrepase (21-25). */
+  overpass: boolean;
+  free: Reward | null;
+  premium: Reward | null;
 }
 
 export interface MissionDef {
@@ -52,30 +72,33 @@ export interface MissionDef {
   description: string;
   target: number;
   reward: string | null;
+  reward_type: RewardType | null;
+  needs_photo: boolean;
+  kind: 'racha' | 'asistencias' | 'nivel' | 'solidaria' | 'manual';
 }
 
 export interface SeasonInfo {
-  season: { id: number; name: string; starts_on: string; ends_on: string | null; levels: number } | null;
-  levels: LevelRow[];
+  season: { id: number; name: string; starts_on: string; ends_on: string | null; levels: number; main_levels: number } | null;
+  levels: PassLevel[];
   routes: PassRoute[];
   missions: MissionDef[];
 }
 
 export interface Mission extends MissionDef {
-  kind: 'racha' | 'asistencias' | 'nivel' | 'solidaria' | 'manual';
   physical: boolean;
+  xp: number;
   progress: number;
   done: boolean;
-}
-
-export interface RewardItem {
-  source: 'nivel' | 'mision';
-  ref: string;
-  text: string;
-  delivered_at: string | null;
+  state: RewardState;
 }
 
 export type SupporterRank = 'SUPPORTER' | 'BOOSTER' | 'BEATER' | null;
+
+export interface Inventory {
+  titles: string[];
+  badges: { name: string; season: string }[];
+  frames: { key: string; name: string; level: number; season: string }[];
+}
 
 export interface MyProfile {
   alias: string;
@@ -85,20 +108,28 @@ export interface MyProfile {
   avatar: CarPhoto | null;
   avatar_custom: boolean;
   title: string | null;
-  titles: string[];
+  frame: string | null;
+  inventory: Inventory;
+  xp: number;
   level: number;
+  /** XP acumulada al empezar mi nivel actual y la que pide el siguiente (null = pase completo). */
+  level_start: number;
+  next_at: number | null;
   activities: number;
   premium: boolean;
-  history: { title: string; kind: ActivityKind; date: string; counts: boolean }[];
+  season_over: boolean;
+  history: { title: string; kind: ActivityKind; date: string; counts: boolean; xp: number }[];
   streak: { current: number; best: number };
   missions: Mission[];
-  rewards: RewardItem[];
+  track: PassLevel[];
   supporter: { rank: SupporterRank; total: number };
 }
 
 export interface RankRow {
   alias: string;
   level: number;
+  xp: number;
+  frame: string | null;
   activities: number;
   is_me: boolean;
   avatar: CarPhoto | null;

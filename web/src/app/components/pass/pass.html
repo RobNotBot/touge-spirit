@@ -1,53 +1,24 @@
-<section class="section pass" id="pase" aria-labelledby="pass-title">
+<section class="section pass pass--xmas" id="pase" aria-labelledby="pass-title">
+  <div class="pass__snow" aria-hidden="true"></div>
   <div class="container">
     <header class="section-head reveal">
-      <p class="section-head__num">シーズンパス</p>
+      <p class="section-head__num">シーズンパス · 🎄</p>
       <h2 id="pass-title" class="section-head__title">Pase de <em>temporada</em></h2>
       <p class="section-head__lead">
-        <strong>{{ season().name }}</strong> · {{ seasonDates() }} · {{ season().levels }} niveles.
-        Cada actividad oficial a la que vienes (rutas, quedadas, eventos benéficos, exposiciones…) <strong>sube un nivel</strong>.
-        Con los niveles desbloqueas insignias, títulos y ventajas; con el pase premium, además, regalos físicos.
+        <strong>{{ season().name }}</strong> · {{ seasonDates() }}@if (daysLeft() !== null) { · <strong>{{ daysLeft() === 0 ? 'Termina hoy' : 'Quedan ' + daysLeft() + ' días' }}</strong> }.
+        Cada actividad oficial a la que vienes da <strong>experiencia</strong> (una ruta oficial, un nivel). {{ mainLevels() }} niveles con recompensas gratis,
+        regalos extra con el premium y, al completarlo, el <strong>sobrepase</strong> con títulos de temporada.
         Aquí se gana viniendo y respetando el reglamento, <strong>nunca por velocidad</strong>.
       </p>
     </header>
 
     <ol class="pass-steps reveal">
       <li><i appIcon="user"></i><strong>Crea tu cuenta</strong><span>Con tu email y el apodo que saldrá en el ranking.</span></li>
-      <li><i appIcon="route"></i><strong>Ven a la actividad</strong><span>Los niveles solo se ganan estando allí, en persona.</span></li>
-      <li><i appIcon="ticket"></i><strong>Enseña tu QR</strong><span>Abre «Mi QR» en tu pase y un organizador lo escanea: subes un nivel al momento.</span></li>
+      <li><i appIcon="route"></i><strong>Ven y enseña tu QR</strong><span>Un organizador lo escanea y sumas experiencia al momento.</span></li>
+      <li><i appIcon="gift"></i><strong>Reclama tus recompensas</strong><span>Lo digital va a tu perfil; lo físico te lo entregamos en mano.</span></li>
     </ol>
 
-    <div class="pass-grid">
-      <div class="pass-levels reveal">
-        <div class="pass-levels__head">
-          <p class="eyebrow">Niveles y recompensas</p>
-          <p class="pass-levels__legend"><span class="reward reward--insignia"><i appIcon="medal"></i>Gratis</span><span class="reward reward--premio"><i appIcon="gift"></i>Premium</span></p>
-        </div>
-        <ol class="levels">
-          @for (l of shownLevels(); track l.level) {
-            <li class="level" [class.is-reached]="pass.userId() && myLevel() >= l.level" [class.is-current]="pass.userId() && myLevel() === l.level">
-              <span class="level__badge" aria-hidden="true">{{ l.level }}</span>
-              <span class="level__head">
-                <span class="level__name">{{ l.title }}</span>
-                <span class="level__pts">Nivel {{ l.level }}</span>
-              </span>
-              <ul class="level__rewards">
-                @if (l.free) { <li class="reward reward--insignia"><i appIcon="medal"></i><span class="visually-hidden">Gratis: </span>{{ l.free }}</li> }
-                @if (l.premium) { <li class="reward reward--premio"><i appIcon="gift"></i><span class="visually-hidden">Premium: </span>{{ l.premium }}</li> }
-              </ul>
-            </li>
-          }
-        </ol>
-        <button class="link-btn pass-levels__more" type="button" (click)="showAllLevels.set(!showAllLevels())">
-          {{ showAllLevels() ? 'Ver menos niveles' : 'Ver los ' + levels().length + ' niveles' }}
-        </button>
-        <p class="pass-card__note pass-levels__premium">
-          <strong>Pase premium · {{ premiumPrice }} € por temporada.</strong> Un único pago que desbloquea los regalos físicos de los niveles 5, 10, 15 y 20.
-          Si lo compras con la temporada empezada, conservas tu progreso y te llevas lo ya desbloqueado. De momento se paga a un administrador
-          (Bizum o en mano), que lo activa en tu cuenta. <a href="#apoya">Más en «Apoya el proyecto»</a>.
-        </p>
-      </div>
-
+    <div class="pass-top">
       <aside class="pass-card reveal" aria-labelledby="pass-card-title">
         @switch (pass.status()) {
           @case ('closed') {
@@ -81,7 +52,7 @@
               <div class="me">
                 <p class="eyebrow" id="pass-card-title">Tu pase · {{ season().name }}</p>
                 <div class="me__id">
-                  <app-avatar [photo]="p.avatar" [alias]="p.alias" size="lg" />
+                  <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="lg" />
                   <div>
                     <h3 class="pass-card__title">{{ p.alias }}</h3>
                     <p class="me__badges">
@@ -94,16 +65,20 @@
                 </div>
                 <div class="me__stats">
                   <div><strong>{{ p.level }}<small>/{{ season().levels }}</small></strong><span>nivel</span></div>
-                  <div><strong>{{ p.streak.current }}</strong><span>racha</span></div>
+                  <div><strong>{{ p.xp }}</strong><span>XP</span></div>
                   <div><strong>{{ myRank() ? '#' + myRank() : '—' }}</strong><span>ranking</span></div>
                 </div>
                 <div class="me__progress">
-                  <div class="me__bar" role="progressbar" [attr.aria-valuenow]="pass.level().progress" aria-valuemin="0" aria-valuemax="100" aria-label="Progreso de la temporada">
+                  <div class="xpbar" role="progressbar" [attr.aria-valuenow]="pass.level().progress" aria-valuemin="0" aria-valuemax="100"
+                       [attr.aria-label]="'Experiencia hacia el nivel ' + (p.level + 1)">
                     <span [style.--w]="pass.level().progress + '%'"></span>
                   </div>
                   <p>
-                    @if (pass.level().next; as next) { Siguiente: <strong>nivel {{ next.level }} · {{ next.title }}</strong>@if (next.premium && p.premium) { (🎁 {{ next.premium }}) } }
-                    @else { ¡Has completado el pase de esta temporada! }
+                    @if (p.season_over) { La temporada ha terminado: ya no se suma experiencia, pero puedes reclamar lo que hayas alcanzado. }
+                    @else if (pass.level().nextAt) {
+                      <strong>{{ p.xp - pass.level().start }}/{{ pass.level().nextAt! - pass.level().start }} XP</strong> · te faltan <strong>{{ pass.level().missing }} XP</strong> para el nivel {{ p.level + 1 }}
+                      @if (p.level + 1 > mainLevels()) { (sobrepase) }
+                    } @else { ¡Has completado el pase y el sobrepase! }
                   </p>
                 </div>
               </div>
@@ -177,17 +152,67 @@
           }
         }
       </aside>
+
+      <div class="pass-premium reveal">
+        <p class="eyebrow">Pase premium · {{ premiumPrice }} € por temporada</p>
+        <p>Desbloquea, además de lo gratis, los regalos de los niveles 5, 10, 15 y 20. Si lo compras con la temporada empezada,
+          podrás reclamar lo de los niveles que ya hayas superado. De momento se paga a un administrador (Bizum o en mano).
+          <a href="#apoya">Más en «Apoya el proyecto»</a>.</p>
+        <p class="pass-card__note">Los regalos físicos del pase gratuito se pagan con las aportaciones voluntarias de los miembros, según los fondos disponibles: cualquiera puede conseguirlos sin pagar nada.</p>
+      </div>
+    </div>
+
+    <!-- El pase: dos filas (gratis y premium) por nivel; sobrepase al final -->
+    <div class="bp reveal" aria-label="Recompensas del pase por nivel">
+      <div class="bp__legend">
+        <span><i appIcon="medal"></i>Gratis</span><span class="is-premium"><i appIcon="star"></i>Premium</span>
+        <span class="bp__states">🔒 bloqueada · 🔓 para reclamar · 📦 pendiente de entrega · ✅ reclamada</span>
+        @if (pass.profile()) { <button class="link-btn" type="button" (click)="scrollToMe(bpTrack)">Ir a mi nivel</button> }
+      </div>
+      @if (claimMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+      @if (claimTarget(); as t) {
+        <div class="bp__claim">
+          <p><strong>«{{ t.name }}»</strong> necesita una foto: por ejemplo, de tu coche para hacer el sticker.</p>
+          @if (claimFile(); as f) {
+            @defer (on immediate) { <app-plate-tool [file]="f" (done)="onClaimPhoto($event)" (cancel)="claimFile.set(null)" /> }
+          } @else {
+            <label class="btn btn--primary btn--sm file-btn"><i appIcon="car-side"></i><span>Elegir foto</span><input type="file" accept="image/*" (change)="onClaimFile($event)"></label>
+            <button class="link-btn" type="button" (click)="claimTarget.set(null)">Cancelar</button>
+          }
+        </div>
+      }
+      <div class="bp__scroll" #bpTrack>
+        <ol class="bp__track">
+          @for (l of track(); track l.level) {
+            @if (l.level === mainLevels() + 1) {
+              <li class="bp__divider" aria-hidden="true"><span>Sobrepase</span></li>
+            }
+            <li class="bp__col" [attr.data-level]="l.level"
+                [class.is-milestone]="!l.overpass && l.level % 5 === 0" [class.is-final]="l.level === mainLevels()"
+                [class.is-overpass]="l.overpass" [class.is-reached]="myLevel() >= l.level" [class.is-current]="pass.profile() && myLevel() === l.level">
+              <span class="bp__lv"><small>Nivel</small>{{ l.level }}</span>
+              <app-reward-card [reward]="l.free" [mine]="!!pass.profile()" [busy]="busy()"
+                               (claim)="claim('nivel', { level: l.level, track: 'free' }, l.free!.name, l.free!.photo)" />
+              @if (!l.overpass) {
+                <app-reward-card [reward]="l.premium" [premium]="true" [noPremium]="!pass.profile()?.premium" [mine]="!!pass.profile()" [busy]="busy()"
+                                 (claim)="claim('nivel', { level: l.level, track: 'premium' }, l.premium!.name, l.premium!.photo)" />
+              }
+            </li>
+          }
+        </ol>
+      </div>
     </div>
 
     @if (missions().length) {
       <section class="missions reveal" aria-labelledby="missions-title">
         <p class="eyebrow" id="missions-title">Misiones · ミッション</p>
+        <p class="pass-card__note missions__note">Se completan solas al ir a actividades. Las «especiales» (líder de convoy, proponer una ruta…) no las puede saber la web: las marca un organizador.</p>
         <ul class="missions__list">
           @for (m of missions(); track m.code) {
             <li class="mission" [class.is-done]="m.done">
               <span class="mission__icon" aria-hidden="true"><i [appIcon]="m.done ? 'circle-check' : 'flag-checkered'"></i></span>
               <span class="mission__body">
-                <strong>{{ m.title }}</strong>
+                <strong>{{ m.title }}@if (m.kind === 'manual') { <small class="mission__special">especial</small> }</strong>
                 <small>{{ m.description }}</small>
                 @if (pass.profile()) {
                   <span class="mission__bar" role="progressbar" [attr.aria-valuenow]="m.progress" aria-valuemin="0" [attr.aria-valuemax]="m.target" [attr.aria-label]="m.title">
@@ -196,7 +221,16 @@
                   <small class="mission__count">{{ m.progress }}/{{ m.target }}</small>
                 }
               </span>
-              @if (m.reward) { <span class="mission__reward"><i appIcon="medal"></i>{{ m.reward }}</span> }
+              @if (m.reward) {
+                <span class="mission__reward"><i [appIcon]="rewardType[m.reward_type || 'insignia'].icon"></i>{{ m.reward }}@if (m.needs_photo) { (con foto) }</span>
+              }
+              @if (pass.profile()) {
+                @switch (m.state) {
+                  @case ('available') { <button class="rw__claim mission__claim" type="button" [disabled]="busy()" (click)="claim('mision', { code: m.code }, m.reward || m.title, m.needs_photo)">Reclamar</button> }
+                  @case ('pending') { <span class="rw__chip rw__chip--pending mission__claim">📦 Pendiente de entrega</span> }
+                  @case ('done') { <span class="rw__chip rw__chip--done mission__claim">✅ Reclamada</span> }
+                }
+              }
             </li>
           }
         </ul>
@@ -212,11 +246,11 @@
               @for (r of pass.ranking(); track r.alias; let i = $index) {
                 <li [class.is-me]="r.is_me">
                   <span class="rank-list__pos">{{ i + 1 }}</span>
-                  <app-avatar [photo]="r.avatar" [alias]="r.alias" size="sm" />
+                  <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" size="sm" />
                   <span class="rank-list__who">
                     <strong>{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
                     <small>
-                      {{ r.title || 'Novato' }}
+                      {{ r.title || '—' }} · {{ r.xp }} XP
                       @if (r.premium) { · <span class="badge-premium badge-premium--tiny"><i appIcon="star"></i>Premium</span> }
                       @if (r.supporter; as sr) { · <span class="badge-supporter badge-supporter--tiny" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
                     </small>
@@ -226,7 +260,7 @@
               }
             </ol>
           } @else {
-            <p class="pass-card__text">Todavía nadie ha subido de nivel esta temporada. ¡La primera actividad lo cambia!</p>
+            <p class="pass-card__text">Todavía nadie ha sumado experiencia esta temporada. ¡La primera actividad lo cambia!</p>
           }
         </div>
         <div class="season-routes">
@@ -236,7 +270,7 @@
               @for (r of routeRows(); track r.id) {
                 <li [class]="'is-' + r.state">
                   <span class="season-routes__day">{{ r.day }}</span>
-                  <span class="season-routes__title">{{ r.title }}<small>{{ kindLabel[r.kind] || r.kind }} · {{ r.counts ? '+1 nivel' : 'no suma nivel' }}</small></span>
+                  <span class="season-routes__title">{{ r.title }}<small>{{ kindLabel[r.kind] || r.kind }} · {{ r.counts && r.xp ? '+' + r.xp + ' XP' : 'no suma experiencia' }}</small></span>
                   <span class="season-routes__state">{{ r.state === 'abierta' ? 'Check-in abierto' : r.state === 'proxima' ? 'Próximamente' : 'Cerrada' }}</span>
                 </li>
               }

@@ -14,7 +14,7 @@
       <div class="att__routes" role="radiogroup" aria-label="Ruta">
         @for (r of openRoutes(); track r.id) {
           <button type="button" role="radio" [attr.aria-checked]="routeId() === r.id" (click)="pickRoute(r.id)">
-            {{ r.title }}<small>{{ r.counts ? "+1 nivel" : "no suma nivel" }}</small>
+            {{ r.title }}<small>{{ r.counts && r.xp ? "+" + r.xp + " XP" : "no suma experiencia" }}</small>
           </button>
         }
       </div>

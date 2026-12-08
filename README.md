@@ -209,20 +209,31 @@ niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.conf
    **Nunca** pongas la *secret* / *service_role* en la web.
 6. `npm run deploy`.
 
-### Temporadas, niveles y misiones
+### Temporadas, experiencia y recompensas
 
-- **Temporada 1:** del 1 de diciembre de 2026 al 30 de junio de 2027, 20 niveles.
-- **Cada actividad validada con QR sube un nivel**: rutas, quedadas, eventos benéficos,
-  exposiciones… Al crear la actividad, el admin decide si «sube nivel».
-- **Recompensas por nivel**: gratis (insignias, títulos, ventajas) y premium (regalos
-  físicos en los niveles 5, 10, 15 y 20). Se editan en el panel de admin → Temporada.
-- **Misiones**: Constancia (4 rutas oficiales seguidas), Veterano (10 actividades),
-  Solidario (una actividad benéfica o solidaria) e Incondicional (nivel 20) se cuentan
-  solas. Líder y Explorador las concede un admin (panel → Miembros → +1). Se pueden
-  crear más.
-- **Perfil** (Mi perfil): foto (por defecto la de su coche publicado; se puede cambiar),
-  título elegido entre los desbloqueados, racha, historial, misiones y regalos
-  pendientes o entregados.
+- **Temporada 1:** del 1 de diciembre de 2026 al 30 de junio de 2027. **25 niveles**: del
+  1 al 20 es el pase y del 21 al 25 el **sobrepase** (solo títulos de temporada).
+- **Experiencia (XP):** cada nivel pide 100 XP (se puede cambiar por nivel). Cada
+  actividad validada con QR da la XP que el admin le ponga al crearla: 100 = un nivel,
+  50 = medio nivel, 0 = no suma. Un admin también puede sumar o quitar XP a mano
+  (panel → Miembros → ± XP), con un motivo que ve el miembro.
+- **Recompensas:** fila gratis en todos los niveles y fila premium en los niveles 5, 10,
+  15 y 20. Estados: 🔒 bloqueada · 🔓 para reclamar · 📦 pendiente de entrega · ✅
+  reclamada. Al alcanzar un nivel, el miembro pulsa **Reclamar**: lo digital (títulos,
+  insignias, marcos) va directo a su perfil; lo físico (objetos, ventajas) queda
+  pendiente hasta que un admin lo marca como entregado. Algunas piden adjuntar una foto
+  (p. ej. el sticker personalizado de su coche); la matrícula se tapa antes de subirla.
+- **Misiones:** Constancia (4 rutas oficiales seguidas), Veterano (10 actividades),
+  Solidario (una actividad benéfica), Tu coche en sticker (3 asistencias, con foto) e
+  Incondicional (nivel 20) se cuentan solas. **Líder y Explorador** son «especiales»:
+  la web no puede saber quién ha liderado un convoy o propuesto una ruta, así que las
+  marca un organizador o admin (panel → Miembros → +1). Al completarlas, se reclaman
+  igual que las recompensas.
+- **Fin de temporada:** a partir de la fecha de fin ya no se suma XP; se puede seguir
+  reclamando lo alcanzado y lo digital se conserva para siempre.
+- **Perfil** (Mi perfil): foto (por defecto la de su coche publicado), título y marco
+  elegidos entre los conseguidos, insignias, racha, historial con XP, misiones y
+  regalos físicos pendientes o entregados.
 
 ### Cómo se validan las asistencias (QR)
 
@@ -232,7 +243,7 @@ niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.conf
 2. Un **organizador** pulsa **Validar asistencia**, elige la actividad y
    escanea con la cámara. Ve el apodo y el coche de cada uno para comprobar que
    es quien tiene delante. Si a alguien no le va el móvil, lo marca por su apodo.
-3. Sube de nivel al momento (al miembro le sale «¡Validado!»). Si se valida a
+3. Suma la XP de la actividad al momento (al miembro le sale «¡Validado!»). Si se valida a
    alguien por error, el organizador lo quita de la lista. Queda guardado qué
    organizador validó cada asistencia.
 
@@ -240,15 +251,17 @@ niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.conf
 
 Los admins tienen el botón **Panel de admin** en su pase:
 
-- **Actividades:** crear, editar o borrar actividades (fecha, horas del check-in, si
-  suben nivel).
-- **Miembros:** hacer o quitar organizadores, activar el premium (cuando ha pagado),
-  registrar aportaciones y sumar progreso en misiones manuales.
-- **Entregas:** regalos físicos conseguidos; se marcan al entregarlos.
+- **Actividades:** crear, editar o borrar actividades (fecha, horas del check-in y
+  cuánta XP dan).
+- **Miembros:** progreso de cada uno, sumar o quitar XP, hacer o quitar organizadores,
+  activar el premium (cuando ha pagado), registrar aportaciones y sumar progreso en las
+  misiones especiales.
+- **Entregas:** regalos físicos reclamados (con la foto adjunta si la hay); se marcan al
+  entregarlos. Historial con quién y cuándo los entregó.
 - **Finanzas:** registrar gastos e ingresos de la tesorería y ver o borrar
   aportaciones y pases premium.
-- **Temporada:** editar niveles y recompensas, crear misiones, crear y activar la
-  siguiente temporada (copia los niveles).
+- **Temporada:** fechas y nombre, XP de cada nivel, recompensas (nombre, tipo, imagen,
+  si piden foto), misiones, y crear y activar la siguiente temporada (copia los niveles).
 - **Talleres:** verificar solicitudes de propiedad de negocios y añadir negocios nuevos.
 - **Coches:** la revisión de Mi garaje.
 
@@ -300,12 +313,8 @@ join routes r on r.id = c.route_id
 where r.title = 'Ruta Alboloduy' order by c.created_at;
 ```
 
-**Nueva temporada** (los puntos vuelven a cero; los de la anterior se guardan):
-
-```sql
-update seasons set is_active = false where is_active;
-insert into seasons (name, is_active) values ('Temporada 2', true);
-```
+**Nueva temporada:** mejor desde el panel de admin → Temporada (copia los niveles).
+La XP vuelve a cero; la de la anterior y lo digital conseguido se guardan.
 
 **Borrar una cuenta**: Authentication → Users → el usuario → *Delete user*
 (se borran también su perfil y sus check-ins).
@@ -313,7 +322,7 @@ insert into seasons (name, is_active) values ('Temporada 2', true);
 ### Probarlo
 
 - `npm run test:pase` prueba el esquema en una base de datos local (PGlite):
-  que nadie pueda sumarse puntos a mano, fabricar o reutilizar un QR (firma,
+  que nadie pueda sumarse XP ni reclamar lo que no ha alcanzado, fabricar o reutilizar un QR (firma,
   caducidad), que solo los organizadores validen, el ranking y las temporadas.
 - En desarrollo (`npm run dev`), abre `http://localhost:4200/?pase-demo#pase`:
   la web usa **la misma base de datos** (`supabase/schema.sql`) ejecutándose en tu

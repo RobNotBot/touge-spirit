@@ -6,7 +6,31 @@
       <p class="section-head__lead">Tu apoyo nos permite seguir creciendo como comunidad. Todas las aportaciones se destinan a regalos para los miembros, merchandising, recompensas, eventos y mejoras de Touge Spirit. Los rangos de colaborador no afectan al pase de temporada.</p>
     </header>
 
-    <ul class="support-ranks reveal">
+    <div class="support-tabs reveal" role="tablist" aria-label="Apoya el proyecto">
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'uso'" (click)="tab.set('uso')">¿Para qué utilizaremos vuestro dinero?</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'colabora'" (click)="tab.set('colabora')">Colabora</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'tesoreria'" (click)="tab.set('tesoreria')">Tesorería</button>
+    </div>
+
+    @if (tab() === 'uso') {
+      <div class="support-uses" role="tabpanel">
+        <p class="support-uses__lead">En Touge Spirit queremos que cada aportación se traduzca en mejoras y beneficios para toda la comunidad. Por eso queremos que sepáis exactamente a qué se destinará vuestro dinero.</p>
+        <ul class="support-uses__list">
+          @for (u of uses; track u.title) {
+            <li><span class="support-uses__icon" aria-hidden="true">{{ u.icon }}</span><strong>{{ u.title }}</strong><span>{{ u.text }}</span></li>
+          }
+        </ul>
+        <div class="support-uses__promise">
+          <p class="eyebrow">Nuestro compromiso con la transparencia</p>
+          <p>Las aportaciones son completamente voluntarias y se destinan a beneficiar a la comunidad. En la pestaña <button class="link-btn" type="button" (click)="tab.set('tesoreria')">Tesorería</button> podéis consultar el dinero recaudado, los gastos realizados y los fondos disponibles, para saber en todo momento dónde se está invirtiendo.</p>
+          <p class="support-uses__motto">No es necesario aportar dinero para disfrutar de Touge Spirit. Queremos crecer juntos, no dejar a nadie atrás.</p>
+        </div>
+      </div>
+    }
+
+    @if (tab() === 'colabora') {
+
+    <ul class="support-ranks">
       @for (r of ranks; track r.rank) {
         <li class="support-rank" [style.--c]="r.color">
           <span class="support-rank__tier">{{ r.tier }}</span>
@@ -20,12 +44,12 @@
         </li>
       }
     </ul>
-    <p class="support-note reveal">Las aportaciones se suman: si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
+    <p class="support-note">Las aportaciones se suman: si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
       @if (pass.profile(); as p) { <strong>Llevas {{ eur(p.supporter.total) }}{{ p.supporter.rank ? ' · eres ' + p.supporter.rank : '' }}.</strong> }
     </p>
 
     <div class="support-grid">
-      <article class="support-premium reveal" aria-labelledby="premium-title">
+      <article class="support-premium" aria-labelledby="premium-title">
         <p class="eyebrow">Pase premium · プレミアム</p>
         <h3 id="premium-title" class="support-premium__title">{{ premiumPrice }} € <small>por temporada</small></h3>
         <p>Un único pago por temporada (6 meses) que desbloquea los regalos físicos del pase:</p>
@@ -35,7 +59,7 @@
         <p class="pass-card__note">La camiseta tiene un diseño exclusivo que no se vende por separado. Si compras el premium con la temporada empezada, conservas tu progreso y desbloqueas lo ya conseguido. Precio provisional.</p>
       </article>
 
-      <article class="support-how reveal" aria-labelledby="how-title">
+      <article class="support-how" aria-labelledby="how-title">
         <p class="eyebrow">Cómo aportar</p>
         <h3 id="how-title" class="support-premium__title">En mano o por Bizum</h3>
         <p>De momento no hay pago online: díselo a un administrador en una ruta o por el grupo. Cuando lo reciba, lo registrará en tu cuenta (te llegará un aviso) y te dará tu pegatina.</p>
@@ -45,7 +69,10 @@
       </article>
     </div>
 
-    <section class="treasury reveal" aria-labelledby="treasury-title">
+    }
+
+    @if (tab() === 'tesoreria') {
+    <section class="treasury" aria-labelledby="treasury-title">
       <p class="eyebrow" id="treasury-title">Tesorería de Touge Spirit · 会計</p>
       @if (treasury(); as t) {
         <div class="treasury__stats">
@@ -80,5 +107,6 @@
         <p class="pass-card__text" role="status">Cargando…</p>
       }
     </section>
+    }
   </div>
 </section>

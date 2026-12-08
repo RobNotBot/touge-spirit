@@ -224,6 +224,9 @@ begin
   if now() not between v_route.checkin_opens and v_route.checkin_closes then
     return json_build_object('ok', false, 'error', 'El check-in de esta ruta está cerrado.');
   end if;
+  if exists (select 1 from public.seasons where id = v_route.season_id and ends_on < current_date) then
+    return json_build_object('ok', false, 'error', 'La temporada ha terminado: ya no se suma experiencia.');
+  end if;
 
   if nullif(trim(coalesce(p_token, '')), '') is not null then
     v_parts := string_to_array(trim(p_token), '.');
@@ -911,34 +914,7 @@ grant select on public.season_levels to anon, authenticated;
 drop policy if exists "niveles: leer" on public.season_levels;
 create policy "niveles: leer" on public.season_levels for select to anon, authenticated using (true);
 
--- Niveles por defecto de la Temporada 1 (se pueden cambiar desde el panel de admin)
-insert into public.season_levels (season_id, level, title, free_reward, premium_reward)
-select s.id, v.level, v.title, v.free_reward, v.premium_reward
-  from public.seasons s,
-       (values
-         (1, 'Novato',             'Insignia Novato',                         null),
-         (2, 'Rookie',             'Insignia Rookie',                         null),
-         (3, 'Aprendiz',           'Insignia Aprendiz',                       null),
-         (4, 'Callejero',          'Insignia Callejero',                      null),
-         (5, 'Piloto de puerto',   'Título «Piloto de puerto»',               'Pegatina exclusiva'),
-         (6, 'Trazada',            'Insignia Trazada',                        null),
-         (7, 'Ápex',               'Insignia Ápex',                           null),
-         (8, 'Contravolante',      'Eliges tu posición de salida en una ruta', null),
-         (9, 'Punta-tacón',        'Insignia Punta-tacón',                    null),
-         (10, 'Touge Runner',      'Título «Touge Runner»',                   'Llavero personalizado'),
-         (11, 'Convoy',            'Insignia Convoy',                         null),
-         (12, 'Montaña',           'Plaza reservada en quedadas y eventos',   null),
-         (13, 'Nocturno',          'Insignia Nocturno',                       null),
-         (14, 'Kaidō',             'Insignia Kaidō',                          null),
-         (15, 'Ace',               'Título «Ace»',                            'Ambientador o accesorio'),
-         (16, 'Veterano',          'Insignia Veterano',                       null),
-         (17, 'Maestro',           'Insignia Maestro',                        null),
-         (18, 'Leyenda local',     'Insignia Leyenda local',                  null),
-         (19, 'Espíritu touge',    'Insignia Espíritu touge',                 null),
-         (20, 'Leyenda del puerto','Título «Leyenda del puerto»',             'Camiseta exclusiva de temporada')
-       ) as v(level, title, free_reward, premium_reward)
- where s.name = 'Temporada 1'
-on conflict (season_id, level) do nothing;
+-- (Los niveles y recompensas de la Temporada 1 se cargan más abajo, en PASE v2.)
 
 create table if not exists public.missions (
   id               serial primary key,
@@ -1072,25 +1048,6 @@ as $$
     from (select coalesce(sum(amount), 0) as t from public.contributions where user_id = p_user) x;
 $$;
 
--- Título que se muestra: el elegido (si lo tiene desbloqueado) o el de su nivel
-create or replace function public.member_title(p_user uuid, p_season int)
-returns text
-language plpgsql stable security definer set search_path = ''
-as $$
-declare
-  v_level int := least(public.member_activities(p_user, p_season),
-                       coalesce((select levels from public.seasons where id = p_season), 20));
-  v_pick  text := (select title from public.profiles where id = p_user);
-begin
-  if v_pick is not null and exists (select 1 from public.season_levels
-       where season_id = p_season and level <= v_level and title = v_pick) then
-    return v_pick;
-  end if;
-  return (select title from public.season_levels where season_id = p_season and level <= v_level
-           order by level desc limit 1);
-end;
-$$;
-
 -- Racha de rutas oficiales seguidas (actual y mejor) hasta hoy
 create or replace function public.member_streak(p_user uuid, p_season int)
 returns json
@@ -1116,215 +1073,17 @@ begin
 end;
 $$;
 
--- Progreso de cada misión para un miembro
-create or replace function public.member_missions(p_user uuid, p_season int)
-returns json
-language plpgsql stable security definer set search_path = ''
-as $$
-declare
-  v_level  int := least(public.member_activities(p_user, p_season),
-                        coalesce((select levels from public.seasons where id = p_season), 20));
-  v_acts   int := public.member_activities(p_user, p_season);
-  v_best   int := (public.member_streak(p_user, p_season) ->> 'best')::int;
-  v_solid  int := (select count(*)::int from public.checkins c join public.routes r on r.id = c.route_id
-                    where c.user_id = p_user and r.season_id = p_season and r.kind in ('benefico', 'solidaria'));
-begin
-  return (
-    select coalesce(json_agg(json_build_object(
-             'code', m.code, 'title', m.title, 'description', m.description, 'kind', m.kind,
-             'target', m.target, 'reward', m.reward, 'physical', m.reward_physical,
-             'progress', least(m.target, p.v), 'done', p.v >= m.target) order by m.sort, m.id), '[]'::json)
-      from public.missions m
-      cross join lateral (select case m.kind
-                                   when 'racha' then v_best
-                                   when 'asistencias' then v_acts
-                                   when 'nivel' then v_level
-                                   when 'solidaria' then v_solid
-                                   else coalesce((select g.progress from public.mission_grants g
-                                                   where g.mission_id = m.id and g.user_id = p_user
-                                                     and g.season_id = p_season), 0)
-                                 end as v) p
-     where m.is_active);
-end;
-$$;
-
--- Recompensas físicas: conseguidas (premium por nivel y misiones físicas) y entregadas
-create or replace function public.member_rewards(p_user uuid, p_season int)
-returns json
-language plpgsql stable security definer set search_path = ''
-as $$
-declare
-  v_level   int := least(public.member_activities(p_user, p_season),
-                         coalesce((select levels from public.seasons where id = p_season), 20));
-  v_premium boolean := exists (select 1 from public.season_passes where user_id = p_user and season_id = p_season);
-  v_all     json;
-begin
-  select coalesce(json_agg(x order by x.ord), '[]'::json) into v_all
-    from (
-      select 'nivel' as source, l.level::text as ref, l.premium_reward as text, l.level as ord,
-             d.delivered_at
-        from public.season_levels l
-        left join public.reward_deliveries d
-               on d.user_id = p_user and d.season_id = p_season and d.source = 'nivel' and d.ref = l.level::text
-       where v_premium and l.season_id = p_season and l.level <= v_level and l.premium_reward is not null
-      union all
-      select 'mision', m->>'code', m->>'reward', 1000, d.delivered_at
-        from json_array_elements(public.member_missions(p_user, p_season)) m
-        left join public.reward_deliveries d
-               on d.user_id = p_user and d.season_id = p_season and d.source = 'mision' and d.ref = m->>'code'
-       where (m->>'done')::boolean and (m->>'physical')::boolean
-    ) x;
-  return v_all;
-end;
-$$;
-
 revoke all on function public.active_season() from public;
 revoke all on function public.member_avatar(uuid) from public;
 revoke all on function public.member_activities(uuid, int) from public;
 revoke all on function public.supporter_rank(uuid) from public;
-revoke all on function public.member_title(uuid, int) from public;
 revoke all on function public.member_streak(uuid, int) from public;
-revoke all on function public.member_missions(uuid, int) from public;
-revoke all on function public.member_rewards(uuid, int) from public;
 
 -- ------------------------------------------------ Funciones públicas
 
--- Temporada activa, sus niveles y sus actividades (sin códigos ni datos privados)
-create or replace function public.season_info()
-returns json
-language sql stable security definer set search_path = ''
-as $$
-  select json_build_object(
-    'season', (select json_build_object('id', s.id, 'name', s.name, 'starts_on', s.starts_on, 'ends_on', s.ends_on, 'levels', s.levels)
-                 from public.seasons s where s.is_active),
-    'levels', (select coalesce(json_agg(json_build_object('level', l.level, 'title', l.title, 'free', l.free_reward,
-                                                          'premium', l.premium_reward) order by l.level), '[]'::json)
-                 from public.season_levels l join public.seasons s on s.id = l.season_id and s.is_active),
-    'routes', (select coalesce(json_agg(json_build_object('id', r.id, 'title', r.title, 'kind', r.kind, 'date', r.date,
-                                                          'counts', r.counts, 'opens', r.checkin_opens, 'closes', r.checkin_closes)
-                                        order by r.date), '[]'::json)
-                 from public.routes r join public.seasons s on s.id = r.season_id and s.is_active),
-    'missions', (select coalesce(json_agg(json_build_object('code', m.code, 'title', m.title, 'description', m.description,
-                                                            'target', m.target, 'reward', m.reward) order by m.sort, m.id), '[]'::json)
-                   from public.missions m where m.is_active));
-$$;
-
--- Ranking de la temporada activa: nivel (= actividades), foto, título y distintivo de colaborador
-drop function if exists public.leaderboard(int);
-create or replace function public.leaderboard(p_limit int default 50)
-returns table (alias text, level int, activities int, is_me boolean, avatar jsonb, title text, supporter text, premium boolean)
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  with s as (select * from public.seasons where is_active limit 1),
-  t as (
-    select p.id, p.alias, count(*)::int as acts, min(c.created_at) as first_at, max(c.created_at) as last_at
-      from public.profiles p
-      join public.checkins c on c.user_id = p.id
-      join public.routes r on r.id = c.route_id and r.counts
-      join s on s.id = r.season_id
-     where p.is_public or p.id = auth.uid()
-     group by p.id, p.alias)
-  select t.alias, least(t.acts, (select levels from s)) as level, t.acts,
-         coalesce(t.id = auth.uid(), false) as is_me,
-         public.member_avatar(t.id), public.member_title(t.id, (select id from s)),
-         public.supporter_rank(t.id),
-         exists (select 1 from public.season_passes sp where sp.user_id = t.id and sp.season_id = (select id from s))
-    from t
-   order by t.acts desc, t.last_at asc
-   limit least(greatest(p_limit, 1), 200);
-$$;
-
 -- Mi perfil completo
 drop function if exists public.my_pass();
-create or replace function public.my_profile()
-returns json
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $$
-declare
-  v_user uuid := auth.uid();
-  v_s    public.seasons;
-  v_p    public.profiles;
-  v_acts int;
-begin
-  if v_user is null then
-    return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
-  end if;
-  select * into v_p from public.profiles where id = v_user;
-  select * into v_s from public.seasons where is_active limit 1;
-  v_acts := coalesce(public.member_activities(v_user, v_s.id), 0);
-  return json_build_object(
-    'ok', true,
-    'alias', v_p.alias, 'is_public', v_p.is_public, 'is_admin', v_p.is_admin, 'is_organizer', v_p.is_organizer,
-    'avatar', public.member_avatar(v_user), 'avatar_custom', v_p.avatar is not null,
-    'title', public.member_title(v_user, v_s.id),
-    'titles', (select coalesce(json_agg(l.title order by l.level), '[]'::json) from public.season_levels l
-                where l.season_id = v_s.id and l.level <= least(v_acts, v_s.levels)),
-    'level', least(v_acts, coalesce(v_s.levels, 20)), 'activities', v_acts,
-    'premium', exists (select 1 from public.season_passes where user_id = v_user and season_id = v_s.id),
-    'history', (select coalesce(json_agg(json_build_object('title', r.title, 'kind', r.kind, 'date', r.date, 'counts', r.counts)
-                                         order by r.date desc), '[]'::json)
-                  from public.checkins c join public.routes r on r.id = c.route_id
-                 where c.user_id = v_user and r.season_id = v_s.id),
-    'streak', public.member_streak(v_user, v_s.id),
-    'missions', public.member_missions(v_user, v_s.id),
-    'rewards', public.member_rewards(v_user, v_s.id),
-    'supporter', json_build_object('rank', public.supporter_rank(v_user),
-                                   'total', (select coalesce(sum(amount), 0) from public.contributions where user_id = v_user)));
-end;
-$$;
 
--- Cambiar mi foto de perfil (null = volver a la de mi coche), mi título o mi visibilidad
-create or replace function public.set_profile(p_changes jsonb)
-returns json
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_user uuid := auth.uid();
-  v_a    jsonb := p_changes -> 'avatar';
-begin
-  if v_user is null then
-    return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
-  end if;
-  if p_changes ? 'avatar' then
-    if v_a is null or jsonb_typeof(v_a) = 'null' then
-      update public.profiles set avatar = null where id = v_user;
-    elsif jsonb_typeof(v_a) = 'object'
-          and ((v_a ->> 'src') ~ ('^u/' || v_user::text || '/[0-9a-f-]{36}$') or (v_a ->> 'src') ~ '^img/garage/[a-z0-9-]{3,120}$')
-          and coalesce(v_a ->> 'w', '') ~ '^[1-9][0-9]{0,3}$' and coalesce(v_a ->> 'h', '') ~ '^[1-9][0-9]{0,3}$'
-          and coalesce(v_a ->> 'color', '') ~ '^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$' then
-      update public.profiles
-         set avatar = jsonb_build_object('src', v_a ->> 'src', 'w', (v_a ->> 'w')::int, 'h', (v_a ->> 'h')::int, 'color', v_a ->> 'color')
-       where id = v_user;
-    else
-      return json_build_object('ok', false, 'error', 'Esa foto no es válida.');
-    end if;
-  end if;
-  if p_changes ? 'title' then
-    update public.profiles set title = nullif(trim(p_changes ->> 'title'), '') where id = v_user;
-  end if;
-  if p_changes ? 'is_public' then
-    update public.profiles set is_public = coalesce((p_changes ->> 'is_public')::boolean, true) where id = v_user;
-  end if;
-  return json_build_object('ok', true);
-end;
-$$;
-
-revoke all on function public.season_info() from public;
-revoke all on function public.leaderboard(int) from public;
-revoke all on function public.my_profile() from public;
-revoke all on function public.set_profile(jsonb) from public;
-grant execute on function public.season_info() to anon, authenticated;
-grant execute on function public.leaderboard(int) to anon, authenticated;
-grant execute on function public.my_profile() to authenticated;
-grant execute on function public.set_profile(jsonb) to authenticated;
 
 -- =====================================================================
 -- ADMINISTRACIÓN · actividades, niveles, misiones, miembros, premium,
@@ -1385,29 +1144,6 @@ drop trigger if exists user_cars_notify on public.user_cars;
 create trigger user_cars_notify after insert or update of status on public.user_cars
   for each row execute function public.notify_user_cars();
 
--- Miembros (búsqueda para el panel)
-create or replace function public.admin_members(p_q text default '')
-returns json language plpgsql stable security definer set search_path = ''
-as $$
-declare v_s int := (select id from public.seasons where is_active limit 1);
-begin
-  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
-  return json_build_object('ok', true, 'items', (
-    select coalesce(json_agg(json_build_object(
-             'alias', p.alias, 'is_admin', p.is_admin, 'is_organizer', p.is_organizer,
-             'level', least(public.member_activities(p.id, v_s), coalesce((select levels from public.seasons where id = v_s), 20)),
-             'premium', exists (select 1 from public.season_passes sp where sp.user_id = p.id and sp.season_id = v_s),
-             'supporter', public.supporter_rank(p.id),
-             'missions', (select coalesce(json_agg(json_build_object('code', m.code, 'progress', g.progress)), '[]'::json)
-                            from public.mission_grants g join public.missions m on m.id = g.mission_id
-                           where g.user_id = p.id and g.season_id = v_s)
-           ) order by lower(p.alias)), '[]'::json)
-      from (select * from public.profiles
-             where trim(coalesce(p_q, '')) = '' or alias ilike '%' || replace(replace(trim(p_q), '%', ''), '_', '\_') || '%'
-             order by lower(alias) limit 60) p));
-end;
-$$;
-
 create or replace function public.admin_set_organizer(p_alias text, p_value boolean)
 returns json language plpgsql security definer set search_path = ''
 as $$
@@ -1433,46 +1169,6 @@ begin
 end;
 $$;
 
-create or replace function public.admin_save_activity(p jsonb)
-returns json language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_id     uuid := nullif(p ->> 'id', '')::uuid;
-  v_title  text := trim(coalesce(p ->> 'title', ''));
-  v_kind   text := coalesce(nullif(p ->> 'kind', ''), 'ruta');
-  v_date   date;
-  v_opens  timestamptz;
-  v_closes timestamptz;
-  v_season int := (select id from public.seasons where is_active limit 1);
-begin
-  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
-  if v_season is null then return json_build_object('ok', false, 'error', 'No hay ninguna temporada activa.'); end if;
-  begin
-    v_date := (p ->> 'date')::date;
-    v_opens := (p ->> 'opens')::timestamptz;
-    v_closes := (p ->> 'closes')::timestamptz;
-  exception when others then
-    return json_build_object('ok', false, 'error', 'Revisa la fecha y las horas del check-in.');
-  end;
-  if char_length(v_title) not between 3 and 80 then return json_build_object('ok', false, 'error', 'El nombre tiene que tener entre 3 y 80 caracteres.'); end if;
-  if v_kind not in ('ruta', 'quedada', 'evento', 'benefico', 'exposicion', 'solidaria', 'otro') then return json_build_object('ok', false, 'error', 'Tipo de actividad no válido.'); end if;
-  if v_date is null or v_opens is null or v_closes is null or v_closes <= v_opens then
-    return json_build_object('ok', false, 'error', 'El check-in tiene que cerrarse después de abrirse.');
-  end if;
-  if v_id is null then
-    insert into public.routes (season_id, title, kind, date, points, counts, checkin_opens, checkin_closes)
-    values (v_season, v_title, v_kind, v_date, 0, coalesce((p ->> 'counts')::boolean, true), v_opens, v_closes)
-    returning id into v_id;
-  else
-    update public.routes set title = v_title, kind = v_kind, date = v_date, counts = coalesce((p ->> 'counts')::boolean, true),
-           checkin_opens = v_opens, checkin_closes = v_closes
-     where id = v_id;
-    if not found then return json_build_object('ok', false, 'error', 'Esa actividad no existe.'); end if;
-  end if;
-  return json_build_object('ok', true, 'id', v_id);
-end;
-$$;
-
 create or replace function public.admin_delete_activity(p_id uuid)
 returns json language plpgsql security definer set search_path = ''
 as $$
@@ -1483,23 +1179,6 @@ begin
   end if;
   delete from public.routes where id = p_id;
   return json_build_object('ok', found);
-end;
-$$;
-
--- Niveles y recompensas de la temporada activa
-create or replace function public.admin_save_level(p_level int, p_title text, p_free text, p_premium text)
-returns json language plpgsql security definer set search_path = ''
-as $$
-declare v_s public.seasons := (select s from public.seasons s where is_active limit 1);
-begin
-  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
-  if v_s.id is null or p_level not between 1 and v_s.levels then return json_build_object('ok', false, 'error', 'Nivel no válido.'); end if;
-  if char_length(trim(coalesce(p_title, ''))) not between 2 and 40 then return json_build_object('ok', false, 'error', 'El título tiene que tener entre 2 y 40 caracteres.'); end if;
-  insert into public.season_levels (season_id, level, title, free_reward, premium_reward)
-  values (v_s.id, p_level, trim(p_title), nullif(trim(coalesce(p_free, '')), ''), nullif(trim(coalesce(p_premium, '')), ''))
-  on conflict (season_id, level) do update
-     set title = excluded.title, free_reward = excluded.free_reward, premium_reward = excluded.premium_reward;
-  return json_build_object('ok', true);
 end;
 $$;
 
@@ -1693,64 +1372,6 @@ begin
 end;
 $$;
 
--- Recompensas físicas pendientes de entregar (todos los miembros) y marcarlas
-create or replace function public.admin_rewards()
-returns json language plpgsql stable security definer set search_path = ''
-as $$
-declare v_s int := (select id from public.seasons where is_active limit 1);
-begin
-  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
-  return json_build_object('ok', true, 'items', (
-    select coalesce(json_agg(json_build_object('alias', p.alias, 'source', r->>'source', 'ref', r->>'ref', 'text', r->>'text',
-                                               'delivered_at', r->>'delivered_at') order by (r->>'delivered_at') nulls first, p.alias), '[]'::json)
-      from public.profiles p
-      cross join lateral json_array_elements(public.member_rewards(p.id, v_s)) r));
-end;
-$$;
-
-create or replace function public.admin_deliver(p_alias text, p_source text, p_ref text, p_delivered boolean default true)
-returns json language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_user uuid := (select id from public.profiles where lower(alias) = lower(trim(p_alias)));
-  v_s    int := (select id from public.seasons where is_active limit 1);
-begin
-  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
-  if v_user is null or p_source not in ('nivel', 'mision') then return json_build_object('ok', false, 'error', 'Datos no válidos.'); end if;
-  if p_delivered then
-    insert into public.reward_deliveries (user_id, season_id, source, ref, delivered_by) values (v_user, v_s, p_source, p_ref, auth.uid())
-    on conflict do nothing;
-  else
-    delete from public.reward_deliveries where user_id = v_user and season_id = v_s and source = p_source and ref = p_ref;
-  end if;
-  return json_build_object('ok', true);
-end;
-$$;
-
--- Temporadas: crear una nueva (copia los niveles de la activa) y activarla
-create or replace function public.admin_new_season(p_name text, p_starts date, p_ends date, p_levels int default 20, p_activate boolean default false)
-returns json language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_old int := (select id from public.seasons where is_active limit 1);
-  v_new int;
-begin
-  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
-  if char_length(trim(coalesce(p_name, ''))) not between 3 and 40 or p_starts is null or p_ends is null or p_ends <= p_starts then
-    return json_build_object('ok', false, 'error', 'Pon un nombre y unas fechas válidas.');
-  end if;
-  insert into public.seasons (name, starts_on, ends_on, levels) values (trim(p_name), p_starts, p_ends, greatest(1, least(100, coalesce(p_levels, 20))))
-  returning id into v_new;
-  insert into public.season_levels (season_id, level, title, free_reward, premium_reward)
-  select v_new, level, title, free_reward, premium_reward from public.season_levels where season_id = v_old and level <= coalesce(p_levels, 20);
-  if p_activate then
-    update public.seasons set is_active = false where is_active;
-    update public.seasons set is_active = true where id = v_new;
-  end if;
-  return json_build_object('ok', true, 'id', v_new);
-end;
-$$;
-
 create or replace function public.admin_activate_season(p_id int)
 returns json language plpgsql security definer set search_path = ''
 as $$
@@ -1763,27 +1384,16 @@ begin
 end;
 $$;
 
-create or replace function public.admin_seasons()
-returns json language plpgsql stable security definer set search_path = ''
-as $$
-begin
-  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
-  return json_build_object('ok', true, 'items', (select coalesce(json_agg(json_build_object('id', id, 'name', name, 'starts_on', starts_on,
-    'ends_on', ends_on, 'levels', levels, 'active', is_active) order by starts_on desc), '[]'::json) from public.seasons));
-end;
-$$;
-
 do $$
 declare f text;
 begin
   foreach f in array array[
-    'my_notifications()', 'read_notifications()', 'admin_members(text)', 'admin_set_organizer(text, boolean)', 'admin_activities()',
-    'admin_save_activity(jsonb)', 'admin_delete_activity(uuid)', 'admin_save_level(int, text, text, text)', 'admin_missions()',
+    'my_notifications()', 'read_notifications()', 'admin_set_organizer(text, boolean)', 'admin_activities()',
+    'admin_delete_activity(uuid)', 'admin_missions()',
     'admin_save_mission(jsonb)', 'admin_grant_mission(text, text, int)', 'admin_set_premium(text, boolean, numeric, text)',
     'admin_add_contribution(text, numeric, text, text, date)', 'admin_delete_contribution(int)', 'admin_finance()',
-    'admin_treasury_add(text, numeric, text, text, date)', 'admin_treasury_delete(int)', 'treasury_summary()', 'admin_rewards()',
-    'admin_deliver(text, text, text, boolean)', 'admin_new_season(text, date, date, int, boolean)', 'admin_activate_season(int)',
-    'admin_seasons()']
+    'admin_treasury_add(text, numeric, text, text, date)', 'admin_treasury_delete(int)', 'treasury_summary()',
+    'admin_activate_season(int)']
   loop
     execute format('revoke all on function public.%s from public', f);
     execute format('grant execute on function public.%s to authenticated', f);
@@ -2127,3 +1737,754 @@ revoke all on function public.workshops_public() from public;
 revoke all on function public.workshop_reviews() from public;
 grant execute on function public.workshops_public() to anon, authenticated;
 grant execute on function public.workshop_reviews() to anon, authenticated;
+
+-- =====================================================================
+-- PASE v2 · Experiencia (XP), 25 niveles con sobrepase y recompensas
+--           que se reclaman
+-- ---------------------------------------------------------------------
+--   · Cada actividad da la XP que diga el admin (100 = un nivel, 50 =
+--     medio). Cada nivel pide su XP (100 por defecto). Los admins también
+--     pueden sumar o quitar XP (desafíos especiales, correcciones…).
+--   · Niveles 1-20: pase (gratis + premium en 5, 10, 15 y 20).
+--     Niveles 21-25: sobrepase (títulos de temporada).
+--   · Cada recompensa tiene nombre, tipo, imagen y estado:
+--     bloqueada → disponible para reclamar → pendiente de entrega → entregada.
+--     Títulos, insignias y marcos van al perfil al reclamarlos (y se
+--     conservan al acabar la temporada). Lo físico (objetos y ventajas)
+--     queda pendiente hasta que un admin lo entrega. Algunas recompensas
+--     piden adjuntar una foto (p. ej. un sticker personalizado de tu coche).
+--   · Al terminar la temporada (ends_on) ya no se suma experiencia.
+-- =====================================================================
+
+alter table public.seasons add column if not exists main_levels int not null default 20;
+alter table public.routes add column if not exists xp int not null default 100 check (xp between 0 and 1000);
+grant select (xp) on public.routes to anon, authenticated;
+alter table public.season_levels add column if not exists xp int not null default 100 check (xp between 1 and 10000);
+alter table public.season_levels add column if not exists free_type text check (free_type in ('titulo', 'insignia', 'marco', 'ventaja', 'objeto'));
+alter table public.season_levels add column if not exists premium_type text check (premium_type in ('titulo', 'insignia', 'marco', 'ventaja', 'objeto'));
+alter table public.season_levels add column if not exists free_image jsonb;
+alter table public.season_levels add column if not exists premium_image jsonb;
+alter table public.season_levels add column if not exists free_photo boolean not null default false;      -- pide adjuntar foto
+alter table public.season_levels add column if not exists premium_photo boolean not null default false;
+alter table public.missions add column if not exists reward_type text check (reward_type in ('titulo', 'insignia', 'marco', 'ventaja', 'objeto'));
+alter table public.missions add column if not exists needs_photo boolean not null default false;
+alter table public.missions add column if not exists xp int not null default 0 check (xp between 0 and 1000);  -- XP al reclamarla
+alter table public.profiles add column if not exists frame text;   -- marco elegido: "<temporada>:<nivel>:<free|premium>"
+
+create table if not exists public.xp_adjustments (
+  id          serial primary key,
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  season_id   int not null references public.seasons (id) on delete cascade,
+  amount      int not null check (amount between -10000 and 10000 and amount <> 0),
+  reason      text,
+  created_by  uuid references public.profiles (id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create table if not exists public.reward_claims (
+  user_id       uuid not null references public.profiles (id) on delete cascade,
+  season_id     int not null references public.seasons (id) on delete cascade,
+  level         int not null,
+  track         text not null check (track in ('free', 'premium')),
+  photo         jsonb,
+  claimed_at    timestamptz not null default now(),
+  delivered_at  timestamptz,
+  delivered_by  uuid references public.profiles (id) on delete set null,
+  primary key (user_id, season_id, level, track)
+);
+create table if not exists public.mission_claims (
+  user_id       uuid not null references public.profiles (id) on delete cascade,
+  season_id     int not null references public.seasons (id) on delete cascade,
+  mission_id    int not null references public.missions (id) on delete cascade,
+  photo         jsonb,
+  claimed_at    timestamptz not null default now(),
+  delivered_at  timestamptz,
+  delivered_by  uuid references public.profiles (id) on delete set null,
+  primary key (user_id, season_id, mission_id)
+);
+alter table public.xp_adjustments enable row level security;
+alter table public.reward_claims  enable row level security;
+alter table public.mission_claims enable row level security;
+revoke all on public.xp_adjustments, public.reward_claims, public.mission_claims from anon, authenticated;
+drop table if exists public.reward_deliveries;   -- (sustituida por reward_claims)
+
+-- Cambios de una sola vez (para no pisar lo que los admins editen después)
+create table if not exists private.migrations (name text primary key, at timestamptz not null default now());
+revoke all on private.migrations from public;
+do $$
+begin
+  if not exists (select 1 from private.migrations where name = 'pase-v2-t1') then
+    delete from public.season_levels where season_id in (select id from public.seasons where name = 'Temporada 1');
+    insert into public.season_levels (season_id, level, title, xp, free_reward, free_type, free_photo, premium_reward, premium_type)
+    select s.id, v.level, 'Nivel ' || v.level, 100, v.free, v.free_type, v.photo, v.premium, v.premium_type
+      from public.seasons s,
+           (values
+             (1,  'Bolsita de chuches',              'objeto',   false, null::text,                        null::text),
+             (2,  'Título: Novato',                  'titulo',   false, null,                              null),
+             (3,  'Insignia de temporada',           'insignia', false, null,                              null),
+             (4,  'Pegatina TS',                     'objeto',   false, null,                              null),
+             (5,  'Insignia especial',               'insignia', false, 'Ambientador',                     'objeto'),
+             (6,  'Marco de perfil',                 'marco',    false, null,                              null),
+             (7,  'Sticker personalizado',           'objeto',   true,  null,                              null),
+             (8,  'Título: Copiloto',                'titulo',   false, null,                              null),
+             (9,  'Pegatina de temporada',           'objeto',   false, null,                              null),
+             (10, 'Pegatina TS',                     'objeto',   false, 'Pegatina premium',                'objeto'),
+             (11, 'Bolsita de chuches',              'objeto',   false, null,                              null),
+             (12, 'Insignia de veterano',            'insignia', false, null,                              null),
+             (13, 'Foto aleatoria',                  'objeto',   false, null,                              null),
+             (14, 'Título: Espíritu del Touge',      'titulo',   false, null,                              null),
+             (15, 'Pegatina',                        'objeto',   false, 'Llavero exclusivo',               'objeto'),
+             (16, 'Marco de perfil especial',        'marco',    false, null,                              null),
+             (17, 'Foto aleatoria',                  'objeto',   false, null,                              null),
+             (18, 'Ventaja en detailing',            'ventaja',  false, null,                              null),
+             (19, 'Insignia de élite',               'insignia', false, null,                              null),
+             (20, 'Camiseta de temporada',           'objeto',   false, 'Reconocimiento de temporada 1',   'objeto'),
+             (21, 'Título: Recién llegado a Touge Spirit', 'titulo', false, null,                          null),
+             (22, 'Título: Novato de Temporada 1',   'titulo',   false, null,                              null),
+             (23, 'Título: Espíritu Navideño',       'titulo',   false, null,                              null),
+             (24, 'Título: Leyenda navideña',        'titulo',   false, null,                              null),
+             (25, 'Título: As de Temporada 1',       'titulo',   false, null,                              null)
+           ) as v(level, free, free_type, photo, premium, premium_type)
+     where s.name = 'Temporada 1';
+    update public.seasons set levels = 25, main_levels = 20 where name = 'Temporada 1';
+    update public.missions set reward_type = 'insignia' where code in ('constancia', 'veterano', 'solidario', 'lider', 'explorador');
+    update public.missions set reward_type = 'objeto', reward_physical = true where code = 'incondicional';
+    update public.missions set description = 'Lidera un convoy en una ruta oficial (lo marca un organizador).' where code = 'lider';
+    update public.missions set description = 'Propón una ruta que acabe siendo oficial (lo marca un organizador).' where code = 'explorador';
+    insert into public.missions (code, title, description, kind, target, reward, reward_type, reward_physical, needs_photo, sort)
+    values ('sticker', 'Tu coche en sticker', 'Asiste a 3 rutas oficiales y pide un sticker personalizado de tu coche (adjunta una foto).',
+            'asistencias', 3, 'Sticker personalizado de tu coche', 'objeto', true, true, 35)
+    on conflict (code) do nothing;
+    insert into private.migrations (name) values ('pase-v2-t1');
+  end if;
+end $$;
+
+-- ------------------------------------------------ Funciones internas
+create or replace function public.member_xp(p_user uuid, p_season int)
+returns int language sql stable security definer set search_path = ''
+as $$
+  select (coalesce((select sum(r.xp) from public.checkins c join public.routes r on r.id = c.route_id
+                     where c.user_id = p_user and r.season_id = p_season and r.counts), 0)
+        + coalesce((select sum(amount) from public.xp_adjustments where user_id = p_user and season_id = p_season), 0)
+        + coalesce((select sum(m.xp) from public.mission_claims mc join public.missions m on m.id = mc.mission_id
+                     where mc.user_id = p_user and mc.season_id = p_season), 0))::int;
+$$;
+
+-- Nivel por XP: niveles cuya XP acumulada ya se ha alcanzado
+create or replace function public.level_for_xp(p_season int, p_xp int)
+returns int language sql stable security definer set search_path = ''
+as $$
+  select count(*)::int from (select sum(xp) over (order by level) as cum from public.season_levels where season_id = p_season) x
+   where x.cum <= greatest(p_xp, 0);
+$$;
+
+create or replace function public.member_level(p_user uuid, p_season int)
+returns int language sql stable security definer set search_path = ''
+as $$ select public.level_for_xp(p_season, public.member_xp(p_user, p_season)); $$;
+
+create or replace function public.reward_state(p_reached boolean, p_type text, p_claimed timestamptz, p_delivered timestamptz)
+returns text language sql immutable
+as $$
+  select case when p_claimed is not null and (p_delivered is not null or p_type in ('titulo', 'insignia', 'marco')) then 'done'
+              when p_claimed is not null then 'pending'
+              when p_reached then 'available'
+              else 'locked' end;
+$$;
+
+-- Inventario permanente: títulos, insignias y marcos reclamados (todas las temporadas)
+create or replace function public.member_inventory(p_user uuid)
+returns json language sql stable security definer set search_path = ''
+as $$
+  with lv as (
+    select c.season_id, c.level, c.track, s.name as season,
+           case when c.track = 'free' then l.free_reward else l.premium_reward end as name,
+           case when c.track = 'free' then l.free_type else l.premium_type end as type
+      from public.reward_claims c
+      join public.season_levels l on l.season_id = c.season_id and l.level = c.level
+      join public.seasons s on s.id = c.season_id
+     where c.user_id = p_user),
+  ms as (
+    select m.reward as name, m.reward_type as type, s.name as season
+      from public.mission_claims mc join public.missions m on m.id = mc.mission_id join public.seasons s on s.id = mc.season_id
+     where mc.user_id = p_user and m.reward is not null)
+  select json_build_object(
+    'titles', (select coalesce(json_agg(distinct regexp_replace(name, '^T[ií]tulo:\s*', '')), '[]'::json) from lv where type = 'titulo'),
+    'badges', (select coalesce(json_agg(json_build_object('name', name, 'season', season)), '[]'::json)
+                 from (select name, season from lv where type = 'insignia' union all select name, season from ms where type = 'insignia') b),
+    'frames', (select coalesce(json_agg(json_build_object('key', season_id || ':' || level || ':' || track, 'name', name, 'level', level, 'season', season)
+                                        order by season_id, level), '[]'::json) from lv where type = 'marco'));
+$$;
+
+-- Título que se muestra: el elegido (si lo tiene) o el último que reclamó
+create or replace function public.member_title(p_user uuid)
+returns text language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_pick   text := (select title from public.profiles where id = p_user);
+  v_titles json := public.member_inventory(p_user) -> 'titles';
+begin
+  if v_pick is not null and exists (select 1 from json_array_elements_text(v_titles) t where t = v_pick) then
+    return v_pick;
+  end if;
+  return (select regexp_replace(case when c.track = 'free' then l.free_reward else l.premium_reward end, '^T[ií]tulo:\s*', '')
+            from public.reward_claims c join public.season_levels l on l.season_id = c.season_id and l.level = c.level
+           where c.user_id = p_user and (case when c.track = 'free' then l.free_type else l.premium_type end) = 'titulo'
+           order by c.claimed_at desc limit 1);
+end;
+$$;
+
+create or replace function public.member_frame(p_user uuid)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select p.frame from public.profiles p
+   where p.id = p_user and p.frame is not null
+     and exists (select 1 from json_array_elements(public.member_inventory(p_user) -> 'frames') f where f ->> 'key' = p.frame);
+$$;
+
+-- Misiones con progreso y estado de su recompensa
+create or replace function public.member_missions(p_user uuid, p_season int)
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_level int := public.member_level(p_user, p_season);
+  v_acts  int := public.member_activities(p_user, p_season);
+  v_best  int := (public.member_streak(p_user, p_season) ->> 'best')::int;
+  v_solid int := (select count(*)::int from public.checkins c join public.routes r on r.id = c.route_id
+                   where c.user_id = p_user and r.season_id = p_season and r.kind in ('benefico', 'solidaria'));
+begin
+  return (
+    select coalesce(json_agg(json_build_object(
+             'code', m.code, 'title', m.title, 'description', m.description, 'kind', m.kind, 'target', m.target,
+             'reward', m.reward, 'reward_type', m.reward_type, 'physical', m.reward_physical, 'needs_photo', m.needs_photo, 'xp', m.xp,
+             'progress', least(m.target, p.v), 'done', p.v >= m.target,
+             'state', public.reward_state(p.v >= m.target, case when m.reward_physical then 'objeto' else coalesce(m.reward_type, 'insignia') end,
+                                          mc.claimed_at, mc.delivered_at)) order by m.sort, m.id), '[]'::json)
+      from public.missions m
+      cross join lateral (select case m.kind
+                                   when 'racha' then v_best
+                                   when 'asistencias' then v_acts
+                                   when 'nivel' then v_level
+                                   when 'solidaria' then v_solid
+                                   else coalesce((select g.progress from public.mission_grants g
+                                                   where g.mission_id = m.id and g.user_id = p_user and g.season_id = p_season), 0)
+                                 end as v) p
+      left join public.mission_claims mc on mc.mission_id = m.id and mc.user_id = p_user and mc.season_id = p_season
+     where m.is_active);
+end;
+$$;
+
+-- El pase completo de un miembro: cada nivel con sus dos recompensas y su estado
+create or replace function public.pass_track(p_user uuid, p_season int)
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_level   int := case when p_user is null then 0 else public.member_level(p_user, p_season) end;
+  v_premium boolean := p_user is not null and exists (select 1 from public.season_passes where user_id = p_user and season_id = p_season);
+  v_main    int := coalesce((select main_levels from public.seasons where id = p_season), 20);
+begin
+  return (
+    select coalesce(json_agg(json_build_object(
+             'level', l.level, 'title', l.title, 'xp', l.xp, 'cum', l.cum, 'overpass', l.level > v_main,
+             'free', case when l.free_reward is null then null else json_build_object(
+                       'name', l.free_reward, 'type', l.free_type, 'image', l.free_image, 'photo', l.free_photo,
+                       'state', public.reward_state(v_level >= l.level, l.free_type, cf.claimed_at, cf.delivered_at)) end,
+             'premium', case when l.premium_reward is null then null else json_build_object(
+                       'name', l.premium_reward, 'type', l.premium_type, 'image', l.premium_image, 'photo', l.premium_photo,
+                       'state', public.reward_state(v_level >= l.level and v_premium, l.premium_type, cp.claimed_at, cp.delivered_at)) end
+           ) order by l.level), '[]'::json)
+      from (select *, sum(xp) over (order by level) as cum from public.season_levels where season_id = p_season) l
+      left join public.reward_claims cf on cf.user_id = p_user and cf.season_id = p_season and cf.level = l.level and cf.track = 'free'
+      left join public.reward_claims cp on cp.user_id = p_user and cp.season_id = p_season and cp.level = l.level and cp.track = 'premium');
+end;
+$$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['member_xp(uuid, int)', 'level_for_xp(int, int)', 'member_level(uuid, int)', 'member_inventory(uuid)',
+    'member_title(uuid)', 'member_frame(uuid)', 'member_missions(uuid, int)', 'pass_track(uuid, int)']
+  loop
+    execute format('revoke all on function public.%s from public', f);
+  end loop;
+end $$;
+drop function if exists public.member_title(uuid, int);
+drop function if exists public.member_rewards(uuid, int);
+
+-- ------------------------------------------------ Funciones públicas
+
+-- Temporada activa: niveles con recompensas, actividades (con su XP) y misiones
+create or replace function public.season_info()
+returns json language sql stable security definer set search_path = ''
+as $$
+  select json_build_object(
+    'season', (select json_build_object('id', s.id, 'name', s.name, 'starts_on', s.starts_on, 'ends_on', s.ends_on,
+                                        'levels', s.levels, 'main_levels', s.main_levels)
+                 from public.seasons s where s.is_active),
+    'levels', (select public.pass_track(null, s.id) from public.seasons s where s.is_active),
+    'routes', (select coalesce(json_agg(json_build_object('id', r.id, 'title', r.title, 'kind', r.kind, 'date', r.date, 'xp', r.xp,
+                                                          'counts', r.counts, 'opens', r.checkin_opens, 'closes', r.checkin_closes)
+                                        order by r.date), '[]'::json)
+                 from public.routes r join public.seasons s on s.id = r.season_id and s.is_active),
+    'missions', (select coalesce(json_agg(json_build_object('code', m.code, 'title', m.title, 'description', m.description,
+                                                            'target', m.target, 'reward', m.reward, 'reward_type', m.reward_type,
+                                                            'needs_photo', m.needs_photo, 'kind', m.kind) order by m.sort, m.id), '[]'::json)
+                   from public.missions m where m.is_active));
+$$;
+
+-- Ranking por experiencia
+drop function if exists public.leaderboard(int);
+create or replace function public.leaderboard(p_limit int default 50)
+returns table (alias text, level int, xp int, activities int, is_me boolean, avatar jsonb, title text, supporter text, premium boolean, frame text)
+language sql stable security definer set search_path = ''
+as $$
+  with s as (select * from public.seasons where is_active limit 1),
+  t as (
+    select p.id, p.alias, public.member_xp(p.id, (select id from s)) as xp,
+           public.member_activities(p.id, (select id from s)) as acts,
+           (select max(c.created_at) from public.checkins c where c.user_id = p.id) as last_at
+      from public.profiles p
+     where p.is_public or p.id = auth.uid())
+  select t.alias, public.level_for_xp((select id from s), t.xp), t.xp, t.acts,
+         coalesce(t.id = auth.uid(), false), public.member_avatar(t.id), public.member_title(t.id),
+         public.supporter_rank(t.id),
+         exists (select 1 from public.season_passes sp where sp.user_id = t.id and sp.season_id = (select id from s)),
+         public.member_frame(t.id)
+    from t
+   where t.xp > 0
+   order by t.xp desc, t.last_at asc nulls last
+   limit least(greatest(p_limit, 1), 200);
+$$;
+
+-- Mi perfil completo
+create or replace function public.my_profile()
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_s    public.seasons;
+  v_p    public.profiles;
+  v_xp   int;
+  v_lv   int;
+begin
+  if v_user is null then
+    return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
+  end if;
+  select * into v_p from public.profiles where id = v_user;
+  select * into v_s from public.seasons where is_active limit 1;
+  v_xp := public.member_xp(v_user, v_s.id);
+  v_lv := public.level_for_xp(v_s.id, v_xp);
+  return json_build_object(
+    'ok', true,
+    'alias', v_p.alias, 'is_public', v_p.is_public, 'is_admin', v_p.is_admin, 'is_organizer', v_p.is_organizer,
+    'avatar', public.member_avatar(v_user), 'avatar_custom', v_p.avatar is not null,
+    'title', public.member_title(v_user), 'frame', public.member_frame(v_user),
+    'inventory', public.member_inventory(v_user),
+    'xp', v_xp, 'level', v_lv, 'activities', public.member_activities(v_user, v_s.id),
+    'level_start', coalesce((select sum(xp) from public.season_levels where season_id = v_s.id and level <= v_lv), 0),
+    'next_at', (select sum(xp) from public.season_levels where season_id = v_s.id and level <= v_lv + 1
+                 having max(level) = v_lv + 1),
+    'premium', exists (select 1 from public.season_passes where user_id = v_user and season_id = v_s.id),
+    'season_over', v_s.ends_on < current_date,
+    'history', (select coalesce(json_agg(json_build_object('title', r.title, 'kind', r.kind, 'date', r.date, 'counts', r.counts, 'xp', r.xp)
+                                         order by r.date desc), '[]'::json)
+                  from public.checkins c join public.routes r on r.id = c.route_id
+                 where c.user_id = v_user and r.season_id = v_s.id),
+    'streak', public.member_streak(v_user, v_s.id),
+    'missions', public.member_missions(v_user, v_s.id),
+    'track', public.pass_track(v_user, v_s.id),
+    'supporter', json_build_object('rank', public.supporter_rank(v_user),
+                                   'total', (select coalesce(sum(amount), 0) from public.contributions where user_id = v_user)));
+end;
+$$;
+
+-- Reclamar la recompensa de un nivel (gratis o premium)
+create or replace function public.claim_reward(p_level int, p_track text, p_photo jsonb default null)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_s    int := (select id from public.seasons where is_active limit 1);
+  v_l    public.season_levels;
+  v_name text;
+  v_type text;
+  v_need boolean;
+begin
+  if v_user is null then return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.'); end if;
+  select * into v_l from public.season_levels where season_id = v_s and level = p_level;
+  if v_l.level is null or p_track not in ('free', 'premium') then return json_build_object('ok', false, 'error', 'Esa recompensa no existe.'); end if;
+  if p_track = 'free' then v_name := v_l.free_reward; v_type := v_l.free_type; v_need := v_l.free_photo;
+  else v_name := v_l.premium_reward; v_type := v_l.premium_type; v_need := v_l.premium_photo; end if;
+  if v_name is null then return json_build_object('ok', false, 'error', 'Ese nivel no tiene recompensa ' || case when p_track = 'free' then 'gratis.' else 'premium.' end); end if;
+  if public.member_level(v_user, v_s) < p_level then return json_build_object('ok', false, 'error', 'Todavía no has llegado a ese nivel.'); end if;
+  if p_track = 'premium' and not exists (select 1 from public.season_passes where user_id = v_user and season_id = v_s) then
+    return json_build_object('ok', false, 'error', 'Es una recompensa del pase premium.');
+  end if;
+  if v_need and not coalesce(jsonb_typeof(p_photo) = 'object' and (p_photo ->> 'src') ~ ('^c/' || v_user::text || '/[0-9a-f-]{36}$'), false) then
+    return json_build_object('ok', false, 'error', 'Esta recompensa necesita que adjuntes una foto.');
+  end if;
+  insert into public.reward_claims (user_id, season_id, level, track, photo,
+                                    delivered_at)
+  values (v_user, v_s, p_level, p_track, case when v_need then p_photo end,
+          case when v_type in ('titulo', 'insignia', 'marco') then now() end)
+  on conflict do nothing;
+  if not found then return json_build_object('ok', false, 'error', 'Ya la habías reclamado.'); end if;
+  if v_type not in ('titulo', 'insignia', 'marco') then
+    perform public.notify_admins((select alias from public.profiles where id = v_user) || ' ha reclamado «' || v_name || '» (nivel ' || p_level || '). Entrégasela.', '#pase');
+  end if;
+  return json_build_object('ok', true, 'digital', v_type in ('titulo', 'insignia', 'marco'), 'name', v_name);
+end;
+$$;
+
+-- Reclamar la recompensa de una misión completada
+create or replace function public.claim_mission(p_code text, p_photo jsonb default null)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_s    int := (select id from public.seasons where is_active limit 1);
+  v_m    public.missions := (select m from public.missions m where code = p_code and is_active);
+  v_done boolean;
+  v_phys boolean;
+begin
+  if v_user is null then return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.'); end if;
+  if v_m.id is null then return json_build_object('ok', false, 'error', 'Esa misión no existe.'); end if;
+  select (x ->> 'done')::boolean into v_done from json_array_elements(public.member_missions(v_user, v_s)) x where x ->> 'code' = p_code;
+  if not coalesce(v_done, false) then return json_build_object('ok', false, 'error', 'Todavía no has completado esta misión.'); end if;
+  if v_m.needs_photo and not coalesce(jsonb_typeof(p_photo) = 'object' and (p_photo ->> 'src') ~ ('^c/' || v_user::text || '/[0-9a-f-]{36}$'), false) then
+    return json_build_object('ok', false, 'error', 'Esta recompensa necesita que adjuntes una foto.');
+  end if;
+  v_phys := v_m.reward_physical or coalesce(v_m.reward_type, 'insignia') in ('objeto', 'ventaja');
+  insert into public.mission_claims (user_id, season_id, mission_id, photo, delivered_at)
+  values (v_user, v_s, v_m.id, case when v_m.needs_photo then p_photo end, case when v_phys then null else now() end)
+  on conflict do nothing;
+  if not found then return json_build_object('ok', false, 'error', 'Ya la habías reclamado.'); end if;
+  if v_phys then
+    perform public.notify_admins((select alias from public.profiles where id = v_user) || ' ha reclamado «' || coalesce(v_m.reward, v_m.title) || '» (misión ' || v_m.title || ').', '#pase');
+  end if;
+  return json_build_object('ok', true, 'digital', not v_phys, 'name', coalesce(v_m.reward, v_m.title));
+end;
+$$;
+
+-- Cambiar mi foto, título, marco o visibilidad
+create or replace function public.set_profile(p_changes jsonb)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_a    jsonb := p_changes -> 'avatar';
+begin
+  if v_user is null then return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.'); end if;
+  if p_changes ? 'avatar' then
+    if v_a is null or jsonb_typeof(v_a) = 'null' then
+      update public.profiles set avatar = null where id = v_user;
+    elsif jsonb_typeof(v_a) = 'object'
+          and ((v_a ->> 'src') ~ ('^u/' || v_user::text || '/[0-9a-f-]{36}$') or (v_a ->> 'src') ~ '^img/garage/[a-z0-9-]{3,120}$')
+          and coalesce(v_a ->> 'w', '') ~ '^[1-9][0-9]{0,3}$' and coalesce(v_a ->> 'h', '') ~ '^[1-9][0-9]{0,3}$'
+          and coalesce(v_a ->> 'color', '') ~ '^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$' then
+      update public.profiles
+         set avatar = jsonb_build_object('src', v_a ->> 'src', 'w', (v_a ->> 'w')::int, 'h', (v_a ->> 'h')::int, 'color', v_a ->> 'color')
+       where id = v_user;
+    else
+      return json_build_object('ok', false, 'error', 'Esa foto no es válida.');
+    end if;
+  end if;
+  if p_changes ? 'title' then update public.profiles set title = nullif(trim(p_changes ->> 'title'), '') where id = v_user; end if;
+  if p_changes ? 'frame' then update public.profiles set frame = nullif(trim(p_changes ->> 'frame'), '') where id = v_user; end if;
+  if p_changes ? 'is_public' then update public.profiles set is_public = coalesce((p_changes ->> 'is_public')::boolean, true) where id = v_user; end if;
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- ------------------------------------------------ Administración (pase v2)
+
+create or replace function public.admin_members(p_q text default '')
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+declare v_s int := (select id from public.seasons where is_active limit 1);
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  return json_build_object('ok', true, 'items', (
+    select coalesce(json_agg(json_build_object(
+             'alias', p.alias, 'is_admin', p.is_admin, 'is_organizer', p.is_organizer,
+             'xp', public.member_xp(p.id, v_s), 'level', public.member_level(p.id, v_s),
+             'premium', exists (select 1 from public.season_passes sp where sp.user_id = p.id and sp.season_id = v_s),
+             'supporter', public.supporter_rank(p.id),
+             'missions', (select coalesce(json_agg(json_build_object('code', m.code, 'progress', g.progress)), '[]'::json)
+                            from public.mission_grants g join public.missions m on m.id = g.mission_id
+                           where g.user_id = p.id and g.season_id = v_s)
+           ) order by lower(p.alias)), '[]'::json)
+      from (select * from public.profiles
+             where trim(coalesce(p_q, '')) = '' or alias ilike '%' || replace(replace(trim(p_q), '%', ''), '_', '\_') || '%'
+             order by lower(alias) limit 60) p));
+end;
+$$;
+
+-- Progreso detallado de un miembro (XP, ajustes, recompensas e historial)
+create or replace function public.admin_member(p_alias text)
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_user uuid := (select id from public.profiles where lower(alias) = lower(trim(p_alias)));
+  v_s    int := (select id from public.seasons where is_active limit 1);
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if v_user is null then return json_build_object('ok', false, 'error', 'No hay nadie con ese apodo.'); end if;
+  return json_build_object('ok', true, 'alias', (select alias from public.profiles where id = v_user),
+    'xp', public.member_xp(v_user, v_s), 'level', public.member_level(v_user, v_s),
+    'adjustments', (select coalesce(json_agg(json_build_object('amount', a.amount, 'reason', a.reason, 'at', a.created_at, 'by', p.alias)
+                      order by a.created_at desc), '[]'::json)
+                      from public.xp_adjustments a left join public.profiles p on p.id = a.created_by
+                     where a.user_id = v_user and a.season_id = v_s),
+    'history', (select coalesce(json_agg(json_build_object('title', r.title, 'date', r.date, 'xp', case when r.counts then r.xp else 0 end)
+                  order by r.date desc), '[]'::json)
+                  from public.checkins c join public.routes r on r.id = c.route_id where c.user_id = v_user and r.season_id = v_s),
+    'track', public.pass_track(v_user, v_s), 'missions', public.member_missions(v_user, v_s));
+end;
+$$;
+
+-- Sumar o quitar experiencia (desafíos especiales, correcciones…)
+create or replace function public.admin_add_xp(p_alias text, p_amount int, p_reason text default null)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := (select id from public.profiles where lower(alias) = lower(trim(p_alias)));
+  v_s    public.seasons := (select s from public.seasons s where is_active limit 1);
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if v_user is null then return json_build_object('ok', false, 'error', 'No hay nadie con ese apodo.'); end if;
+  if coalesce(p_amount, 0) = 0 or abs(p_amount) > 10000 then return json_build_object('ok', false, 'error', 'Cantidad de XP no válida.'); end if;
+  if v_s.ends_on < current_date then return json_build_object('ok', false, 'error', 'La temporada ha terminado: ya no se suma experiencia.'); end if;
+  insert into public.xp_adjustments (user_id, season_id, amount, reason, created_by)
+  values (v_user, v_s.id, p_amount, nullif(trim(coalesce(p_reason, '')), ''), auth.uid());
+  if p_amount > 0 then
+    perform public.notify(v_user, '+' || p_amount || ' XP' || coalesce(': ' || nullif(trim(coalesce(p_reason, '')), ''), '') || '.', '#pase');
+  end if;
+  return json_build_object('ok', true, 'xp', public.member_xp(v_user, v_s.id), 'level', public.member_level(v_user, v_s.id));
+end;
+$$;
+
+create or replace function public.admin_save_activity(p jsonb)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_id     uuid := nullif(p ->> 'id', '')::uuid;
+  v_title  text := trim(coalesce(p ->> 'title', ''));
+  v_kind   text := coalesce(nullif(p ->> 'kind', ''), 'ruta');
+  v_xp     int;
+  v_date   date;
+  v_opens  timestamptz;
+  v_closes timestamptz;
+  v_season int := (select id from public.seasons where is_active limit 1);
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if v_season is null then return json_build_object('ok', false, 'error', 'No hay ninguna temporada activa.'); end if;
+  begin
+    v_date := (p ->> 'date')::date;
+    v_opens := (p ->> 'opens')::timestamptz;
+    v_closes := (p ->> 'closes')::timestamptz;
+    v_xp := coalesce(nullif(p ->> 'xp', '')::int, 100);
+  exception when others then
+    return json_build_object('ok', false, 'error', 'Revisa la fecha, las horas del check-in y la XP.');
+  end;
+  if char_length(v_title) not between 3 and 80 then return json_build_object('ok', false, 'error', 'El nombre tiene que tener entre 3 y 80 caracteres.'); end if;
+  if v_kind not in ('ruta', 'quedada', 'evento', 'benefico', 'exposicion', 'solidaria', 'otro') then return json_build_object('ok', false, 'error', 'Tipo de actividad no válido.'); end if;
+  if v_xp not between 0 and 1000 then return json_build_object('ok', false, 'error', 'La XP tiene que estar entre 0 y 1000.'); end if;
+  if v_date is null or v_opens is null or v_closes is null or v_closes <= v_opens then
+    return json_build_object('ok', false, 'error', 'El check-in tiene que cerrarse después de abrirse.');
+  end if;
+  if v_id is null then
+    insert into public.routes (season_id, title, kind, date, points, xp, counts, checkin_opens, checkin_closes)
+    values (v_season, v_title, v_kind, v_date, 0, v_xp, v_xp > 0, v_opens, v_closes)
+    returning id into v_id;
+  else
+    update public.routes set title = v_title, kind = v_kind, date = v_date, xp = v_xp, counts = v_xp > 0,
+           checkin_opens = v_opens, checkin_closes = v_closes
+     where id = v_id;
+    if not found then return json_build_object('ok', false, 'error', 'Esa actividad no existe.'); end if;
+  end if;
+  return json_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
+-- Editar un nivel: XP necesaria y recompensas (nombre, tipo, imagen, si pide foto)
+drop function if exists public.admin_save_level(int, text, text, text);
+create or replace function public.admin_save_level(p jsonb)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_s     int := (select id from public.seasons where is_active limit 1);
+  v_level int := nullif(p ->> 'level', '')::int;
+  v_xp    int := coalesce(nullif(p ->> 'xp', '')::int, 100);
+  t       text;
+  v_r     jsonb;
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if v_level is null or v_level not between 1 and 100 then return json_build_object('ok', false, 'error', 'Nivel no válido.'); end if;
+  if v_xp not between 1 and 10000 then return json_build_object('ok', false, 'error', 'La XP del nivel tiene que estar entre 1 y 10000.'); end if;
+  foreach t in array array['free', 'premium'] loop
+    v_r := p -> t;
+    if v_r is not null and jsonb_typeof(v_r) = 'object' and nullif(trim(coalesce(v_r ->> 'name', '')), '') is not null then
+      if coalesce(v_r ->> 'type', '') not in ('titulo', 'insignia', 'marco', 'ventaja', 'objeto') then
+        return json_build_object('ok', false, 'error', 'Elige el tipo de cada recompensa.');
+      end if;
+      if v_r -> 'image' is not null and jsonb_typeof(v_r -> 'image') = 'object'
+         and not ((v_r -> 'image' ->> 'src') ~ '^p/[0-9a-f-]{36}/[0-9a-f-]{36}$') then
+        return json_build_object('ok', false, 'error', 'La imagen no es válida.');
+      end if;
+    end if;
+  end loop;
+  insert into public.season_levels (season_id, level, title, xp, free_reward, free_type, free_image, free_photo,
+                                    premium_reward, premium_type, premium_image, premium_photo)
+  values (v_s, v_level, coalesce(nullif(trim(coalesce(p ->> 'title', '')), ''), 'Nivel ' || v_level), v_xp,
+          nullif(trim(coalesce(p -> 'free' ->> 'name', '')), ''), nullif(p -> 'free' ->> 'type', ''),
+          case when jsonb_typeof(p -> 'free' -> 'image') = 'object' then p -> 'free' -> 'image' end, coalesce((p -> 'free' ->> 'photo')::boolean, false),
+          nullif(trim(coalesce(p -> 'premium' ->> 'name', '')), ''), nullif(p -> 'premium' ->> 'type', ''),
+          case when jsonb_typeof(p -> 'premium' -> 'image') = 'object' then p -> 'premium' -> 'image' end, coalesce((p -> 'premium' ->> 'photo')::boolean, false))
+  on conflict (season_id, level) do update
+     set title = excluded.title, xp = excluded.xp, free_reward = excluded.free_reward, free_type = excluded.free_type,
+         free_image = excluded.free_image, free_photo = excluded.free_photo, premium_reward = excluded.premium_reward,
+         premium_type = excluded.premium_type, premium_image = excluded.premium_image, premium_photo = excluded.premium_photo;
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- Recompensas físicas: pendientes de entrega e historial
+create or replace function public.admin_rewards()
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  return json_build_object('ok', true, 'items', (
+    select coalesce(json_agg(x order by x.delivered_at nulls first, x.claimed_at desc), '[]'::json) from (
+      select 'nivel' as kind, p.alias, c.season_id as season, s.name as season_name, c.level || ':' || c.track as ref,
+             case when c.track = 'free' then l.free_reward else l.premium_reward end as text,
+             'Nivel ' || c.level || case when c.track = 'premium' then ' (premium)' else '' end as source,
+             c.photo, c.claimed_at, c.delivered_at, d.alias as delivered_by
+        from public.reward_claims c
+        join public.profiles p on p.id = c.user_id
+        join public.seasons s on s.id = c.season_id
+        join public.season_levels l on l.season_id = c.season_id and l.level = c.level
+        left join public.profiles d on d.id = c.delivered_by
+       where (case when c.track = 'free' then l.free_type else l.premium_type end) in ('objeto', 'ventaja')
+      union all
+      select 'mision', p.alias, mc.season_id, s.name, m.code, coalesce(m.reward, m.title), 'Misión ' || m.title,
+             mc.photo, mc.claimed_at, mc.delivered_at, d.alias
+        from public.mission_claims mc
+        join public.missions m on m.id = mc.mission_id
+        join public.profiles p on p.id = mc.user_id
+        join public.seasons s on s.id = mc.season_id
+        left join public.profiles d on d.id = mc.delivered_by
+       where m.reward_physical or coalesce(m.reward_type, 'insignia') in ('objeto', 'ventaja')
+      limit 500) x));
+end;
+$$;
+
+drop function if exists public.admin_deliver(text, text, text, boolean);
+create or replace function public.admin_deliver(p_kind text, p_alias text, p_season int, p_ref text, p_delivered boolean default true)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := (select id from public.profiles where lower(alias) = lower(trim(p_alias)));
+  v_by   uuid := case when p_delivered then auth.uid() end;
+  v_at   timestamptz := case when p_delivered then now() end;
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if v_user is null then return json_build_object('ok', false, 'error', 'No hay nadie con ese apodo.'); end if;
+  if p_kind = 'nivel' then
+    update public.reward_claims set delivered_at = v_at, delivered_by = v_by
+     where user_id = v_user and season_id = p_season and level = split_part(p_ref, ':', 1)::int and track = split_part(p_ref, ':', 2);
+  elsif p_kind = 'mision' then
+    update public.mission_claims set delivered_at = v_at, delivered_by = v_by
+     where user_id = v_user and season_id = p_season and mission_id = (select id from public.missions where code = p_ref);
+  else
+    return json_build_object('ok', false, 'error', 'Tipo no válido.');
+  end if;
+  if not found then return json_build_object('ok', false, 'error', 'No se ha encontrado esa recompensa.'); end if;
+  if p_delivered then perform public.notify(v_user, '¡Recompensa entregada! Ya la tienes en tu perfil.', '#pase'); end if;
+  return json_build_object('ok', true);
+end;
+$$;
+
+-- Temporadas
+create or replace function public.admin_seasons()
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  return json_build_object('ok', true, 'items', (select coalesce(json_agg(json_build_object('id', id, 'name', name, 'starts_on', starts_on,
+    'ends_on', ends_on, 'levels', levels, 'main_levels', main_levels, 'active', is_active) order by starts_on desc), '[]'::json) from public.seasons));
+end;
+$$;
+
+drop function if exists public.admin_new_season(text, date, date, int, boolean);
+create or replace function public.admin_new_season(p_name text, p_starts date, p_ends date, p_activate boolean default false)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_old public.seasons := (select s from public.seasons s where is_active limit 1);
+  v_new int;
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 3 and 40 or p_starts is null or p_ends is null or p_ends <= p_starts then
+    return json_build_object('ok', false, 'error', 'Pon un nombre y unas fechas válidas.');
+  end if;
+  insert into public.seasons (name, starts_on, ends_on, levels, main_levels)
+  values (trim(p_name), p_starts, p_ends, coalesce(v_old.levels, 25), coalesce(v_old.main_levels, 20))
+  returning id into v_new;
+  insert into public.season_levels (season_id, level, title, xp, free_reward, free_type, free_image, free_photo,
+                                    premium_reward, premium_type, premium_image, premium_photo)
+  select v_new, level, title, xp, free_reward, free_type, free_image, free_photo, premium_reward, premium_type, premium_image, premium_photo
+    from public.season_levels where season_id = v_old.id;
+  if p_activate then
+    update public.seasons set is_active = false where is_active;
+    update public.seasons set is_active = true where id = v_new;
+  end if;
+  return json_build_object('ok', true, 'id', v_new);
+end;
+$$;
+
+-- Cambiar nombre, fechas o nº de niveles de una temporada
+create or replace function public.admin_update_season(p_id int, p_name text, p_starts date, p_ends date, p_main_levels int default 20)
+returns json language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not public.is_admin() then return json_build_object('ok', false, 'error', 'Solo para administradores.'); end if;
+  if char_length(trim(coalesce(p_name, ''))) not between 3 and 40 or p_starts is null or p_ends is null or p_ends <= p_starts then
+    return json_build_object('ok', false, 'error', 'Pon un nombre y unas fechas válidas.');
+  end if;
+  update public.seasons set name = trim(p_name), starts_on = p_starts, ends_on = p_ends,
+         main_levels = greatest(1, least(100, coalesce(p_main_levels, 20))),
+         levels = greatest(coalesce((select max(level) from public.season_levels where season_id = p_id), 0), coalesce(p_main_levels, 20))
+   where id = p_id;
+  return json_build_object('ok', found);
+end;
+$$;
+
+-- Imágenes de las recompensas (las sube un admin) y fotos para reclamar (las sube cada miembro)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('rewards', 'rewards', true, 3145728, array['image/webp', 'image/jpeg']),
+       ('claims', 'claims', true, 3145728, array['image/webp', 'image/jpeg'])
+on conflict (id) do update
+  set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "recompensas: subir (admins)" on storage.objects;
+create policy "recompensas: subir (admins)" on storage.objects for insert to authenticated
+  with check (bucket_id = 'rewards' and public.is_admin() and (storage.foldername(name))[1] = (select auth.uid()::text));
+drop policy if exists "reclamar: subir a mi carpeta" on storage.objects;
+create policy "reclamar: subir a mi carpeta" on storage.objects for insert to authenticated
+  with check (bucket_id = 'claims' and (storage.foldername(name))[1] = (select auth.uid()::text));
+
+do $$
+declare f text;
+begin
+  foreach f in array array['my_profile()', 'set_profile(jsonb)', 'claim_reward(int, text, jsonb)', 'claim_mission(text, jsonb)',
+    'admin_members(text)', 'admin_member(text)', 'admin_add_xp(text, int, text)', 'admin_save_activity(jsonb)', 'admin_save_level(jsonb)',
+    'admin_rewards()', 'admin_deliver(text, text, int, text, boolean)', 'admin_seasons()', 'admin_new_season(text, date, date, boolean)',
+    'admin_update_season(int, text, date, date, int)']
+  loop
+    execute format('revoke all on function public.%s from public', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+revoke all on function public.season_info() from public;
+revoke all on function public.leaderboard(int) from public;
+grant execute on function public.season_info() to anon, authenticated;
+grant execute on function public.leaderboard(int) to anon, authenticated;

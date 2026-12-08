@@ -27,6 +27,16 @@ export class Support {
   protected readonly premiumPrice = PREMIUM_PRICE;
   protected readonly whatsapp = CONFIG.whatsappCommunity;
   protected readonly category = CATEGORY;
+  protected readonly tab = signal<'uso' | 'colabora' | 'tesoreria'>('uso');
+  protected readonly uses = [
+    { icon: '🎁', title: 'Recompensas del pase de batalla gratuito', text: 'Premios, merchandising y recompensas que podéis conseguir participando en las rutas oficiales y actividades. Los regalos físicos del pase gratuito se pagan con las aportaciones, según los fondos disponibles: cualquiera puede conseguirlos sin pagar nada.' },
+    { icon: '🛡️', title: 'Seguros y seguridad', text: 'Seguros de responsabilidad civil para eventos benéficos, exposiciones y otras actividades que lo requieran.' },
+    { icon: '❤️', title: 'Eventos benéficos', text: 'Iniciativas solidarias, cubriendo los gastos y materiales necesarios para llevarlas a cabo.' },
+    { icon: '🏁', title: 'Material para la comunidad', text: 'Banderas, señalización de convoyes, carnets, pegatinas y otros elementos identificativos de Touge Spirit.' },
+    { icon: '👕', title: 'Merchandising', text: 'Camisetas, pegatinas y más productos de Touge Spirit que llegarán más adelante.' },
+    { icon: '🚗', title: 'Eventos especiales', text: 'Concentraciones, exposiciones, aniversarios y actividades exclusivas para la comunidad.' },
+    { icon: '🌐', title: 'Mejoras de nuestra plataforma', text: 'Mantenimiento y desarrollo de la web, con nuevas funcionalidades para los miembros.' },
+  ];
   protected readonly treasury = signal<TreasurySummary | null>(null);
   protected readonly treasuryError = signal<string | null>(null);
   protected readonly premiumRewards = computed(() =>

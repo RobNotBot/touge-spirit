@@ -12,7 +12,7 @@
       @if (msg(); as m) { <p class="pass-msg acct__msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
 
       <section class="prof__id">
-        <app-avatar [photo]="me.avatar" [alias]="me.alias" size="lg" />
+        <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="me.frame" size="lg" />
         <div class="prof__who">
           <h3 class="acct__sub">{{ me.alias }}</h3>
           <p class="me__badges">
@@ -51,32 +51,49 @@
 
       <div class="me__stats prof__stats">
         <div><strong>{{ me.level }}</strong><span>nivel</span></div>
+        <div><strong>{{ me.xp }}</strong><span>XP</span></div>
         <div><strong>{{ me.activities }}</strong><span>actividades</span></div>
         <div><strong>{{ me.streak.current }}</strong><span>racha</span></div>
-        <div><strong>{{ me.streak.best }}</strong><span>mejor racha</span></div>
       </div>
+      @if (available()) { <p class="pass-msg is-ok">Tienes {{ available() }} {{ available() === 1 ? 'recompensa' : 'recompensas' }} para reclamar en el pase. <a href="#pase" (click)="close()">Ir al pase</a></p> }
 
-      @if (me.titles.length) {
-        <label class="prof__title-pick">Título que se muestra
-          <span class="select"><select (change)="onTitle($event)" [disabled]="busy()">
-            @for (t of me.titles; track t) { <option [value]="t" [selected]="t === me.title">{{ t }}</option> }
-          </select></span>
-        </label>
-      }
+      <section aria-labelledby="prof-inv">
+        <p class="cm__section-title" id="prof-inv">Tu colección</p>
+        @if (me.inventory.titles.length) {
+          <label class="prof__title-pick">Título que se muestra
+            <span class="select"><select (change)="onTitle($event)" [disabled]="busy()">
+              @for (t of me.inventory.titles; track t) { <option [value]="t" [selected]="t === me.title">{{ t }}</option> }
+            </select></span>
+          </label>
+        } @else { <p class="acct__hint">Los títulos que reclames en el pase aparecerán aquí para elegir cuál se muestra.</p> }
+        @if (me.inventory.frames.length) {
+          <p class="acct__hint">Marco de perfil</p>
+          <ul class="prof__frames">
+            <li><button type="button" [class.is-on]="!me.frame" [attr.aria-pressed]="!me.frame" (click)="setFrame(null)"><app-avatar [photo]="me.avatar" [alias]="me.alias" />Sin marco</button></li>
+            @for (f of me.inventory.frames; track f.key) {
+              <li><button type="button" [class.is-on]="me.frame === f.key" [attr.aria-pressed]="me.frame === f.key" (click)="setFrame(f.key)">
+                <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="f.key" />{{ f.name }}</button></li>
+            }
+          </ul>
+        }
+        @if (me.inventory.badges.length) {
+          <ul class="prof__badges">
+            @for (b of me.inventory.badges; track b.name + b.season) { <li><i appIcon="medal"></i>{{ b.name }}<small>{{ b.season }}</small></li> }
+          </ul>
+        } @else { <p class="acct__hint">Aún no tienes insignias: se consiguen en el pase y en las misiones.</p> }
+      </section>
 
       <section aria-labelledby="prof-rewards">
-        <p class="cm__section-title" id="prof-rewards">Recompensas físicas</p>
-        @if (me.rewards.length) {
+        <p class="cm__section-title" id="prof-rewards">Regalos físicos</p>
+        @if (pending().length || delivered().length) {
           <ul class="prof__list">
-            @for (r of pending(); track r.source + r.ref) { <li><i appIcon="gift"></i>{{ r.text }}<span class="status-pill status-pill--pendiente">Por recoger</span></li> }
-            @for (r of delivered(); track r.source + r.ref) { <li><i appIcon="circle-check"></i>{{ r.text }}<span class="status-pill status-pill--aprobado">Entregada</span></li> }
+            @for (r of pending(); track r.from + r.name) { <li><i appIcon="gift"></i>{{ r.name }}<small>{{ r.from }}</small><span class="status-pill status-pill--pendiente">📦 Por recoger</span></li> }
+            @for (r of delivered(); track r.from + r.name) { <li><i appIcon="circle-check"></i>{{ r.name }}<small>{{ r.from }}</small><span class="status-pill status-pill--aprobado">✅ Entregado</span></li> }
           </ul>
-          @if (pending().length) { <p class="acct__hint">Pídeselas a un administrador en la próxima ruta.</p> }
+          @if (pending().length) { <p class="acct__hint">Pídeselos a un administrador en la próxima ruta.</p> }
         } @else {
-          <p class="acct__hint">
-            @if (me.premium) { Aún no has desbloqueado ningún regalo: el primero llega en el nivel 5. }
-            @else { Los regalos físicos (pegatina, llavero, ambientador, camiseta) son del pase premium. <a href="#apoya" (click)="close()">Cómo conseguirlo</a>. }
-          </p>
+          <p class="acct__hint">Cuando reclames un regalo físico en el pase (chuches, pegatinas, camiseta…) aparecerá aquí hasta que te lo entreguen.
+            @if (!me.premium) { Los del pase premium se consiguen con el pase de temporada premium: <a href="#apoya" (click)="close()">cómo conseguirlo</a>. }</p>
         }
       </section>
 
@@ -85,7 +102,7 @@
         @if (me.history.length) {
           <ul class="prof__list">
             @for (h of me.history; track h.title + h.date) {
-              <li><span class="prof__date">{{ day(h.date) }}</span>{{ h.title }}<small>{{ kindLabel[h.kind] || h.kind }}{{ h.counts ? ' · +1 nivel' : '' }}</small></li>
+              <li><span class="prof__date">{{ day(h.date) }}</span>{{ h.title }}<small>{{ kindLabel[h.kind] || h.kind }}{{ h.counts && h.xp ? ' · +' + h.xp + ' XP' : '' }}</small></li>
             }
           </ul>
         } @else {
@@ -97,7 +114,7 @@
         <p class="cm__section-title" id="prof-missions">Misiones</p>
         <ul class="prof__list">
           @for (m of me.missions; track m.code) {
-            <li [class.is-done]="m.done"><i [appIcon]="m.done ? 'circle-check' : 'flag-checkered'"></i>{{ m.title }}<small>{{ m.progress }}/{{ m.target }}</small></li>
+            <li [class.is-done]="m.done"><i [appIcon]="m.done ? 'circle-check' : 'flag-checkered'"></i>{{ m.title }}<small>{{ m.progress }}/{{ m.target }}{{ m.state === 'available' ? ' · ¡reclámala en el pase!' : m.state === 'pending' ? ' · 📦 pendiente' : m.state === 'done' ? ' · ✅' : '' }}</small></li>
           }
         </ul>
       </section>

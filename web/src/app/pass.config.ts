@@ -1,26 +1,32 @@
 /**
- * Pase de temporada de Touge Spirit.
- * Cada actividad validada con QR (rutas, quedadas, eventos benéficos,
- * exposiciones… las que marque la administración) sube UN nivel.
+ * Pase de temporada de Touge Spirit (v2).
+ * Cada actividad validada con QR da experiencia (XP): 100 XP = un nivel,
+ * 50 = medio. Niveles 1-20 = pase (gratis + premium en 5, 10, 15 y 20),
+ * 21-25 = sobrepase (títulos de temporada).
  *
  * Los niveles y recompensas de verdad se editan desde el panel de admin
  * (tabla season_levels). Estos de aquí solo se ven mientras la web conecta
  * o si las cuentas no están configuradas.
  */
-import type { ActivityKind, LevelRow } from './services/pass-api';
+import type { ActivityKind, PassLevel, Reward, RewardState, RewardType } from './services/pass-api';
+import type { IconName } from './components/icon/icon';
 
-export const DEFAULT_SEASON = { name: 'Temporada 1', starts_on: '2026-12-01', ends_on: '2027-06-30', levels: 20 };
+export const DEFAULT_SEASON = { name: 'Temporada 1', starts_on: '2026-12-01', ends_on: '2027-06-30', levels: 25, main_levels: 20 };
 
-const T = (level: number, title: string, free: string | null, premium: string | null = null): LevelRow => ({ level, title, free, premium });
-export const DEFAULT_LEVELS: LevelRow[] = [
-  T(1, 'Novato', 'Insignia Novato'), T(2, 'Rookie', 'Insignia Rookie'), T(3, 'Aprendiz', 'Insignia Aprendiz'),
-  T(4, 'Callejero', 'Insignia Callejero'), T(5, 'Piloto de puerto', 'Título «Piloto de puerto»', 'Pegatina exclusiva'),
-  T(6, 'Trazada', 'Insignia Trazada'), T(7, 'Ápex', 'Insignia Ápex'), T(8, 'Contravolante', 'Eliges tu posición de salida en una ruta'),
-  T(9, 'Punta-tacón', 'Insignia Punta-tacón'), T(10, 'Touge Runner', 'Título «Touge Runner»', 'Llavero personalizado'),
-  T(11, 'Convoy', 'Insignia Convoy'), T(12, 'Montaña', 'Plaza reservada en quedadas y eventos'), T(13, 'Nocturno', 'Insignia Nocturno'),
-  T(14, 'Kaidō', 'Insignia Kaidō'), T(15, 'Ace', 'Título «Ace»', 'Ambientador o accesorio'), T(16, 'Veterano', 'Insignia Veterano'),
-  T(17, 'Maestro', 'Insignia Maestro'), T(18, 'Leyenda local', 'Insignia Leyenda local'), T(19, 'Espíritu touge', 'Insignia Espíritu touge'),
-  T(20, 'Leyenda del puerto', 'Título «Leyenda del puerto»', 'Camiseta exclusiva de temporada'),
+const R = (name: string, type: RewardType, photo = false): Reward => ({ name, type, photo, image: null, state: 'locked' });
+const L = (level: number, free: Reward, premium: Reward | null = null): PassLevel =>
+  ({ level, title: `Nivel ${level}`, xp: 100, cum: level * 100, overpass: level > 20, free, premium });
+export const DEFAULT_LEVELS: PassLevel[] = [
+  L(1, R('Bolsita de chuches', 'objeto')), L(2, R('Título: Novato', 'titulo')), L(3, R('Insignia de temporada', 'insignia')),
+  L(4, R('Pegatina TS', 'objeto')), L(5, R('Insignia especial', 'insignia'), R('Ambientador', 'objeto')),
+  L(6, R('Marco de perfil', 'marco')), L(7, R('Sticker personalizado', 'objeto', true)), L(8, R('Título: Copiloto', 'titulo')),
+  L(9, R('Pegatina de temporada', 'objeto')), L(10, R('Pegatina TS', 'objeto'), R('Pegatina premium', 'objeto')),
+  L(11, R('Bolsita de chuches', 'objeto')), L(12, R('Insignia de veterano', 'insignia')), L(13, R('Foto aleatoria', 'objeto')),
+  L(14, R('Título: Espíritu del Touge', 'titulo')), L(15, R('Pegatina', 'objeto'), R('Llavero exclusivo', 'objeto')),
+  L(16, R('Marco de perfil especial', 'marco')), L(17, R('Foto aleatoria', 'objeto')), L(18, R('Ventaja en detailing', 'ventaja')),
+  L(19, R('Insignia de élite', 'insignia')), L(20, R('Camiseta de temporada', 'objeto'), R('Reconocimiento de temporada 1', 'objeto')),
+  L(21, R('Título: Recién llegado a Touge Spirit', 'titulo')), L(22, R('Título: Novato de Temporada 1', 'titulo')),
+  L(23, R('Título: Espíritu Navideño', 'titulo')), L(24, R('Título: Leyenda navideña', 'titulo')), L(25, R('Título: As de Temporada 1', 'titulo')),
 ];
 
 /** Precio provisional del pase premium (se paga a un admin; ver sección Apoya). */
@@ -28,6 +34,28 @@ export const PREMIUM_PRICE = 35;
 
 export const KIND_LABEL: Record<ActivityKind, string> = {
   ruta: 'Ruta', quedada: 'Quedada', evento: 'Evento', benefico: 'Benéfico', exposicion: 'Exposición', solidaria: 'Solidaria', otro: 'Otro',
+};
+
+export const REWARD_TYPE: Record<RewardType, { label: string; icon: IconName; digital: boolean }> = {
+  titulo: { label: 'Título', icon: 'flag-checkered', digital: true },
+  insignia: { label: 'Insignia', icon: 'medal', digital: true },
+  marco: { label: 'Marco de perfil', icon: 'user', digital: true },
+  ventaja: { label: 'Ventaja', icon: 'star', digital: false },
+  objeto: { label: 'Objeto', icon: 'gift', digital: false },
+};
+
+export const REWARD_STATE: Record<RewardState, { label: string; emoji: string }> = {
+  locked: { label: 'Bloqueada', emoji: '🔒' },
+  available: { label: 'Disponible para reclamar', emoji: '🔓' },
+  pending: { label: 'Pendiente de entrega', emoji: '📦' },
+  done: { label: 'Reclamada', emoji: '✅' },
+};
+
+/** Estilo del marco de perfil según su nivel (los de nivel alto, más especiales). */
+export const frameClass = (key: string | null | undefined) => {
+  if (!key) return '';
+  const level = Number(key.split(':')[1] ?? 0);
+  return level >= 15 ? 'frame--gold' : level >= 10 ? 'frame--xmas' : 'frame--silver';
 };
 
 /** Rangos de colaborador (aportaciones acumuladas). */

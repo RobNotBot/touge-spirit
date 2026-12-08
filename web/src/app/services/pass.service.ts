@@ -50,14 +50,27 @@ export class PassService {
   /** Puede validar asistencias (admins y organizadores). */
   readonly isOrganizer = computed(() => !!(this.profile()?.is_admin || this.profile()?.is_organizer));
   /** Nivel actual, máximo y progreso (para la barra). */
+  /** Nivel, XP y progreso hacia el siguiente nivel (para la barra). */
   readonly level = computed(() => {
     const p = this.profile();
-    const max = this.season()?.levels ?? 20;
+    const max = this.season()?.levels ?? 25;
     const level = p?.level ?? 0;
-    const current = this.levels().find((l) => l.level === level) ?? null;
+    const xp = p?.xp ?? 0;
+    const start = p?.level_start ?? 0;
+    const nextAt = p?.next_at ?? null;
     const next = this.levels().find((l) => l.level === level + 1) ?? null;
-    return { level, max, current, next, progress: Math.round((level / max) * 100) };
+    const progress = nextAt ? Math.round(((xp - start) / (nextAt - start)) * 100) : 100;
+    return { level, max, xp, start, nextAt, next, missing: nextAt ? nextAt - xp : 0, progress };
   });
+
+  /** Reclamar la recompensa de un nivel o de una misión (con foto si la pide). */
+  async claim(kind: 'nivel' | 'mision', ref: { level?: number; track?: 'free' | 'premium'; code?: string }, photo: CarPhoto | null = null) {
+    const r = kind === 'nivel'
+      ? await this.call<{ digital: boolean; name: string }>('claim_reward', { p_level: ref.level, p_track: ref.track, p_photo: photo })
+      : await this.call<{ digital: boolean; name: string }>('claim_mission', { p_code: ref.code, p_photo: photo });
+    if (r.ok) await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshNotices()]);
+    return r;
+  }
 
   /** Arranca la conexión (se llama cuando una sección que la usa se acerca a la pantalla). */
   async start() {
@@ -157,7 +170,7 @@ export class PassService {
   }
 
   /** Cambia mi foto, título o visibilidad. Devuelve un error legible o null. */
-  async setProfile(changes: { avatar?: CarPhoto | null; title?: string | null; is_public?: boolean }) {
+  async setProfile(changes: { avatar?: CarPhoto | null; title?: string | null; frame?: string | null; is_public?: boolean }) {
     if (!this.api || !this.userId()) return 'Tienes que iniciar sesión.';
     const r = await this.call('set_profile', { p_changes: changes });
     if (!r.ok) return r.error;

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { frameClass } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 
@@ -12,7 +13,7 @@ import { PassService } from '../../services/pass.service';
       <span aria-hidden="true">{{ initials() }}</span>
     }
   `,
-  host: { class: 'avatar', '[class.avatar--lg]': "size() === 'lg'", '[class.avatar--sm]': "size() === 'sm'", '[attr.title]': 'alias()' },
+  host: { '[class]': 'hostClass()', '[attr.title]': 'alias()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Avatar {
@@ -20,6 +21,9 @@ export class Avatar {
   readonly photo = input<CarPhoto | null | undefined>(null);
   readonly alias = input('');
   readonly size = input<'sm' | 'md' | 'lg'>('md');
+  /** Marco de perfil reclamado ("temporada:nivel:pista"). */
+  readonly frame = input<string | null | undefined>(null);
+  protected readonly hostClass = computed(() => `avatar avatar--${this.size()} ${frameClass(this.frame())}`.trim());
   protected readonly url = computed(() => (this.photo() ? this.pass.photoUrl(this.photo()!.src, 640) : ''));
   protected readonly initials = computed(() => this.alias().trim().slice(0, 2).toUpperCase() || '?');
 }

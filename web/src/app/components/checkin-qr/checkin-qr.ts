@@ -58,7 +58,7 @@ export class CheckinQr implements OnDestroy {
       await this.pass.refreshMine();
       const history = this.pass.profile()?.history ?? [];
       if (history.length > this.routesAtOpen) {
-        this.validated.set(`«${history[0].title}»${history[0].counts ? ' · +1 nivel' : ''}`);
+        this.validated.set(`«${history[0].title}»${history[0].counts && history[0].xp ? ' · +' + history[0].xp + ' XP' : ''}`);
         this.routesAtOpen = history.length;
         navigator.vibrate?.(120);
       }

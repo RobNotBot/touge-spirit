@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { KIND_LABEL, SUPPORTER_COLOR } from '../../pass.config';
+import { KIND_LABEL, REWARD_TYPE, SUPPORTER_COLOR, frameClass } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 import { Avatar } from '../avatar/avatar';
@@ -34,8 +34,21 @@ export class MyProfile {
 
   /** Fotos de mis coches para elegir como foto de perfil. */
   protected readonly carPhotos = computed(() => this.pass.myCars().flatMap((c) => c.photos).slice(0, 12));
-  protected readonly pending = computed(() => (this.p()?.rewards ?? []).filter((r) => !r.delivered_at));
-  protected readonly delivered = computed(() => (this.p()?.rewards ?? []).filter((r) => r.delivered_at));
+  /** Recompensas físicas reclamadas: pendientes de entrega y ya entregadas (del pase y de misiones). */
+  private readonly physical = computed(() => {
+    const p = this.p();
+    if (!p) return [];
+    const levels = p.track.flatMap((l) => [l.free, l.premium].filter((r) => !!r && !REWARD_TYPE[r.type].digital)
+      .map((r) => ({ name: r!.name, from: `Nivel ${l.level}`, state: r!.state })));
+    const missions = p.missions.filter((m) => m.physical || (m.reward_type && !REWARD_TYPE[m.reward_type].digital))
+      .map((m) => ({ name: m.reward || m.title, from: `Misión ${m.title}`, state: m.state }));
+    return [...levels, ...missions];
+  });
+  protected readonly pending = computed(() => this.physical().filter((r) => r.state === 'pending'));
+  protected readonly delivered = computed(() => this.physical().filter((r) => r.state === 'done'));
+  protected readonly available = computed(() => (this.p()?.track ?? []).reduce((n, l) =>
+    n + (l.free?.state === 'available' ? 1 : 0) + (l.premium?.state === 'available' ? 1 : 0), 0));
+  protected readonly frameClass = frameClass;
 
   constructor() {
     effect(() => {
@@ -107,5 +120,9 @@ export class MyProfile {
   protected onTitle(e: Event) {
     const v = (e.target as HTMLSelectElement).value;
     void this.save({ title: v || null }, 'Título cambiado.');
+  }
+
+  protected setFrame(key: string | null) {
+    void this.save({ frame: key }, key ? 'Marco puesto.' : 'Marco quitado.');
   }
 }

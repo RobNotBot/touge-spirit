@@ -31,3 +31,16 @@
   .adm__level { grid-template-columns: 2rem minmax(0, 1fr) auto; }
   .adm__level input[name='free'], .adm__level input[name='premium'] { grid-column: 2 / 3; }
 }
+.adm__detail { padding: 0.8rem; background: var(--bg); border: 1px solid var(--line-2); }
+.adm__photo { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; font-size: 0.8rem; color: var(--accent-hi); }
+.adm__photo img { width: 56px; height: 42px; object-fit: cover; border-radius: 3px; }
+.adm__lvrow { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.7rem; font: inherit; font-size: 0.86rem; text-align: left; color: #dcdbe0; background: var(--bg); border: 1px solid var(--line); cursor: pointer; }
+.adm__lvrow.is-open, .adm__lvrow:hover { border-color: var(--accent); }
+.adm__lvrow small { color: var(--dim); }
+.adm__reward { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 0; padding: 0.7rem; border: 1px solid var(--line); }
+.adm__reward legend { font-size: 0.8rem; color: var(--accent-hi); }
+.adm__img { display: flex; align-items: center; gap: 0.6rem; grid-column: 1 / -1; }
+.adm__img img { width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius); }
+.wide-row { flex-basis: 100%; }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

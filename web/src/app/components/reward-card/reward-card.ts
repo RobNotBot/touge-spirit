@@ -1,0 +1,59 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { REWARD_STATE, REWARD_TYPE } from '../../pass.config';
+import type { Reward } from '../../services/pass-api';
+import { PassService } from '../../services/pass.service';
+import { Icon } from '../icon/icon';
+
+/** Recompensa del pase: imagen (o icono de su tipo), nombre, estado y botón de reclamar. */
+@Component({
+  selector: 'app-reward-card',
+  imports: [Icon],
+  template: `
+    @if (reward(); as r) {
+      <span class="rw__img" [style.background]="r.image?.color">
+        @if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="type().icon"></i> }
+        <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
+      </span>
+      <span class="rw__name">{{ name() }}</span>
+      <span class="rw__type">{{ type().label }}@if (r.photo) { · con foto }</span>
+      <span class="visually-hidden">{{ lockedPremium() ? 'Solo premium' : state().label }}</span>
+      @if (claimable()) {
+        <button class="rw__claim" type="button" [disabled]="busy()" (click)="claim.emit()">Reclamar</button>
+      } @else if (r.state === 'pending') {
+        <span class="rw__chip rw__chip--pending">Pendiente</span>
+      } @else if (r.state === 'done') {
+        <span class="rw__chip rw__chip--done">{{ type().digital ? 'En tu perfil' : 'Entregada' }}</span>
+      } @else if (lockedPremium()) {
+        <span class="rw__chip">Premium</span>
+      }
+    } @else {
+      <span class="rw__empty" aria-hidden="true">—</span>
+    }
+  `,
+  host: {
+    class: 'rw',
+    '[class.rw--premium]': 'premium()',
+    '[class.rw--locked]': "reward()?.state === 'locked'",
+    '[class.rw--available]': "reward()?.state === 'available'",
+    '[class.rw--done]': "reward()?.state === 'done' || reward()?.state === 'pending'",
+    '[class.rw--none]': '!reward()',
+  },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RewardCard {
+  private readonly pass = inject(PassService);
+  readonly reward = input<Reward | null>(null);
+  readonly premium = input(false);
+  /** El usuario no tiene el pase premium (para mostrar el candado de premium). */
+  readonly noPremium = input(false);
+  readonly mine = input(false);
+  readonly busy = input(false);
+  readonly claim = output<void>();
+
+  protected readonly type = computed(() => REWARD_TYPE[this.reward()?.type ?? 'objeto']);
+  protected readonly state = computed(() => REWARD_STATE[this.reward()?.state ?? 'locked']);
+  protected readonly name = computed(() => (this.reward()?.name ?? '').replace(/^T[ií]tulo:\s*/, '«').replace(/^«(.*)$/, '«$1»'));
+  protected readonly img = computed(() => (this.reward()?.image ? this.pass.photoUrl(this.reward()!.image!.src, 640) : ''));
+  protected readonly lockedPremium = computed(() => this.premium() && this.noPremium() && this.reward()?.state === 'locked');
+  protected readonly claimable = computed(() => this.mine() && this.reward()?.state === 'available');
+}
