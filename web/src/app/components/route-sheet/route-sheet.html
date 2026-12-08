@@ -26,9 +26,26 @@
           <section class="rs__map" aria-labelledby="rs-map">
             <div class="rs__map-head">
               <p class="eyebrow" id="rs-map">Elige tu plaza</p>
-              <div class="rs__legend">
-                @for (c of convoys(); track c) { <span [style.--c]="color(c)">Convoy {{ c }}</span> }
+              <div class="rs__views" role="tablist" aria-label="Vista del parking">
+                <button type="button" role="tab" [attr.aria-selected]="view() === 'plano'" (click)="view.set('plano')"><i appIcon="flag-checkered"></i>Plano de plazas</button>
+                <button type="button" role="tab" [attr.aria-selected]="view() === 'satelite'" (click)="view.set('satelite')"><i appIcon="location"></i>Satélite</button>
               </div>
+            </div>
+            @if (view() === 'satelite') {
+              <div class="rs__sat">
+                @if (satUrl(); as url) {
+                  <iframe [src]="url" title="Vista satélite del parking en Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                }
+              </div>
+              <p class="rs__map-help">
+                @if (chosen(); as c) { El pin marca la <strong>plaza {{ c.plaza }}</strong> (convoy {{ c.convoy }}). }
+                @else { El pin marca el parking. Elige una plaza en el plano y aquí verás dónde cae. }
+                @if (satPoint(); as p) { · <a [href]="openLink(p)" target="_blank" rel="noopener">Abrir en Google Maps <i appIcon="external"></i></a> }
+              </p>
+              <p class="rs__sat-note">Esta vista se carga desde Google Maps.</p>
+            } @else {
+            <div class="rs__legend">
+              @for (c of convoys(); track c) { <span [style.--c]="color(c)">Convoy {{ c }}</span> }
             </div>
             <div class="rs__map-scroll">
             <svg class="rs__svg" [attr.viewBox]="m.viewBox" role="group" aria-label="Plazas del punto de encuentro (el norte arriba)">
@@ -59,6 +76,7 @@
                 Las inscripciones están cerradas.
               }
             </p>
+            }
           </section>
         }
 

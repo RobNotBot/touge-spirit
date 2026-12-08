@@ -89,3 +89,11 @@
 .rs__spot.is-me.is-chosen text { fill: #1d1300; }
 .rs__map-scroll { overflow: auto; max-height: 62vh; border-radius: 4px; overscroll-behavior: contain; }
 .rs__map-scroll .rs__svg { display: block; min-width: 520px; max-height: none; }
+
+/* Plano / satélite */
+.rs__views { display: flex; gap: 0.2rem; padding: 0.2rem; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+.rs__views button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; font-family: var(--font-tech); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: none; border: 0; border-radius: 999px; cursor: pointer; }
+.rs__views button[aria-selected='true'] { color: #fff; background: #e0393e; }
+.rs__sat { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #111116; border-radius: 4px; }
+.rs__sat iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.rs__sat-note { margin: -0.3rem 0 0; font-size: 0.72rem; color: var(--dim); }

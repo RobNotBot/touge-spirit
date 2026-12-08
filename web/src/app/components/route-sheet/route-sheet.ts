@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { KIND_LABEL } from '../../pass.config';
 import type { PassRoute, RoutePeople, RoutePerson, Spot } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
@@ -37,6 +38,7 @@ export class RouteSheet {
 
   protected readonly pass = inject(PassService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly kindLabel = KIND_LABEL;
   protected readonly color = convoyColor;
@@ -52,6 +54,8 @@ export class RouteSheet {
   protected readonly note = signal('');
   /** Plaza elegida en el mapa ("1-99") o null. */
   protected readonly spotChoice = signal<string | null>(null);
+  /** Plano de plazas (nuestro) o vista satélite de Google Maps (solo se carga si se pide). */
+  protected readonly view = signal<'plano' | 'satelite'>('plano');
 
   protected readonly summary = computed(() => this.pass.signups().find((s) => s.id === this.route()?.id) ?? null);
   protected readonly day = computed(() => {
@@ -87,6 +91,22 @@ export class RouteSheet {
     return { spots, viewBox: `${-SPOT_W * SCALE / 2} ${-SPOT_H * SCALE} ${w + SPOT_W * SCALE} ${h + SPOT_H * SCALE * 2}` };
   });
   protected readonly chosen = computed(() => this.layout()?.spots.find((s) => s.id === this.spotChoice()) ?? null);
+  /** Centro del punto de encuentro. */
+  private readonly center = computed(() => {
+    const spots = this.layout()?.spots ?? [];
+    if (!spots.length) return null;
+    return { lat: spots.reduce((a, s) => a + s.lat, 0) / spots.length, lng: spots.reduce((a, s) => a + s.lng, 0) / spots.length };
+  });
+  /** Punto que marca el satélite: la plaza elegida (o la mía) o el centro del parking. */
+  protected readonly satPoint = computed(() => this.chosen() ?? this.center());
+  /** Google Maps en satélite con un pin en ese punto (la URL se monta solo con números). */
+  protected readonly satUrl = computed(() => {
+    const p = this.satPoint();
+    if (!p) return null;
+    const q = `${Number(p.lat).toFixed(7)},${Number(p.lng).toFixed(7)}`;
+    const z = this.chosen() ? 20 : 19;
+    return this.sanitizer.bypassSecurityTrustResourceUrl(`https://maps.google.com/maps?q=${q}&t=k&z=${z}&hl=es&output=embed`);
+  });
   /** Gente agrupada: un bloque por convoy con gente y, al final, quien aún no tiene convoy. */
   protected readonly groups = computed(() => {
     const people = this.data()?.people ?? [];
@@ -156,6 +176,10 @@ export class RouteSheet {
 
   protected short(alias: string) {
     return alias.length > 10 ? `${alias.slice(0, 9)}…` : alias;
+  }
+
+  protected openLink(p: { lat: number; lng: number }) {
+    return `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
   }
 
   protected mapsLink(s: Spot) {
