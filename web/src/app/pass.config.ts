@@ -14,6 +14,8 @@ import type { IconName } from './components/icon/icon';
 export const DEFAULT_SEASON = { name: 'Temporada 1', starts_on: '2026-12-01', ends_on: '2027-06-30', levels: 25, main_levels: 20 };
 
 const R = (name: string, type: RewardType, photo = false): Reward => ({ name, type, photo, image: null, state: 'locked' });
+/** La camiseta de la Temporada 1 (fotos de la propia web, en public/img/recompensas). */
+const SHIRT_T1 = ['espalda', 'delante', 'puesta-espalda', 'puesta-delante', 'doblada', 'manga-izquierda', 'manga-derecha'].map((v) => `/img/recompensas/camiseta-t1/${v}`);
 const L = (level: number, free: Reward, premium: Reward | null = null): PassLevel =>
   ({ level, title: `Nivel ${level}`, xp: 100, cum: level * 100, overpass: level > 20, free, premium });
 export const DEFAULT_LEVELS: PassLevel[] = [
@@ -24,7 +26,7 @@ export const DEFAULT_LEVELS: PassLevel[] = [
   L(11, R('Bolsita de chuches', 'objeto')), L(12, R('Insignia de veterano', 'insignia')), L(13, R('Foto aleatoria', 'objeto')),
   L(14, R('Título: Espíritu del Touge', 'titulo')), L(15, R('Pegatina', 'objeto'), R('Llavero exclusivo', 'objeto')),
   L(16, R('Marco de perfil especial', 'marco')), L(17, R('Foto aleatoria', 'objeto')), L(18, R('Ventaja en detailing', 'ventaja')),
-  L(19, R('Insignia de élite', 'insignia')), L(20, R('Camiseta de temporada', 'objeto'), R('Reconocimiento de temporada 1', 'objeto')),
+  L(19, R('Insignia de élite', 'insignia')), L(20, { ...R('Camiseta de temporada', 'objeto'), image: { src: SHIRT_T1[0], w: 1400, h: 1400, color: '#0b0b0d', gallery: SHIRT_T1 } }, R('Reconocimiento de temporada 1', 'objeto')),
   L(21, R('Título: Recién llegado a Touge Spirit', 'titulo')), L(22, R('Título: Novato de Temporada 1', 'titulo')),
   L(23, R('Título: Espíritu Navideño', 'titulo')), L(24, R('Título: Leyenda navideña', 'titulo')), L(25, R('Título: As de Temporada 1', 'titulo')),
 ];
@@ -37,12 +39,20 @@ export const KIND_LABEL: Record<ActivityKind, string> = {
 };
 
 export const REWARD_TYPE: Record<RewardType, { label: string; icon: IconName; digital: boolean }> = {
-  titulo: { label: 'Título', icon: 'flag-checkered', digital: true },
+  titulo: { label: 'Título', icon: 'tag', digital: true },
   insignia: { label: 'Insignia', icon: 'medal', digital: true },
-  marco: { label: 'Marco de perfil', icon: 'user', digital: true },
-  ventaja: { label: 'Ventaja', icon: 'star', digital: false },
+  marco: { label: 'Marco de perfil', icon: 'image', digital: true },
+  ventaja: { label: 'Ventaja', icon: 'wrench', digital: false },
   objeto: { label: 'Objeto', icon: 'gift', digital: false },
 };
+
+/** Icono de una recompensa sin imagen: por lo que es (chuches, pegatina, llavero…) o, si no, por su tipo. */
+const REWARD_ICONS: [RegExp, IconName][] = [
+  [/chuche|caramelo|dulce/i, 'candy-cane'], [/pegatina|sticker/i, 'note-sticky'], [/llavero/i, 'key'], [/foto/i, 'camera'],
+  [/camiseta|sudadera/i, 'shirt'], [/ambientador/i, 'wind'], [/reconocimiento|trofeo/i, 'award'], [/detailing|lavado/i, 'wrench'],
+];
+export const rewardIcon = (r: Pick<Reward, 'name' | 'type'> | null | undefined): IconName =>
+  !r ? 'gift' : (REWARD_ICONS.find(([re]) => re.test(r.name))?.[1] ?? REWARD_TYPE[r.type]?.icon ?? 'gift');
 
 export const REWARD_STATE: Record<RewardState, { label: string; emoji: string }> = {
   locked: { label: 'Bloqueada', emoji: '🔒' },

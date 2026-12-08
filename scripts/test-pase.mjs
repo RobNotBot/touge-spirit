@@ -493,6 +493,67 @@ ok(!(await fails(B, `insert into storage.objects (bucket_id, name, owner) values
 r = await call(D, `public.admin_save_workshop('taller-nuevo', 'Taller Nuevo')`);
 ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el admin añade un negocio nuevo');
 
+// --- Inscripciones a las actividades y convoyes
+{
+  const carA = (await db.query(`select id from public.user_cars where user_id = '${A}' and status <> 'rechazado' limit 1`)).rows[0]?.id ?? null;
+  r = await call(null, `public.route_signup($1, null, 'Celica', '')`, [R1]).catch(() => ({ ok: false }));
+  ok(!r?.ok, 'sin cuenta NO se puede apuntar');
+  r = await call(A, `public.route_signup($1, $2, null, 'Llevo walkies')`, [R1, carA]);
+  ok(r.ok && r.new && r.count === 1, `apuntarse a una actividad${carA ? ' con un coche de Mi garaje' : ''}`);
+  r = await call(B, `public.route_signup($1, null, 'Civic EK9', '')`, [R1]);
+  ok(r.ok && r.count === 2, 'apuntarse con un coche escrito a mano');
+  r = await call(B, `public.route_signup($1, null, 'Civic EK9 (el blanco)', 'Voy con copiloto')`, [R1]);
+  ok(r.ok && !r.new && r.count === 2, 'volver a apuntarse solo cambia coche y nota');
+  r = await call(A, `public.route_signup($1, null, 'x', '')`, [R3]);
+  ok(!r.ok && /cerradas/.test(r.error), 'NO se puede apuntar a una actividad que ya ha pasado');
+  r = await call(A, `public.route_signup($1, '00000000-0000-0000-0000-000000000000', null, '')`, [R1]);
+  ok(!r.ok && /garaje/.test(r.error), 'NO se puede apuntar con un coche que no es suyo');
+  ok(await fails(A, `insert into public.route_signups (route_id, user_id) values ('${R2}', '${A}')`), 'nadie escribe en las inscripciones a mano');
+  ok(await fails(A, `select * from public.route_signups`), 'nadie lee las inscripciones directamente');
+
+  let sum = await call(null, 'public.routes_signups()');
+  let s1 = sum.find((x) => x.id === R1);
+  ok(s1.count === 2 && s1.open && !s1.me && sum.find((x) => x.id === R3).open === false, 'sin cuenta se ve cuántos van (y qué inscripciones están abiertas)');
+  ok(await fails(null, 'select public.route_people($1)', [R1]) || !(await call(null, 'public.route_people($1)', [R1])).ok, 'sin cuenta NO se ve quién va');
+  let pp = await call(B, 'public.route_people($1)', [R1]);
+  ok(pp.ok && pp.people.length === 2 && pp.people.some((x) => x.alias === 'Rob' && x.car === 'Civic EK9 (el blanco)' && x.is_me), 'los miembros ven apodo y coche de quien va');
+  ok(pp.people.every((x) => x.note === null) && !pp.organizer, 'las notas solo las ven los organizadores');
+  pp = await call(C, 'public.route_people($1)', [R1]);
+  ok(pp.organizer && pp.people.some((x) => x.note === 'Voy con copiloto'), 'el organizador ve las notas');
+
+  r = await call(A, `public.organizer_convoy($1, 'Rob', 'A', true)`, [R1]);
+  ok(!r.ok, 'un miembro NO puede organizar convoyes');
+  r = await call(C, `public.organizer_convoy($1, 'Rob', 'A', true)`, [R1]);
+  ok(r.ok, 'el organizador mete a alguien en el convoy A como líder');
+  r = await call(C, `public.organizer_convoy($1, 'Ghosty', 'a', true)`, [R1]);
+  pp = await call(B, 'public.route_people($1)', [R1]);
+  ok(r.ok && pp.people.filter((x) => x.convoy === 'A' && x.leader).length === 1 && pp.people.find((x) => x.alias === 'Ghosty').leader, 'un solo líder por convoy');
+  r = await call(C, `public.organizer_convoy($1, 'Rob', 'Z', false)`, [R1]);
+  ok(!r.ok, 'convoy no válido rechazado');
+  r = await call(C, `public.organizer_convoy($1, 'Zeddexx', 'B', false)`, [R1]);
+  ok(!r.ok && /apuntada/.test(r.error), 'NO se puede meter en un convoy a quien no está apuntado');
+  notes = (await as(A, 'select public.my_notifications() as n')).rows[0].n;
+  ok(notes.some((n) => /convoy A y lo lideras tú/.test(n.text)), 'al miembro le llega un aviso con su convoy');
+  sum = await call(A, 'public.routes_signups()');
+  s1 = sum.find((x) => x.id === R1);
+  ok(s1.me && s1.convoy === 'A' && s1.leader, 'cada uno ve en qué convoy va');
+  await call(A, `public.route_signup($1, null, 'Supra', 'cambio de coche')`, [R1]);
+  ok((await call(A, 'public.routes_signups()')).find((x) => x.id === R1).convoy === 'A', 'cambiar de coche no le saca del convoy');
+  r = await call(A, 'public.route_unsignup($1)', [R1]);
+  ok(r.ok && r.count === 1 && !(await call(A, 'public.routes_signups()')).find((x) => x.id === R1).me, 'desapuntarse');
+  ok(!(await call(A, 'public.route_unsignup($1)', [R3])).ok, 'NO se puede desapuntar de una actividad pasada');
+}
+
+// --- La camiseta del nivel 20 y las imágenes propias de la web
+{
+  const l20 = (await call(null, 'public.season_info()')).levels.find((l) => l.level === 20);
+  ok(l20.free.image?.src === '/img/recompensas/camiseta-t1/espalda' && l20.free.image.gallery.length === 7, 'nivel 20: la camiseta con su galería (delante, detrás, puesta, doblada y mangas)');
+  r = await call(D, `public.admin_save_level($1)`, [JSON.stringify({ level: 20, xp: 100, free: { name: 'Camiseta de temporada', type: 'objeto', image: l20.free.image }, premium: { name: 'Reconocimiento de temporada 1', type: 'objeto' } })]);
+  ok(r.ok, 'el admin puede guardar el nivel 20 sin perder la camiseta');
+  r = await call(D, `public.admin_save_level($1)`, [JSON.stringify({ level: 20, xp: 100, free: { name: 'X', type: 'objeto', image: { src: 'https://malo.example/x' } } })]);
+  ok(!r.ok, 'NO se aceptan imágenes de otras webs');
+}
+
 // --- Temporada nueva: los puntos empiezan de cero
 await db.exec(`update public.seasons set is_active = false; update public.seasons set is_active = true where name = 'Temporada 2';`);
 lb = (await as(null, 'select * from public.leaderboard(10)')).rows;

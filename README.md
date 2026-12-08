@@ -235,6 +235,17 @@ niveles y «El pase abre pronto». Niveles y recompensas: `web/src/app/pass.conf
   elegidos entre los conseguidos, insignias, racha, historial con XP, misiones y
   regalos físicos pendientes o entregados.
 
+### Inscripciones y convoyes
+
+- En **Actividades de la temporada** cada miembro con cuenta pulsa **Apuntarme**, elige
+  con qué coche viene (de Mi garaje o escrito a mano) y puede dejar una nota para el
+  organizador. Se puede desapuntar hasta el día de la actividad.
+- Los miembros con cuenta ven quién va (apodo y coche); sin cuenta solo se ve cuántos
+  van. Las notas solo las ven los organizadores.
+- Los **organizadores** reparten a la gente en convoyes (A–H), marcan quién lidera cada
+  uno (uno por convoy) o lo reparten solo de 5 en 5, y pueden **copiar los convoyes**
+  para pegarlos en el grupo de WhatsApp. Al miembro le llega un aviso con su convoy.
+
 ### Cómo se validan las asistencias (QR)
 
 1. Cada miembro abre **Mi QR de asistencia** en su pase. Es personal y cambia

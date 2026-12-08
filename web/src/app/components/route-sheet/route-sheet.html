@@ -1,0 +1,108 @@
+<dialog class="rs" #dialog aria-labelledby="rs-title" (close)="close()">
+  @if (route(); as r) {
+    <div class="rs__inner">
+      <header class="rs__head">
+        <div>
+          <p class="eyebrow">{{ kindLabel[r.kind] || r.kind }} · {{ day() }}</p>
+          <h2 class="rs__title" id="rs-title">{{ r.title }}</h2>
+          <p class="rs__meta">
+            <span><i appIcon="user"></i>{{ summary()?.count ?? 0 }} apuntados</span>
+            @if (r.counts && r.xp) { <span><i appIcon="star"></i>+{{ r.xp }} XP</span> }
+          </p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
+      </header>
+
+      @if (msg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+
+      @if (!pass.userId()) {
+        <p class="rs__text">Para apuntarte y ver quién va, <a href="#pase" (click)="close()">entra con tu cuenta</a> del pase.</p>
+      } @else if (loading() && !data()) {
+        <p class="rs__text" role="status">Cargando…</p>
+      } @else if (data(); as d) {
+        <!-- Mi inscripción -->
+        <section class="rs__me" aria-label="Mi inscripción">
+          @if (d.me; as me) {
+            <p class="rs__status">
+              <i appIcon="circle-check"></i>
+              <span>@if (me.convoy) {Vas en el <strong>convoy {{ me.convoy }}</strong>@if (me.leader) { y <strong>lo lideras tú</strong>}.} @else {Estás apuntado. El organizador te dirá en qué convoy vas.}</span>
+            </p>
+          }
+          @if (d.open) {
+            <div class="pass-form rs__form">
+              <label>¿Con qué coche vienes?
+                <select (change)="carChoice.set(val($event))">
+                  <option value="" [selected]="carChoice() === ''">Sin decir</option>
+                  @for (c of myCars(); track c.id) { <option [value]="c.id" [selected]="carChoice() === c.id">{{ c.brand }} {{ c.model }}</option> }
+                  <option value="otro" [selected]="carChoice() === 'otro'">Otro…</option>
+                </select>
+              </label>
+              @if (carChoice() === 'otro') {
+                <label>Coche<input type="text" maxlength="60" placeholder="Marca y modelo" [value]="carText()" (input)="carText.set(val($event))"></label>
+              }
+              <label>Nota para el organizador <small>(opcional, solo la ven ellos)</small>
+                <input type="text" maxlength="200" placeholder="Voy con copiloto, llevo walkie…" [value]="note()" (input)="note.set(val($event))">
+              </label>
+              <div class="rs__actions">
+                <button class="btn btn--primary btn--sm" type="button" [disabled]="busy()" (click)="signup()">
+                  <i appIcon="flag-checkered"></i><span>{{ d.me ? 'Guardar cambios' : 'Apuntarme' }}</span>
+                </button>
+                @if (d.me) { <button class="link-btn" type="button" [disabled]="busy()" (click)="unsignup()">Desapuntarme</button> }
+              </div>
+            </div>
+          } @else {
+            <p class="rs__text">Las inscripciones de esta actividad están cerradas.</p>
+          }
+        </section>
+
+        <!-- Quién va -->
+        <section class="rs__people" aria-labelledby="rs-people">
+          <div class="rs__people-head">
+            <p class="eyebrow" id="rs-people">Quién va · {{ d.people.length }}</p>
+            @if (d.organizer && d.people.length) {
+              <div class="rs__tools">
+                <button class="btn btn--ghost btn--sm" type="button" [disabled]="busy()" (click)="autoFill(5)"><span>Repartir de 5 en 5</span></button>
+                <button class="btn btn--ghost btn--sm" type="button" (click)="copyForWhatsapp()"><i appIcon="whatsapp"></i><span>Copiar para el grupo</span></button>
+              </div>
+            }
+          </div>
+          @if (!d.people.length) {
+            <p class="rs__text">Todavía no se ha apuntado nadie. ¡Sé el primero!</p>
+          }
+          @for (g of groups(); track g.convoy) {
+            <div class="rs__group" [class.is-loose]="!g.convoy">
+              <p class="rs__group-title">{{ g.convoy ? 'Convoy ' + g.convoy : 'Sin convoy todavía' }} <small>{{ g.people.length }}</small></p>
+              <ul>
+                @for (p of g.people; track p.alias) {
+                  <li [class.is-me]="p.is_me" [class.is-leader]="p.leader">
+                    <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="sm" />
+                    <span class="rs__who">
+                      <strong>{{ p.alias }}@if (p.is_me) { <small>(tú)</small> }@if (p.leader) { <span class="rs__leader">⭐ Líder</span> }@if (p.checked) { <span class="rs__checked" title="Asistencia validada">✔</span> }</strong>
+                      <small>{{ p.car || 'Coche sin decir' }}@if (p.title) { · {{ p.title }} }</small>
+                      @if (p.note) { <small class="rs__note">📝 {{ p.note }}</small> }
+                    </span>
+                    @if (d.organizer) {
+                      <span class="rs__org">
+                        <select [disabled]="busy()" (change)="onConvoy(p, $event)" [attr.aria-label]="'Convoy de ' + p.alias">
+                          <option value="" [selected]="!p.convoy">—</option>
+                          @for (c of convoys; track c) { <option [value]="c" [selected]="p.convoy === c">{{ c }}</option> }
+                        </select>
+                        <label class="rs__lead-toggle" [class.is-disabled]="!p.convoy">
+                          <input type="checkbox" [checked]="p.leader" [disabled]="busy() || !p.convoy" (change)="setConvoy(p, p.convoy, !p.leader)">
+                          <span>Líder</span>
+                        </label>
+                      </span>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+          @if (d.organizer) {
+            <p class="pass-card__note">Al meter a alguien en un convoy le llega un aviso. Para validar la asistencia, usa «Validar asistencia».</p>
+          }
+        </section>
+      }
+    </div>
+  }
+</dialog>

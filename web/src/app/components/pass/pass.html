@@ -1,23 +1,62 @@
 <section class="section pass pass--xmas" id="pase" aria-labelledby="pass-title">
   <div class="pass__snow" aria-hidden="true"></div>
   <div class="container">
-    <header class="section-head reveal">
-      <p class="section-head__num">シーズンパス · 🎄</p>
-      <h2 id="pass-title" class="section-head__title">Pase de <em>temporada</em></h2>
-      <p class="section-head__lead">
-        <strong>{{ season().name }}</strong> · {{ seasonDates() }}@if (daysLeft() !== null) { · <strong>{{ daysLeft() === 0 ? 'Termina hoy' : 'Quedan ' + daysLeft() + ' días' }}</strong> }.
-        Cada actividad oficial a la que vienes da <strong>experiencia</strong> (una ruta oficial, un nivel). {{ mainLevels() }} niveles con recompensas gratis,
-        regalos extra con el premium y, al completarlo, el <strong>sobrepase</strong> con títulos de temporada.
-        Aquí se gana viniendo y respetando el reglamento, <strong>nunca por velocidad</strong>.
-      </p>
+    <!-- Cabecera: coches del club, temporada y tiempo restante -->
+    <header class="bph reveal">
+      <div class="bph__slides" aria-hidden="true">
+        @for (c of heroCars(); track c.id; let i = $index) {
+          <img class="bph__img" [class.is-on]="i === slide()" [src]="carUrl(c, 1400)" [attr.srcset]="carSrcset(c)" sizes="(min-width: 1240px) 1240px, 100vw"
+               alt="" [width]="c.photos[0].w" [height]="c.photos[0].h" [attr.loading]="i === 0 ? 'eager' : 'lazy'" decoding="async">
+        }
+      </div>
+      <div class="bph__shade" aria-hidden="true"></div>
+      <div class="bph__sakura" aria-hidden="true">
+        @for (p of petals; track p) { <i [style.--p]="p"></i> }
+      </div>
+      <div class="bph__road" aria-hidden="true"></div>
+
+      <div class="bph__brand">
+        <p class="bph__kanji" aria-hidden="true">峠</p>
+        <div>
+          <p class="bph__jp">トウゲスピリット · シーズンパス</p>
+          <h2 id="pass-title" class="bph__title">{{ season().name }} <em>Pase de batalla</em><span class="bph__slashes" aria-hidden="true">///</span></h2>
+          <p class="bph__time">
+            <i appIcon="calendar"></i>
+            @if (daysLeft() === null) { {{ seasonDates() }} }
+            @else if (daysLeft() === 0) { <strong>Termina hoy</strong> }
+            @else { Tiempo restante: <strong>{{ daysLeft() }} días</strong> }
+          </p>
+        </div>
+      </div>
+
+      @if (pass.profile(); as p) {
+        <button class="bph__player" type="button" (click)="profileOpen.set(true)" [attr.aria-label]="'Mi perfil: ' + p.alias + ', nivel ' + p.level">
+          <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" />
+          <span class="bph__player-name">{{ p.alias }}</span>
+          <span class="bph__player-lv">Nv. {{ p.level }}</span>
+          <span class="bph__player-bar"><span [style.--w]="pass.level().progress + '%'"></span></span>
+        </button>
+      }
+
+      @if (heroCars().length > 1) {
+        <button class="bph__nav bph__nav--prev" type="button" aria-label="Coche anterior" (click)="moveSlide(-1)"><i appIcon="chevron-left"></i></button>
+        <button class="bph__nav bph__nav--next" type="button" aria-label="Coche siguiente" (click)="moveSlide(1)"><i appIcon="chevron-right"></i></button>
+      }
+      @if (heroCars()[slide()]; as c) {
+        <div class="bph__foot">
+          <button class="bph__caption" type="button" (click)="openCar(c.id)">
+            <small>{{ c.role || 'Garaje del club' }}</small>{{ c.brand }} {{ c.model }} · {{ c.alias || c.owner }}
+          </button>
+          <div class="bph__dots" role="group" aria-label="Coches">
+            @for (x of heroCars(); track x.id; let i = $index) {
+              <button type="button" [attr.aria-current]="i === slide()" [attr.aria-label]="x.brand + ' ' + x.model" (click)="goSlide(i)"></button>
+            }
+          </div>
+        </div>
+      }
     </header>
 
-    <ol class="pass-steps reveal">
-      <li><i appIcon="user"></i><strong>Crea tu cuenta</strong><span>Con tu email y el apodo que saldrá en el ranking.</span></li>
-      <li><i appIcon="route"></i><strong>Ven y enseña tu QR</strong><span>Un organizador lo escanea y sumas experiencia al momento.</span></li>
-      <li><i appIcon="gift"></i><strong>Reclama tus recompensas</strong><span>Lo digital va a tu perfil; lo físico te lo entregamos en mano.</span></li>
-    </ol>
-
+    <!-- Cuenta y cómo funciona -->
     <div class="pass-top">
       <aside class="pass-card reveal" aria-labelledby="pass-card-title">
         @switch (pass.status()) {
@@ -153,125 +192,238 @@
         }
       </aside>
 
-      <div class="pass-premium reveal">
-        <p class="eyebrow">Pase premium · {{ premiumPrice }} € por temporada</p>
-        <p>Desbloquea, además de lo gratis, los regalos de los niveles 5, 10, 15 y 20. Si lo compras con la temporada empezada,
-          podrás reclamar lo de los niveles que ya hayas superado. De momento se paga a un administrador (Bizum o en mano).
-          <a href="#apoya">Más en «Apoya el proyecto»</a>.</p>
-        <p class="pass-card__note">Los regalos físicos del pase gratuito se pagan con las aportaciones voluntarias de los miembros, según los fondos disponibles: cualquiera puede conseguirlos sin pagar nada.</p>
-      </div>
+      <ol class="pass-steps reveal">
+        <li><i appIcon="user"></i><strong>Crea tu cuenta</strong><span>Con tu email y el apodo que saldrá en el ranking.</span></li>
+        <li><i appIcon="flag-checkered"></i><strong>Apúntate a las rutas</strong><span>Así el organizador prepara los convoyes y sabe con qué coche vienes.</span></li>
+        <li><i appIcon="ticket"></i><strong>Enseña tu QR</strong><span>Un organizador lo escanea en la ruta y sumas experiencia al momento.</span></li>
+        <li><i appIcon="gift"></i><strong>Reclama tus recompensas</strong><span>Lo digital va a tu perfil; lo físico te lo entregamos en mano.</span></li>
+      </ol>
     </div>
 
-    <!-- El pase: dos filas (gratis y premium) por nivel; sobrepase al final -->
-    <div class="bp reveal" aria-label="Recompensas del pase por nivel">
-      <div class="bp__legend">
-        <span><i appIcon="medal"></i>Gratis</span><span class="is-premium"><i appIcon="star"></i>Premium</span>
-        <span class="bp__states">🔒 bloqueada · 🔓 para reclamar · 📦 pendiente de entrega · ✅ reclamada</span>
-        @if (pass.profile()) { <button class="link-btn" type="button" (click)="scrollToMe(bpTrack)">Ir a mi nivel</button> }
+    <!-- Pestañas: pase, misiones y todas las recompensas -->
+    <div class="bp-tabs reveal" role="tablist" aria-label="Pase de temporada">
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'pase'" (click)="tab.set('pase')"><i appIcon="crown"></i><span>Pase de temporada</span></button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'misiones'" (click)="tab.set('misiones')"><i appIcon="bullseye"></i><span>Misiones</span></button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'recompensas'" (click)="tab.set('recompensas')"><i appIcon="gift"></i><span>Recompensas</span></button>
+    </div>
+
+    @if (claimMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+    @if (claimTarget(); as t) {
+      <div class="bp__claim">
+        <p><strong>«{{ t.name }}»</strong> necesita una foto: por ejemplo, de tu coche para hacer el sticker.</p>
+        @if (claimFile(); as f) {
+          @defer (on immediate) { <app-plate-tool [file]="f" (done)="onClaimPhoto($event)" (cancel)="claimFile.set(null)" /> }
+        } @else {
+          <label class="btn btn--primary btn--sm file-btn"><i appIcon="car-side"></i><span>Elegir foto</span><input type="file" accept="image/*" (change)="onClaimFile($event)"></label>
+          <button class="link-btn" type="button" (click)="claimTarget.set(null)">Cancelar</button>
+        }
       </div>
-      @if (claimMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
-      @if (claimTarget(); as t) {
-        <div class="bp__claim">
-          <p><strong>«{{ t.name }}»</strong> necesita una foto: por ejemplo, de tu coche para hacer el sticker.</p>
-          @if (claimFile(); as f) {
-            @defer (on immediate) { <app-plate-tool [file]="f" (done)="onClaimPhoto($event)" (cancel)="claimFile.set(null)" /> }
-          } @else {
-            <label class="btn btn--primary btn--sm file-btn"><i appIcon="car-side"></i><span>Elegir foto</span><input type="file" accept="image/*" (change)="onClaimFile($event)"></label>
-            <button class="link-btn" type="button" (click)="claimTarget.set(null)">Cancelar</button>
+    }
+
+    @switch (tab()) {
+      @case ('pase') {
+        <div role="tabpanel" aria-label="Pase de temporada">
+          <!-- Temporada -->
+          <div class="bp-season">
+            <span class="bp-season__badge" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="bp-season__laurel">
+                @for (a of laurel; track a) {
+                  <ellipse [attr.transform]="'rotate(' + a + ' 60 60) translate(0 -46)'" cx="60" cy="60" rx="5" ry="11" />
+                  <ellipse [attr.transform]="'scale(-1 1) translate(-120 0) rotate(' + a + ' 60 60) translate(0 -46)'" cx="60" cy="60" rx="5" ry="11" />
+                }
+              </svg>
+              <b>TS</b>
+            </span>
+            <div class="bp-season__text">
+              <p class="bp-season__name">{{ season().name }}</p>
+              <p><i appIcon="calendar"></i>{{ seasonShort() }}</p>
+              <p><strong>100 XP</strong> = 1 nivel · una ruta oficial = un nivel · {{ mainLevels() }} niveles + sobrepase</p>
+            </div>
+            <span class="bp-season__fuji" aria-hidden="true"></span>
+          </div>
+
+          <!-- Tira de niveles -->
+          <div class="bp-strip">
+            <button class="bp-strip__nav" type="button" aria-label="Niveles anteriores" (click)="scrollStrip(strip, -1)"><i appIcon="chevron-left"></i></button>
+            <div class="bp-strip__scroll" #strip>
+              <ol class="bp-strip__list">
+                @for (l of track(); track l.level) {
+                  @if (l.level === mainLevels() + 1) { <li class="bp-strip__divider" aria-hidden="true"><span>Sobrepase</span></li> }
+                  <li>
+                    <button type="button" class="bp-tile" [attr.data-level]="l.level" [attr.aria-pressed]="selLevel() === l.level"
+                            [class.is-milestone]="!l.overpass && l.level % 5 === 0" [class.is-final]="l.level === mainLevels()"
+                            [class.is-overpass]="l.overpass" [class.is-reached]="myLevel() >= l.level" [class.is-current]="!!pass.profile() && myLevel() === l.level"
+                            [class.is-claimable]="claimable(l)" (click)="selected.set(l.level)"
+                            [attr.aria-label]="'Nivel ' + l.level + ': ' + headline(l)?.name">
+                      <span class="bp-tile__num">@if (!l.overpass && l.level % 5 === 0) { <i appIcon="crown"></i> }{{ l.level }}</span>
+                      <span class="bp-tile__img" [style.background]="headline(l)?.image?.color">
+                        @if (headline(l)?.image; as im) { <img [src]="pass.photoUrl(im.src, 640)" alt="" loading="lazy"> }
+                        @else { <i [appIcon]="iconOf(headline(l))"></i> }
+                        <span class="bp-tile__state" aria-hidden="true">{{ tileState(l) }}</span>
+                      </span>
+                      <span class="bp-tile__label">{{ l.overpass ? 'Título' : l.level === mainLevels() ? 'Final' : l.premium ? 'Premium' : 'Free' }}</span>
+                    </button>
+                  </li>
+                }
+              </ol>
+            </div>
+            <button class="bp-strip__nav" type="button" aria-label="Niveles siguientes" (click)="scrollStrip(strip, 1)"><i appIcon="chevron-right"></i></button>
+          </div>
+
+          <!-- Detalle del nivel elegido -->
+          @if (selected$(); as l) {
+            <article class="bp-detail" [class.is-premium]="!!l.premium" [class.is-final]="l.level === mainLevels()" [class.is-overpass]="l.overpass" aria-live="polite">
+              <div class="bp-detail__lv"><small>Nivel</small><strong>{{ l.level < 10 ? '0' + l.level : l.level }}</strong></div>
+              <div class="bp-detail__body">
+                <p class="bp-detail__tag">
+                  @if (l.overpass) { <i appIcon="tag"></i>Sobrepase · título de temporada }
+                  @else if (l.level === mainLevels()) { <i appIcon="award"></i>Final de temporada }
+                  @else if (headline(l) === l.premium) { <i appIcon="crown"></i>Recompensa premium }
+                  @else { <i appIcon="gift"></i>Recompensa gratis }
+                </p>
+                <h3 class="bp-detail__name">{{ display(headline(l)?.name) }}</h3>
+                <p class="bp-detail__sub">Se consigue con <strong>{{ l.cum }} XP</strong> en total@if (pass.profile(); as p) { · llevas {{ p.xp }} XP }</p>
+                <ul class="bp-detail__rewards">
+                  @for (rw of [l.free, l.premium]; track $index) {
+                    @if (rw) {
+                      <li [class.is-premium]="$index === 1">
+                        <span class="bp-detail__kind">{{ $index === 1 ? 'Premium' : l.overpass ? 'Título' : 'Gratis' }}</span>
+                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>{{ display(rw.name) }}<small>{{ rewardType[rw.type].label }}@if (rw.photo) { · pide una foto }</small></span>
+                        @if (pass.profile()) {
+                          @if ($index === 1 && !pass.profile()!.premium && rw.state === 'locked') {
+                            <span class="rw__chip">⭐ Solo premium</span>
+                          } @else {
+                            @switch (rw.state) {
+                              @case ('available') {
+                                <button class="rw__claim" type="button" [disabled]="busy()"
+                                        (click)="claim('nivel', { level: l.level, track: $index === 1 ? 'premium' : 'free' }, rw.name, rw.photo)">Reclamar</button>
+                              }
+                              @case ('pending') { <span class="rw__chip rw__chip--pending">📦 Pendiente de entrega</span> }
+                              @case ('done') { <span class="rw__chip rw__chip--done">✅ {{ rewardType[rw.type].digital ? 'En tu perfil' : 'Entregada' }}</span> }
+                              @default { <span class="rw__chip">🔒 Bloqueada</span> }
+                            }
+                          }
+                        }
+                      </li>
+                    }
+                  }
+                </ul>
+              </div>
+              <div class="bp-detail__media" [style.background]="mediaSrc(l) ? headline(l)?.image?.color : null">
+                @if (mediaSrc(l); as src) {
+                  <img [src]="pass.photoUrl(src, 1400)" [attr.alt]="display(headline(l)?.name)" loading="lazy">
+                } @else {
+                  <i [appIcon]="iconOf(headline(l))"></i>
+                }
+                @if (headline(l)?.image?.gallery; as gal) {
+                  <div class="bp-detail__thumbs" role="group" aria-label="Vistas">
+                    @for (g of gal; track g; let gi = $index) {
+                      <button type="button" [attr.aria-pressed]="mediaIndex() === gi" (click)="mediaIndex.set(gi)" [attr.aria-label]="'Vista ' + (gi + 1)">
+                        <img [src]="pass.photoUrl(g, 640)" alt="" loading="lazy">
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            </article>
           }
+
+          <div class="bp-cta">
+            @if (!pass.profile()?.premium) {
+              <a class="btn btn--primary bp-cta__premium" href="#apoya"><i appIcon="crown"></i><span>Mejorar a premium · {{ premiumPrice }} €</span></a>
+            }
+            <button class="btn btn--ghost" type="button" (click)="tab.set('recompensas')"><i appIcon="gift"></i><span>Ver todas las recompensas</span></button>
+          </div>
+          <p class="pass-card__note bp-cta__note">El premium desbloquea los regalos extra de los niveles 5, 10, 15 y 20; si lo compras con la temporada empezada, reclamas lo que ya hayas superado. Los regalos físicos del pase gratis se pagan con las aportaciones voluntarias: cualquiera puede conseguirlos sin pagar nada.</p>
         </div>
       }
-      <div class="bp__scroll" #bpTrack>
-        <ol class="bp__track">
-          @for (l of track(); track l.level) {
-            @if (l.level === mainLevels() + 1) {
-              <li class="bp__divider" aria-hidden="true"><span>Sobrepase</span></li>
-            }
-            <li class="bp__col" [attr.data-level]="l.level"
-                [class.is-milestone]="!l.overpass && l.level % 5 === 0" [class.is-final]="l.level === mainLevels()"
-                [class.is-overpass]="l.overpass" [class.is-reached]="myLevel() >= l.level" [class.is-current]="pass.profile() && myLevel() === l.level">
-              <span class="bp__lv"><small>Nivel</small>{{ l.level }}</span>
-              <app-reward-card [reward]="l.free" [mine]="!!pass.profile()" [busy]="busy()"
-                               (claim)="claim('nivel', { level: l.level, track: 'free' }, l.free!.name, l.free!.photo)" />
-              @if (!l.overpass) {
-                <app-reward-card [reward]="l.premium" [premium]="true" [noPremium]="!pass.profile()?.premium" [mine]="!!pass.profile()" [busy]="busy()"
-                                 (claim)="claim('nivel', { level: l.level, track: 'premium' }, l.premium!.name, l.premium!.photo)" />
-              }
-            </li>
-          }
-        </ol>
-      </div>
-    </div>
 
-    @if (missions().length) {
-      <section class="missions reveal" aria-labelledby="missions-title">
-        <p class="eyebrow" id="missions-title">Misiones · ミッション</p>
-        <p class="pass-card__note missions__note">Se completan solas al ir a actividades. Las «especiales» (líder de convoy, proponer una ruta…) no las puede saber la web: las marca un organizador.</p>
-        <ul class="missions__list">
-          @for (m of missions(); track m.code) {
-            <li class="mission" [class.is-done]="m.done">
-              <span class="mission__icon" aria-hidden="true"><i [appIcon]="m.done ? 'circle-check' : 'flag-checkered'"></i></span>
-              <span class="mission__body">
-                <strong>{{ m.title }}@if (m.kind === 'manual') { <small class="mission__special">especial</small> }</strong>
-                <small>{{ m.description }}</small>
+      @case ('misiones') {
+        <section class="missions" role="tabpanel" aria-labelledby="missions-title">
+          <p class="eyebrow" id="missions-title">Misiones · ミッション</p>
+          <p class="pass-card__note missions__note">Se completan solas al ir a actividades. Las «especiales» (líder de convoy, proponer una ruta…) no las puede saber la web: las marca un organizador.</p>
+          <ul class="missions__list">
+            @for (m of missions(); track m.code) {
+              <li class="mission" [class.is-done]="m.done">
+                <span class="mission__icon" aria-hidden="true"><i [appIcon]="m.done ? 'circle-check' : 'bullseye'"></i></span>
+                <span class="mission__body">
+                  <strong>{{ m.title }}@if (m.kind === 'manual') { <small class="mission__special">especial</small> }</strong>
+                  <small>{{ m.description }}</small>
+                  @if (pass.profile()) {
+                    <span class="mission__bar" role="progressbar" [attr.aria-valuenow]="m.progress" aria-valuemin="0" [attr.aria-valuemax]="m.target" [attr.aria-label]="m.title">
+                      <span [style.--w]="(m.progress / m.target) * 100 + '%'"></span>
+                    </span>
+                    <small class="mission__count">{{ m.progress }}/{{ m.target }}</small>
+                  }
+                </span>
+                @if (m.reward) {
+                  <span class="mission__reward"><i [appIcon]="iconOf({ name: m.reward, type: m.reward_type || 'insignia' })"></i>{{ m.reward }}@if (m.needs_photo) { (con foto) }</span>
+                }
                 @if (pass.profile()) {
-                  <span class="mission__bar" role="progressbar" [attr.aria-valuenow]="m.progress" aria-valuemin="0" [attr.aria-valuemax]="m.target" [attr.aria-label]="m.title">
-                    <span [style.--w]="(m.progress / m.target) * 100 + '%'"></span>
-                  </span>
-                  <small class="mission__count">{{ m.progress }}/{{ m.target }}</small>
+                  @switch (m.state) {
+                    @case ('available') { <button class="rw__claim mission__claim" type="button" [disabled]="busy()" (click)="claim('mision', { code: m.code }, m.reward || m.title, m.needs_photo)">Reclamar</button> }
+                    @case ('pending') { <span class="rw__chip rw__chip--pending mission__claim">📦 Pendiente de entrega</span> }
+                    @case ('done') { <span class="rw__chip rw__chip--done mission__claim">✅ Reclamada</span> }
+                  }
                 }
-              </span>
-              @if (m.reward) {
-                <span class="mission__reward"><i [appIcon]="rewardType[m.reward_type || 'insignia'].icon"></i>{{ m.reward }}@if (m.needs_photo) { (con foto) }</span>
+              </li>
+            } @empty {
+              <li class="pass-card__text">Las misiones aparecerán cuando conecte el pase.</li>
+            }
+          </ul>
+        </section>
+      }
+
+      @case ('recompensas') {
+        <div class="bp" role="tabpanel" aria-label="Todas las recompensas">
+          <div class="bp__legend">
+            <span><i appIcon="medal"></i>Gratis</span><span class="is-premium"><i appIcon="star"></i>Premium</span>
+            <span class="bp__states">🔒 bloqueada · 🔓 para reclamar · 📦 pendiente de entrega · ✅ reclamada</span>
+          </div>
+          <ol class="bp__track bp__track--grid">
+            @for (l of track(); track l.level) {
+              @if (l.level === mainLevels() + 1) {
+                <li class="bp__divider" aria-hidden="true"><span>Sobrepase</span></li>
               }
-              @if (pass.profile()) {
-                @switch (m.state) {
-                  @case ('available') { <button class="rw__claim mission__claim" type="button" [disabled]="busy()" (click)="claim('mision', { code: m.code }, m.reward || m.title, m.needs_photo)">Reclamar</button> }
-                  @case ('pending') { <span class="rw__chip rw__chip--pending mission__claim">📦 Pendiente de entrega</span> }
-                  @case ('done') { <span class="rw__chip rw__chip--done mission__claim">✅ Reclamada</span> }
+              <li class="bp__col" [attr.data-level]="l.level"
+                  [class.is-milestone]="!l.overpass && l.level % 5 === 0" [class.is-final]="l.level === mainLevels()"
+                  [class.is-overpass]="l.overpass" [class.is-reached]="myLevel() >= l.level" [class.is-current]="pass.profile() && myLevel() === l.level">
+                <span class="bp__lv"><small>Nivel</small>{{ l.level }}</span>
+                <app-reward-card [reward]="l.free" [mine]="!!pass.profile()" [busy]="busy()"
+                                 (claim)="claim('nivel', { level: l.level, track: 'free' }, l.free!.name, l.free!.photo)" />
+                @if (!l.overpass) {
+                  <app-reward-card [reward]="l.premium" [premium]="true" [noPremium]="!pass.profile()?.premium" [mine]="!!pass.profile()" [busy]="busy()"
+                                   (claim)="claim('nivel', { level: l.level, track: 'premium' }, l.premium!.name, l.premium!.photo)" />
                 }
-              }
-            </li>
-          }
-        </ul>
-      </section>
+              </li>
+            }
+          </ol>
+        </div>
+      }
     }
 
     @if (pass.status() === 'ready') {
       <div class="pass-board reveal">
-        <div class="ranking">
-          <p class="eyebrow">Ranking · {{ season().name }}</p>
-          @if (pass.ranking().length) {
-            <ol class="rank-list">
-              @for (r of pass.ranking(); track r.alias; let i = $index) {
-                <li [class.is-me]="r.is_me">
-                  <span class="rank-list__pos">{{ i + 1 }}</span>
-                  <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" size="sm" />
-                  <span class="rank-list__who">
-                    <strong>{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
-                    <small>
-                      {{ r.title || '—' }} · {{ r.xp }} XP
-                      @if (r.premium) { · <span class="badge-premium badge-premium--tiny"><i appIcon="star"></i>Premium</span> }
-                      @if (r.supporter; as sr) { · <span class="badge-supporter badge-supporter--tiny" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
-                    </small>
-                  </span>
-                  <span class="rank-list__lv"><strong>{{ r.level }}</strong><small>nivel</small></span>
-                </li>
-              }
-            </ol>
-          } @else {
-            <p class="pass-card__text">Todavía nadie ha sumado experiencia esta temporada. ¡La primera actividad lo cambia!</p>
-          }
-        </div>
         <div class="season-routes">
-          <p class="eyebrow">Actividades de la temporada</p>
+          <p class="eyebrow">Actividades de la temporada · apúntate</p>
           @if (routeRows().length) {
             <ul>
               @for (r of routeRows(); track r.id) {
-                <li [class]="'is-' + r.state">
+                <li [class]="'is-' + r.state" [class.is-signed]="r.signup?.me">
                   <span class="season-routes__day">{{ r.day }}</span>
-                  <span class="season-routes__title">{{ r.title }}<small>{{ kindLabel[r.kind] || r.kind }} · {{ r.counts && r.xp ? '+' + r.xp + ' XP' : 'no suma experiencia' }}</small></span>
-                  <span class="season-routes__state">{{ r.state === 'abierta' ? 'Check-in abierto' : r.state === 'proxima' ? 'Próximamente' : 'Cerrada' }}</span>
+                  <button class="season-routes__title" type="button" (click)="routeOpen.set(r)">
+                    {{ r.title }}
+                    <small>{{ kindLabel[r.kind] || r.kind }} · {{ r.counts && r.xp ? '+' + r.xp + ' XP' : 'no suma experiencia' }}
+                      @if (r.signup?.count) { · <i appIcon="users"></i> {{ r.signup!.count }} {{ r.signup!.open ? 'van' : 'fueron' }} }</small>
+                  </button>
+                  @if (r.signup?.open) {
+                    <button class="season-routes__go" type="button" [class.is-on]="r.signup?.me" (click)="routeOpen.set(r)">
+                      @if (r.signup?.me) { ✔ {{ r.signup?.convoy ? 'Convoy ' + r.signup!.convoy + (r.signup!.leader ? ' · líder' : '') : 'Apuntado' }} }
+                      @else { Apuntarme }
+                    </button>
+                  } @else {
+                    <span class="season-routes__state">{{ r.state === 'abierta' ? 'Check-in abierto' : r.state === 'proxima' ? 'Próximamente' : 'Cerrada' }}</span>
+                  }
                 </li>
               }
             </ul>
@@ -279,7 +431,82 @@
             <p class="pass-card__text">Las actividades de la temporada aparecerán aquí cuando se anuncien.</p>
           }
         </div>
+        <div class="ranking">
+          <div class="ranking__head">
+            <p class="eyebrow">Ranking · {{ season().name }}</p>
+            @if (myRank(); as mr) { <button class="link-btn" type="button" (click)="goToMe()">Tú: #{{ mr }}</button> }
+          </div>
+          <div class="ranking__tabs" role="tablist" aria-label="Ranking">
+            <button type="button" role="tab" [attr.aria-selected]="rankTab() === 'xp'" (click)="setRankTab('xp')"><i appIcon="crown"></i>Clasificación</button>
+            <button type="button" role="tab" [attr.aria-selected]="rankTab() === 'asistencias'" (click)="setRankTab('asistencias')"><i appIcon="flag-checkered"></i>Asistencias</button>
+            @if (myRank()) {
+              <button type="button" role="tab" [attr.aria-selected]="rankTab() === 'cerca'" (click)="setRankTab('cerca')"><i appIcon="user"></i>Cerca de mí</button>
+            }
+          </div>
+
+          @if (pass.ranking().length) {
+            @if (pass.ranking().length > rankSize) {
+              <label class="ranking__search">
+                <i appIcon="magnifying-glass"></i>
+                <input type="search" placeholder="Buscar piloto…" [value]="rankQuery()" (input)="onRankSearch($event)" aria-label="Buscar en el ranking">
+              </label>
+            }
+
+            @if (podium().length) {
+              <ol class="podium" aria-label="Podio">
+                @for (r of podium(); track r.alias) {
+                  <li [class]="'podium__step podium__step--' + r.pos" [class.is-me]="r.is_me">
+                    <span class="podium__medal" aria-hidden="true">{{ r.pos === 1 ? '🥇' : r.pos === 2 ? '🥈' : '🥉' }}</span>
+                    <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" [size]="r.pos === 1 ? 'lg' : 'md'" />
+                    <strong class="podium__name">{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
+                    <small class="podium__title">{{ r.title || '—' }}</small>
+                    <span class="podium__xp"><b>Nv. {{ r.level }}</b> · {{ r.xp }} XP</span>
+                    <span class="podium__block"><span class="visually-hidden">Puesto </span>{{ r.pos }}</span>
+                  </li>
+                }
+              </ol>
+            }
+
+            @if (rankRows().length) {
+              <ol class="rank-list">
+                @for (r of rankRows(); track r.alias) {
+                  <li [class.is-me]="r.is_me">
+                    <span class="rank-list__pos">{{ r.pos }}</span>
+                    <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" size="sm" />
+                    <span class="rank-list__who">
+                      <strong>{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
+                      <small>
+                        {{ r.title || '—' }}
+                        @if (r.premium) { · <span class="badge-premium badge-premium--tiny"><i appIcon="star"></i>Premium</span> }
+                        @if (r.supporter; as sr) { · <span class="badge-supporter badge-supporter--tiny" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
+                      </small>
+                    </span>
+                    @if (rankTab() === 'asistencias') {
+                      <span class="rank-list__lv"><strong>{{ r.activities }}</strong><small>{{ r.activities === 1 ? 'asistencia' : 'asistencias' }}</small></span>
+                    } @else {
+                      <span class="rank-list__lv"><strong>{{ r.level }}</strong><small>{{ r.xp }} XP</small></span>
+                    }
+                  </li>
+                }
+              </ol>
+            } @else if (rankQuery().trim()) {
+              <p class="pass-card__text">Nadie con «{{ rankQuery() }}» en el ranking.</p>
+            }
+
+            @if (rankPages() > 1) {
+              <nav class="ranking__pages" aria-label="Páginas del ranking">
+                <button type="button" aria-label="Página anterior" [disabled]="rankPage() === 0" (click)="rankPage.set(rankPage() - 1)"><i appIcon="chevron-left"></i></button>
+                <span>{{ rankPage() + 1 }} / {{ rankPages() }}</span>
+                <button type="button" aria-label="Página siguiente" [disabled]="rankPage() >= rankPages() - 1" (click)="rankPage.set(rankPage() + 1)"><i appIcon="chevron-right"></i></button>
+              </nav>
+            }
+            <p class="pass-card__note ranking__note">{{ pass.ranking().length }} pilotos con experiencia esta temporada. Puedes ocultarte del ranking desde tu pase.</p>
+          } @else {
+            <p class="pass-card__text">Todavía nadie ha sumado experiencia esta temporada. ¡La primera actividad lo cambia!</p>
+          }
+        </div>
       </div>
+      @defer (when !!routeOpen()) { <app-route-sheet [route]="routeOpen()" (closed)="routeOpen.set(null)" /> }
     }
   </div>
 </section>

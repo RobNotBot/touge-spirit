@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { REWARD_STATE, REWARD_TYPE } from '../../pass.config';
+import { REWARD_STATE, REWARD_TYPE, rewardIcon } from '../../pass.config';
 import type { Reward } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 import { Icon } from '../icon/icon';
@@ -11,7 +11,7 @@ import { Icon } from '../icon/icon';
   template: `
     @if (reward(); as r) {
       <span class="rw__img" [style.background]="r.image?.color">
-        @if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="type().icon"></i> }
+        @if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
         <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
       </span>
       <span class="rw__name">{{ name() }}</span>
@@ -51,6 +51,7 @@ export class RewardCard {
   readonly claim = output<void>();
 
   protected readonly type = computed(() => REWARD_TYPE[this.reward()?.type ?? 'objeto']);
+  protected readonly icon = computed(() => rewardIcon(this.reward()));
   protected readonly state = computed(() => REWARD_STATE[this.reward()?.state ?? 'locked']);
   protected readonly name = computed(() => (this.reward()?.name ?? '').replace(/^T[ií]tulo:\s*/, '«').replace(/^«(.*)$/, '«$1»'));
   protected readonly img = computed(() => (this.reward()?.image ? this.pass.photoUrl(this.reward()!.image!.src, 640) : ''));

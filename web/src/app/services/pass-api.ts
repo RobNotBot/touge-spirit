@@ -48,7 +48,7 @@ export type RewardState = 'locked' | 'available' | 'pending' | 'done';
 export interface Reward {
   name: string;
   type: RewardType;
-  image: CarPhoto | null;
+  image: RewardImage | null;
   /** Hay que adjuntar una foto al reclamarla. */
   photo: boolean;
   state: RewardState;
@@ -221,6 +221,45 @@ export interface CarPhoto {
   w: number;
   h: number;
   color: string;
+}
+
+/** Imagen de una recompensa: una foto y, si tiene, más vistas (la camiseta: delante, detrás, mangas). */
+export interface RewardImage extends CarPhoto {
+  gallery?: string[];
+}
+
+// ------------------------------------------------------------ Inscripciones y convoyes
+
+/** Resumen de cada actividad: cuántos van y, con sesión, si voy yo y en qué convoy. */
+export interface RouteSignupSummary {
+  id: string;
+  count: number;
+  open: boolean;
+  me: boolean;
+  convoy: string | null;
+  leader: boolean;
+}
+
+export interface RoutePerson {
+  alias: string;
+  avatar: CarPhoto | null;
+  frame: string | null;
+  title: string | null;
+  car: string | null;
+  convoy: string | null;
+  leader: boolean;
+  is_me: boolean;
+  /** Ya validado en la actividad. */
+  checked: boolean;
+  /** Solo la ven los organizadores. */
+  note: string | null;
+}
+
+export interface RoutePeople {
+  open: boolean;
+  organizer: boolean;
+  me: { car_id: string | null; car_text: string | null; note: string; convoy: string | null; leader: boolean } | null;
+  people: RoutePerson[];
 }
 
 /** Datos que el dueño rellena de su coche. */

@@ -1,0 +1,57 @@
+/* Ficha de actividad: inscripción, quién va y convoyes (sin encapsular). */
+.rs {
+  position: fixed;
+  width: min(640px, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: inherit;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-2), 0 60px 120px -40px #000;
+}
+.rs::backdrop { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(4px); }
+.rs__inner { display: grid; gap: 1.1rem; padding: clamp(1.1rem, 3vw, 1.6rem); border-top: 3px solid var(--xmas-red, #e0393e); }
+.rs__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.rs__head .eyebrow { margin: 0 0 0.3rem; text-transform: uppercase; }
+.rs__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-style: italic; font-stretch: 112%; font-size: clamp(1.4rem, 4vw, 1.9rem); line-height: 1.05; text-transform: uppercase; }
+.rs__meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.5rem 0 0; font-family: var(--font-tech); font-size: 0.78rem; color: var(--muted); }
+.rs__meta span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.rs__meta .icon { color: #e0393e; }
+.rs__text { margin: 0; color: var(--muted); }
+.rs__text a { color: var(--accent-hi); }
+.rs__me { display: grid; gap: 0.8rem; padding: 1rem; background: var(--bg-2); border: 1px solid var(--line); }
+.rs__status { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: #dcdbe0; }
+.rs__status .icon { color: var(--green); }
+.rs__form select { min-height: 44px; padding: 0 0.7rem; color: var(--text); background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--radius); font: inherit; }
+.rs__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; }
+.rs__people { display: grid; gap: 0.8rem; }
+.rs__people-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.rs__people-head .eyebrow { margin: 0; }
+.rs__tools { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.rs__group { border: 1px solid var(--line); border-left: 3px solid #e0393e; background: var(--bg-2); }
+.rs__group.is-loose { border-left-color: var(--line-2); }
+.rs__group-title { display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0.55rem 0.9rem; font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+.rs__group-title small { font-family: var(--font-tech); font-style: normal; font-size: 0.7rem; color: var(--muted); }
+.rs__group ul { display: grid; }
+.rs__group li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--line); }
+.rs__group li:last-child { border-bottom: 0; }
+.rs__group li.is-me { background: rgba(var(--accent-rgb), 0.1); }
+.rs__group li.is-leader { background: rgba(244, 193, 79, 0.07); }
+.rs__who { display: grid; gap: 0.1rem; min-width: 0; }
+.rs__who strong { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.rs__who strong small { font-weight: 400; color: var(--accent-hi); }
+.rs__who > small { color: var(--dim); font-size: 0.78rem; overflow-wrap: anywhere; }
+.rs__note { color: #dcdbe0 !important; }
+.rs__leader { padding: 0 0.35rem; font-family: var(--font-tech); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1d1300; background: #f4c14f; }
+.rs__checked { color: var(--green); font-size: 0.8rem; }
+.rs__org { display: flex; align-items: center; gap: 0.4rem; }
+.rs__org select { min-height: 34px; padding: 0 0.4rem; color: var(--text); background: var(--bg); border: 1px solid var(--line-2); border-radius: var(--radius); font: inherit; font-family: var(--font-tech); }
+.rs__lead-toggle { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; color: var(--muted); cursor: pointer; }
+.rs__lead-toggle.is-disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 520px) {
+  .rs__group li { grid-template-columns: auto minmax(0, 1fr); }
+  .rs__org { grid-column: 2; }
+}

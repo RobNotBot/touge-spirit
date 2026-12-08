@@ -4,7 +4,7 @@ import { ScrollService } from './scroll.service';
 import { PassApi, type UploadKind } from './pass-rpc';
 import {
   type AdminItem, type AttendResult, type AttendRow, type CarInput, type CarPhoto, type MyCar, type MyProfile, type Notice, type Ok,
-  type PublicCar, type RankRow, type Review, type ReviewInput, type SeasonInfo, type Workshop, authErrorText,
+  type PublicCar, type RankRow, type Review, type RouteSignupSummary, type RoutePeople, type ReviewInput, type SeasonInfo, type Workshop, authErrorText,
 } from './pass-api';
 
 export type PassStatus = 'closed' | 'loading' | 'ready' | 'error';
@@ -32,6 +32,8 @@ export class PassService {
   readonly routes = computed(() => this.info()?.routes ?? []);
   readonly levels = computed(() => this.info()?.levels ?? []);
   readonly ranking = signal<RankRow[]>([]);
+  /** Inscripciones: cuántos van a cada actividad y si voy yo (y en qué convoy). */
+  readonly signups = signal<RouteSignupSummary[]>([]);
   readonly recovering = signal(false);
   /** Reseñas de los talleres afiliados (usan las mismas cuentas que el pase). */
   readonly reviews = signal<Review[]>([]);
@@ -93,13 +95,13 @@ export class PassService {
         if (id !== this.userId()) {
           this.userId.set(id);
           // El ranking también cambia: marca "(tú)" y muestra a quien está oculto solo para sí mismo.
-          void Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshWorkshops()])
+          void Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshWorkshops(), this.refreshSignups()])
             .then(() => Promise.all([this.refreshGarage(), this.refreshNotices()]));
         }
       });
       this.userId.set(await this.api.currentUser());
       this.info.set(await this.api.seasonInfo());
-      await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshPublicCars(), this.refreshWorkshops()]);
+      await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshPublicCars(), this.refreshWorkshops(), this.refreshSignups()]);
       await Promise.all([this.refreshGarage(), this.refreshNotices()]);
       this.status.set('ready');
       setInterval(() => void this.refreshNotices(), 120_000);
@@ -115,7 +117,39 @@ export class PassService {
   }
 
   private async refreshRanking() {
-    if (this.api) this.ranking.set(await this.api.leaderboard(50));
+    if (this.api) this.ranking.set(await this.api.leaderboard(200));
+  }
+
+  async refreshSignups() {
+    if (!this.api) return;
+    try {
+      this.signups.set((await this.api.rpc<RouteSignupSummary[]>('routes_signups')) ?? []);
+    } catch (e) {
+      console.error('[pase]', e); // sin el SQL nuevo todavía: la lista sale sin inscripciones
+    }
+  }
+
+  /** Apuntarme a una actividad (o cambiar coche y nota). */
+  async signupRoute(routeId: string, car: { id: string | null; text: string | null }, note: string) {
+    const r = await this.call<{ new: boolean; count: number }>('route_signup', { p_route: routeId, p_car: car.id, p_car_text: car.text, p_note: note });
+    if (r.ok) await this.refreshSignups();
+    return r;
+  }
+
+  async unsignupRoute(routeId: string) {
+    const r = await this.call<{ count: number }>('route_unsignup', { p_route: routeId });
+    if (r.ok) await this.refreshSignups();
+    return r;
+  }
+
+  /** Quién va a una actividad (solo con sesión). */
+  routePeople(routeId: string) {
+    return this.call<RoutePeople>('route_people', { p_route: routeId });
+  }
+
+  /** Organizadores: mete a alguien en un convoy (null = sin convoy) y marca si lo lidera. */
+  setConvoy(routeId: string, alias: string, convoy: string | null, leader: boolean) {
+    return this.call('organizer_convoy', { p_route: routeId, p_alias: alias, p_convoy: convoy, p_leader: leader });
   }
 
   async refreshInfo() {

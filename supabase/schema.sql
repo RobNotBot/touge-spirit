@@ -2327,7 +2327,10 @@ begin
         return json_build_object('ok', false, 'error', 'Elige el tipo de cada recompensa.');
       end if;
       if v_r -> 'image' is not null and jsonb_typeof(v_r -> 'image') = 'object'
-         and not ((v_r -> 'image' ->> 'src') ~ '^p/[0-9a-f-]{36}/[0-9a-f-]{36}$') then
+         and not ((v_r -> 'image' ->> 'src') ~ '^(p/[0-9a-f-]{36}/[0-9a-f-]{36}|/img/recompensas/[a-z0-9/-]{1,80})$'
+                  and coalesce(jsonb_typeof(v_r -> 'image' -> 'gallery'), 'array') = 'array'
+                  and not exists (select 1 from jsonb_array_elements_text(coalesce(v_r -> 'image' -> 'gallery', '[]')) g
+                                   where g !~ '^(p/[0-9a-f-]{36}/[0-9a-f-]{36}|/img/recompensas/[a-z0-9/-]{1,80})$')) then
         return json_build_object('ok', false, 'error', 'La imagen no es válida.');
       end if;
     end if;
@@ -2488,3 +2491,206 @@ revoke all on function public.season_info() from public;
 revoke all on function public.leaderboard(int) from public;
 grant execute on function public.season_info() to anon, authenticated;
 grant execute on function public.leaderboard(int) to anon, authenticated;
+
+-- =====================================================================
+-- INSCRIPCIONES A LAS ACTIVIDADES Y CONVOYES
+-- ---------------------------------------------------------------------
+--   · Cada miembro con cuenta se apunta a una actividad (con qué coche
+--     viene y una nota para el organizador) y se puede desapuntar.
+--   · La lista (apodo y coche) la ven los miembros con cuenta; sin cuenta
+--     solo se ve cuántos van. La nota solo la ven los organizadores.
+--   · Los organizadores reparten a la gente en convoyes (A, B, C…) y
+--     marcan quién lidera cada uno; al miembro le llega un aviso.
+-- =====================================================================
+create table if not exists public.route_signups (
+  route_id    uuid not null references public.routes (id) on delete cascade,
+  user_id     uuid not null references public.profiles (id) on delete cascade,
+  car_id      uuid references public.user_cars (id) on delete set null,
+  car_text    text check (char_length(car_text) <= 60),           -- si no tiene el coche en Mi garaje
+  note        text not null default '' check (char_length(note) <= 200),
+  convoy      text check (convoy ~ '^[A-H]$'),
+  is_leader   boolean not null default false,
+  created_at  timestamptz not null default now(),
+  primary key (route_id, user_id)
+);
+create index if not exists route_signups_user on public.route_signups (user_id);
+alter table public.route_signups enable row level security;
+revoke all on public.route_signups from anon, authenticated;
+
+-- Coche con el que viene: el de Mi garaje (marca y modelo) o el texto que escribió
+create or replace function public.signup_car(p_car uuid, p_text text)
+returns text language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select coalesce(c.published ->> 'brand', c.brand) || ' ' || coalesce(c.published ->> 'model', c.model)
+                     from public.user_cars c where c.id = p_car),
+                  nullif(trim(coalesce(p_text, '')), ''));
+$$;
+
+-- ¿Se puede apuntar? Actividad de la temporada activa que aún no ha pasado
+create or replace function public.signup_open(p_route uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.routes r join public.seasons s on s.id = r.season_id and s.is_active
+                  where r.id = p_route and r.date >= (now() at time zone 'Europe/Madrid')::date
+                    and now() < r.checkin_closes);
+$$;
+
+-- Apuntarme (o cambiar coche y nota, sin perder el convoy asignado)
+create or replace function public.route_signup(p_route uuid, p_car uuid default null, p_car_text text default null, p_note text default '')
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_new  boolean;
+begin
+  if v_user is null then
+    return json_build_object('ok', false, 'error', 'Entra con tu cuenta para apuntarte.');
+  end if;
+  if not public.signup_open(p_route) then
+    return json_build_object('ok', false, 'error', 'Las inscripciones de esta actividad están cerradas.');
+  end if;
+  if p_car is not null and not exists (select 1 from public.user_cars where id = p_car and user_id = v_user and status <> 'rechazado') then
+    return json_build_object('ok', false, 'error', 'Ese coche no está en tu garaje.');
+  end if;
+  if char_length(coalesce(p_car_text, '')) > 60 or char_length(coalesce(p_note, '')) > 200 then
+    return json_build_object('ok', false, 'error', 'El coche o la nota son demasiado largos.');
+  end if;
+  v_new := not exists (select 1 from public.route_signups where route_id = p_route and user_id = v_user);
+  insert into public.route_signups (route_id, user_id, car_id, car_text, note)
+  values (p_route, v_user, p_car, case when p_car is null then nullif(trim(coalesce(p_car_text, '')), '') end, trim(coalesce(p_note, '')))
+  on conflict (route_id, user_id) do update
+    set car_id = excluded.car_id, car_text = excluded.car_text, note = excluded.note;
+  return json_build_object('ok', true, 'new', v_new,
+    'count', (select count(*)::int from public.route_signups where route_id = p_route));
+end;
+$$;
+
+create or replace function public.route_unsignup(p_route uuid)
+returns json language plpgsql security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    return json_build_object('ok', false, 'error', 'Tienes que iniciar sesión.');
+  end if;
+  if not public.signup_open(p_route) then
+    return json_build_object('ok', false, 'error', 'Esta actividad ya ha pasado.');
+  end if;
+  delete from public.route_signups where route_id = p_route and user_id = auth.uid();
+  return json_build_object('ok', true, 'count', (select count(*)::int from public.route_signups where route_id = p_route));
+end;
+$$;
+
+-- Resumen para la lista de actividades: cuántos van y, con sesión, si voy yo y en qué convoy
+create or replace function public.routes_signups()
+returns json language sql stable security definer set search_path = ''
+as $$
+  select coalesce(json_agg(json_build_object(
+           'id', r.id,
+           'count', (select count(*)::int from public.route_signups x where x.route_id = r.id),
+           'open', public.signup_open(r.id),
+           'me', (auth.uid() is not null and exists (select 1 from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid())),
+           'convoy', (select x.convoy from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid()),
+           'leader', coalesce((select x.is_leader from public.route_signups x where x.route_id = r.id and x.user_id = auth.uid()), false))
+         order by r.date), '[]'::json)
+    from public.routes r join public.seasons s on s.id = r.season_id and s.is_active;
+$$;
+
+-- Quién va (solo miembros con cuenta). Los organizadores ven además la nota.
+create or replace function public.route_people(p_route uuid)
+returns json language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_org  boolean := public.is_organizer();
+  v_r    public.routes;
+begin
+  if v_user is null then
+    return json_build_object('ok', false, 'error', 'Entra con tu cuenta para ver quién va.');
+  end if;
+  select * into v_r from public.routes where id = p_route;
+  if v_r.id is null then
+    return json_build_object('ok', false, 'error', 'No existe esa actividad.');
+  end if;
+  return json_build_object('ok', true,
+    'open', public.signup_open(p_route),
+    'organizer', v_org,
+    'me', (select json_build_object('car_id', x.car_id, 'car_text', x.car_text, 'note', x.note, 'convoy', x.convoy, 'leader', x.is_leader)
+             from public.route_signups x where x.route_id = p_route and x.user_id = v_user),
+    'people', (select coalesce(json_agg(json_build_object(
+                 'alias', p.alias, 'avatar', public.member_avatar(p.id), 'frame', public.member_frame(p.id),
+                 'title', public.member_title(p.id), 'car', public.signup_car(x.car_id, x.car_text),
+                 'convoy', x.convoy, 'leader', x.is_leader, 'is_me', p.id = v_user,
+                 'checked', exists (select 1 from public.checkins c where c.route_id = p_route and c.user_id = p.id),
+                 'note', case when v_org then nullif(x.note, '') end)
+               order by x.convoy nulls last, x.is_leader desc, x.created_at), '[]'::json)
+                 from public.route_signups x join public.profiles p on p.id = x.user_id
+                where x.route_id = p_route));
+end;
+$$;
+
+-- Organizador: mete a alguien en un convoy (o lo saca, con null) y marca si lo lidera
+create or replace function public.organizer_convoy(p_route uuid, p_alias text, p_convoy text, p_leader boolean default false)
+returns json language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user   uuid;
+  v_old    public.route_signups;
+  v_title  text;
+  v_convoy text := nullif(upper(trim(coalesce(p_convoy, ''))), '');
+  v_leader boolean := coalesce(p_leader, false) and nullif(upper(trim(coalesce(p_convoy, ''))), '') is not null;
+begin
+  if not public.is_organizer() then
+    return json_build_object('ok', false, 'error', 'Solo los organizadores pueden organizar convoyes.');
+  end if;
+  if v_convoy is not null and v_convoy !~ '^[A-H]$' then
+    return json_build_object('ok', false, 'error', 'Los convoyes van de la A a la H.');
+  end if;
+  select id into v_user from public.profiles where lower(alias) = lower(trim(p_alias));
+  select * into v_old from public.route_signups where route_id = p_route and user_id = v_user;
+  if v_old.user_id is null then
+    return json_build_object('ok', false, 'error', 'Esa persona no está apuntada.');
+  end if;
+  -- Un líder por convoy
+  if v_leader then
+    update public.route_signups set is_leader = false
+     where route_id = p_route and convoy = v_convoy and user_id <> v_user and is_leader;
+  end if;
+  update public.route_signups set convoy = v_convoy, is_leader = v_leader
+   where route_id = p_route and user_id = v_user;
+  if v_convoy is not null and (v_old.convoy is distinct from v_convoy or v_old.is_leader <> v_leader) then
+    select title into v_title from public.routes where id = p_route;
+    perform public.notify(v_user, format('«%s»: vas en el convoy %s%s.', v_title, v_convoy,
+                                         case when v_leader then ' y lo lideras tú' else '' end), '#pase');
+  end if;
+  return json_build_object('ok', true);
+end;
+$$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['route_signup(uuid, uuid, text, text)', 'route_unsignup(uuid)', 'route_people(uuid)',
+                           'organizer_convoy(uuid, text, text, boolean)']
+  loop
+    execute format('revoke all on function public.%s from public', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+revoke all on function public.signup_car(uuid, text) from public;
+revoke all on function public.signup_open(uuid) from public;
+revoke all on function public.routes_signups() from public;
+grant execute on function public.routes_signups() to anon, authenticated;
+
+-- La camiseta de la Temporada 1 como imagen del nivel 20 (fotos de la propia web)
+do $$
+begin
+  if not exists (select 1 from private.migrations where name = 'camiseta-t1') then
+    update public.season_levels l
+       set free_image = jsonb_build_object('src', '/img/recompensas/camiseta-t1/espalda', 'w', 1400, 'h', 1400, 'color', '#0b0b0d',
+                                           'gallery', (select jsonb_agg('/img/recompensas/camiseta-t1/' || v) from unnest(array['espalda', 'delante', 'puesta-espalda',
+                                                       'puesta-delante', 'doblada', 'manga-izquierda', 'manga-derecha']) v))
+      from public.seasons s
+     where s.id = l.season_id and s.name = 'Temporada 1' and l.level = 20 and l.free_image is null;
+    insert into private.migrations (name) values ('camiseta-t1');
+  end if;
+end $$;

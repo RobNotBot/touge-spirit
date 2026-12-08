@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { CONFIG } from '../../config';
-import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR } from '../../pass.config';
-import type { CarPhoto, PassLevel } from '../../services/pass-api';
+import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon } from '../../pass.config';
+import type { CarPhoto, PassLevel, PassRoute, RankRow, Reward, RewardType } from '../../services/pass-api';
+import { type Car, photoUrl, srcset } from '../../models';
+import { GarageService } from '../../services/garage.service';
 import { RevealDirective } from '../../directives/reveal.directive';
 import { AccountGarageService } from '../../services/account-garage.service';
 import { PassService } from '../../services/pass.service';
@@ -14,17 +16,22 @@ import { MyProfile } from '../my-profile/my-profile';
 import { AdminPanel } from '../admin-panel/admin-panel';
 import { PlateTool, type ProcessedPhoto } from '../plate-tool/plate-tool';
 import { RewardCard } from '../reward-card/reward-card';
+import { RouteSheet } from '../route-sheet/route-sheet';
 
 type Mode = 'signin' | 'signup' | 'reset';
 interface Msg { ok: boolean; text: string }
 
 const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 const longFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-/** Pase de temporada: 20 niveles, cuenta, perfil, misiones, ranking y actividades. */
+/**
+ * Pase de temporada: cabecera con coches del club, cuenta, pestañas (pase,
+ * misiones, todas las recompensas), ranking y actividades con inscripción.
+ */
 @Component({
   selector: 'app-pass',
-  imports: [RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool],
+  imports: [RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -33,6 +40,7 @@ export class Pass {
   protected readonly account = inject(AccountGarageService);
   protected readonly ui = inject(UiService);
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly garage = inject(GarageService);
 
   protected readonly kindLabel = KIND_LABEL;
   protected readonly whatsapp = CONFIG.whatsappCommunity;
@@ -52,6 +60,16 @@ export class Pass {
   protected readonly claimFile = signal<File | null>(null);
   protected readonly claimMsg = signal<Msg | null>(null);
   protected readonly rewardType = REWARD_TYPE;
+  protected readonly tab = signal<'pase' | 'misiones' | 'recompensas'>('pase');
+  /** Nivel elegido en la tira (null = el que toca: lo que puedo reclamar o el siguiente). */
+  protected readonly selected = signal<number | null>(null);
+  /** Vista elegida de la galería del nivel (la camiseta: delante, detrás…). */
+  protected readonly mediaIndex = signal(0);
+  /** Actividad abierta (inscripción, quién va y convoyes). */
+  protected readonly routeOpen = signal<PassRoute | null>(null);
+  protected readonly slide = signal(0);
+  protected readonly petals = Array.from({ length: 14 }, (_, i) => i);
+  protected readonly laurel = [-150, -128, -106, -84, -62, -40];
 
   /** Temporada y niveles: los de la base de datos o, mientras tanto, los de serie. */
   protected readonly season = computed(() => this.pass.season() ?? { ...DEFAULT_SEASON, id: 0 });
@@ -59,6 +77,26 @@ export class Pass {
   protected readonly track = computed<PassLevel[]>(() =>
     this.pass.profile()?.track ?? (this.pass.levels().length ? this.pass.levels() : DEFAULT_LEVELS));
   protected readonly mainLevels = computed(() => this.season().main_levels ?? 20);
+  protected readonly seasonShort = computed(() => {
+    const s = this.season();
+    const f = (d: string) => shortFmt.format(new Date(`${d}T12:00:00`));
+    return s.ends_on ? `${f(s.starts_on)} – ${f(s.ends_on)}` : `desde el ${f(s.starts_on)}`;
+  });
+  /** Coches de la cabecera: los del staff y los coches del día, con foto. */
+  protected readonly heroCars = computed<Car[]>(() => {
+    const withPhoto = this.garage.cars().filter((c) => c.photos.length);
+    const picked = [...withPhoto.filter((c) => c.role), ...this.garage.daily()];
+    return [...new Map(picked.map((c) => [c.id, c])).values()].slice(0, 6);
+  });
+  protected readonly selLevel = computed(() => {
+    const chosen = this.selected();
+    if (chosen) return chosen;
+    const t = this.track();
+    const claim = t.find((l) => this.claimable(l));
+    if (claim) return claim.level;
+    return Math.min(Math.max(1, this.myLevel() + 1), t.length || 1);
+  });
+  protected readonly selected$ = computed(() => this.track().find((l) => l.level === this.selLevel()) ?? null);
   protected readonly myLevel = computed(() => this.pass.profile()?.level ?? 0);
   protected readonly daysLeft = computed(() => {
     const end = this.season().ends_on;
@@ -75,21 +113,87 @@ export class Pass {
     return mine ?? (this.pass.info()?.missions ?? []).map((m) => ({ ...m, progress: 0, done: false, physical: false, xp: 0, state: 'locked' as const }));
   });
 
+  // ------------------------------------------------------------ Ranking (pestañas, podio y páginas)
+  protected readonly rankTab = signal<'xp' | 'asistencias' | 'cerca'>('xp');
+  protected readonly rankQuery = signal('');
+  protected readonly rankPage = signal(0);
+  protected readonly rankSize = 8;
+  /** Todos con su puesto, según la pestaña: por XP (como viene) o por asistencias. */
+  private readonly rankSorted = computed<(RankRow & { pos: number })[]>(() => {
+    const rows = this.pass.ranking();
+    const sorted = this.rankTab() === 'asistencias'
+      ? [...rows].sort((a, b) => b.activities - a.activities || b.xp - a.xp)
+      : rows;
+    return sorted.map((r, i) => ({ ...r, pos: i + 1 }));
+  });
+  /** Podio: los 3 primeros por XP (solo en «Clasificación» y sin buscar). */
+  protected readonly podium = computed(() =>
+    this.rankTab() === 'xp' && !this.rankQuery().trim() ? this.rankSorted().slice(0, 3) : []);
+  private readonly rankList = computed(() => {
+    const all = this.rankSorted();
+    const q = this.rankQuery().trim().toLowerCase();
+    if (q) return all.filter((r) => r.alias.toLowerCase().includes(q));
+    if (this.rankTab() === 'cerca') {
+      const i = all.findIndex((r) => r.is_me);
+      return i < 0 ? [] : all.slice(Math.max(0, i - 4), i + 5);
+    }
+    return this.rankTab() === 'xp' ? all.slice(3) : all;
+  });
+  protected readonly rankPages = computed(() =>
+    this.rankTab() === 'cerca' && !this.rankQuery().trim() ? 1 : Math.max(1, Math.ceil(this.rankList().length / this.rankSize)));
+  protected readonly rankRows = computed(() => {
+    const list = this.rankList();
+    if (this.rankTab() === 'cerca' && !this.rankQuery().trim()) return list;
+    const page = Math.min(this.rankPage(), this.rankPages() - 1);
+    return list.slice(page * this.rankSize, (page + 1) * this.rankSize);
+  });
+  protected setRankTab(t: 'xp' | 'asistencias' | 'cerca') {
+    this.rankTab.set(t);
+    this.rankPage.set(0);
+  }
+  protected onRankSearch(e: Event) {
+    this.rankQuery.set((e.target as HTMLInputElement).value);
+    this.rankPage.set(0);
+  }
+  /** Va a la página donde salgo yo. */
+  protected goToMe() {
+    this.rankQuery.set('');
+    const all = this.rankSorted();
+    const i = all.findIndex((r) => r.is_me);
+    if (i < 0) return;
+    if (this.rankTab() === 'cerca') return;
+    const offset = this.rankTab() === 'xp' ? 3 : 0;
+    this.rankPage.set(i < offset ? 0 : Math.floor((i - offset) / this.rankSize));
+  }
+
   protected readonly myRank = computed(() => {
     const i = this.pass.ranking().findIndex((r) => r.is_me);
     return i >= 0 ? i + 1 : null;
   });
   protected readonly routeRows = computed(() => {
     const now = Date.now();
+    const signups = new Map(this.pass.signups().map((s) => [s.id, s]));
     return this.pass.routes().map((r) => {
       const opens = +new Date(r.opens);
       const closes = +new Date(r.closes);
       const state = now < opens ? 'proxima' : now > closes ? 'cerrada' : 'abierta';
-      return { ...r, day: dayFmt.format(new Date(`${r.date}T12:00:00`)), state };
-    }).sort((a, b) => b.date.localeCompare(a.date));
+      return { ...r, day: dayFmt.format(new Date(`${r.date}T12:00:00`)), state, signup: signups.get(r.id) ?? null };
+    // Primero lo que viene (de más cercano a más lejano), luego lo pasado
+    }).sort((a, b) => (a.state === 'cerrada' ? 1 : 0) - (b.state === 'cerrada' ? 1 : 0)
+      || (a.state === 'cerrada' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
   });
 
   constructor() {
+    // Al cambiar de nivel, la galería vuelve a la primera vista
+    effect(() => {
+      this.selLevel();
+      this.mediaIndex.set(0);
+    });
+    // Los coches de la cabecera pasan solos (salvo si se pide menos movimiento)
+    const timer = setInterval(() => {
+      if (typeof matchMedia !== 'undefined' && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) this.moveSlide(1);
+    }, 6000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
     // Conecta con el backend cuando la sección se acerca a la pantalla.
     afterNextRender(() => {
       const io = new IntersectionObserver((entries) => {
@@ -199,9 +303,55 @@ export class Pass {
     await this.doClaim(t.kind, { level: t.level, track: t.track, code: t.code }, t.name, { src: up.src, w: ph.w, h: ph.h, color: ph.color });
   }
 
-  /** Lleva la fila del pase hasta mi nivel. */
-  protected scrollToMe(el: HTMLElement) {
-    const col = el.querySelector<HTMLElement>(`[data-level="${Math.max(1, this.myLevel())}"]`);
-    if (col) el.scrollTo({ left: col.offsetLeft - el.clientWidth / 3, behavior: 'smooth' });
+  // ------------------------------------------------------------ Cabecera
+  protected moveSlide(d: number) {
+    const n = this.heroCars().length;
+    if (n) this.slide.update((i) => (i + d + n) % n);
+  }
+  protected goSlide(i: number) {
+    this.slide.set(i);
+  }
+  protected carUrl(c: Car, size: 640 | 1400) {
+    return photoUrl(c.photos[0], size);
+  }
+  protected carSrcset(c: Car) {
+    return srcset(c.photos[0]);
+  }
+  protected openCar(id: string) {
+    this.garage.open(id);
+  }
+
+  // ------------------------------------------------------------ Tira de niveles
+  /** La recompensa que representa al nivel: la que tiene foto (la camiseta) o, si no, la premium o la gratis. */
+  protected headline(l: PassLevel): Reward | null {
+    return [l.premium, l.free].find((r) => r?.image) ?? l.premium ?? l.free;
+  }
+  protected claimable(l: PassLevel) {
+    const prem = !!this.pass.profile()?.premium;
+    return l.free?.state === 'available' || (prem && l.premium?.state === 'available');
+  }
+  protected tileState(l: PassLevel) {
+    if (!this.pass.profile()) return '';
+    if (this.claimable(l)) return '🔓';
+    const rs = [l.free, l.premium].filter((r): r is Reward => !!r && (r === l.free || !!this.pass.profile()?.premium));
+    if (rs.some((r) => r.state === 'pending')) return '📦';
+    if (rs.length && rs.every((r) => r.state === 'done')) return '✅';
+    return this.myLevel() >= l.level ? '' : '🔒';
+  }
+  protected iconOf(r: { name: string; type: RewardType } | null | undefined) {
+    return rewardIcon(r);
+  }
+  /** «Título: Novato» → «Novato» (entre comillas latinas). */
+  protected display(name: string | null | undefined) {
+    return (name ?? '').replace(/^T[ií]tulo:\s*(.*)$/, '«$1»');
+  }
+  /** Imagen grande del detalle: la vista elegida de la galería o la imagen de la recompensa. */
+  protected mediaSrc(l: PassLevel) {
+    const im = this.headline(l)?.image;
+    if (!im) return null;
+    return im.gallery?.[this.mediaIndex()] ?? im.src;
+  }
+  protected scrollStrip(el: HTMLElement, dir: number) {
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' });
   }
 }
