@@ -20,7 +20,7 @@ const clean = (s: string) => s.trim().replace(/^t[ií]tulo\s*:\s*/i, '');
   selector: 'app-title-info',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="title-chip" [attr.data-rank]="info().rank"
+    <button type="button" class="title-chip" [attr.data-title]="label().toLowerCase()" [attr.data-rank]="info().rank"
       [attr.aria-label]="'Ver título ' + label() + ', ' + info().rank" aria-haspopup="dialog" (click)="card.showModal()">
       <i aria-hidden="true">{{ info().mark }}</i>{{ label() }}
     </button>
