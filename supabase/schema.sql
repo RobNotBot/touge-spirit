@@ -2579,6 +2579,7 @@ declare
   v_new    boolean;
   v_old    public.route_signups;
   v_layout int := (select layout_id from public.routes where id = p_route);
+  v_requires_car boolean := (select kind = 'ruta' from public.routes where id = p_route);
   v_spot   jsonb;
   v_owner  text;
 begin
@@ -2588,8 +2589,18 @@ begin
   if not public.signup_open(p_route) then
     return json_build_object('ok', false, 'error', 'Las inscripciones de esta actividad están cerradas.');
   end if;
-  if p_car is not null and not exists (select 1 from public.user_cars where id = p_car and user_id = v_user and status <> 'rechazado') then
-    return json_build_object('ok', false, 'error', 'Ese coche no está en tu garaje.');
+  if v_requires_car and p_car is null then
+    return json_build_object('ok', false, 'error', 'Elige un coche aprobado de Mi garaje para apuntarte a la ruta.');
+  end if;
+  if p_car is not null then
+    perform 1 from public.user_cars
+     where id = p_car and user_id = v_user
+       and case when v_requires_car then published is not null and not is_hidden
+                else status <> 'rechazado' end
+       for share;
+    if not found then
+      return json_build_object('ok', false, 'error', 'Ese coche no está disponible en tu garaje.');
+    end if;
   end if;
   if char_length(coalesce(p_car_text, '')) > 60 or char_length(coalesce(p_note, '')) > 200 then
     return json_build_object('ok', false, 'error', 'El coche o la nota son demasiado largos.');
