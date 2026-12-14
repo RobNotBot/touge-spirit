@@ -11,11 +11,11 @@
     (keydown.arrowleft)="railStep(miniRail,-1); $event.preventDefault()"
     (keydown.arrowright)="railStep(miniRail,1); $event.preventDefault()">
     @for (l of miniLevels(); track l.level) {
-      <article class="reward-slide" [class.has-pair]="l.rewards.length > 1" [attr.aria-label]="'Nivel ' + l.level">
+      <article class="reward-slide" [class.title-level]="!inProfile && l.rewards.length === 1 && l.rewards[0]?.rw?.type === 'titulo'" [class.has-pair]="l.rewards.length > 1" [attr.aria-label]="'Nivel ' + l.level">
         <div class="rail-level"><b>Nv. {{ l.level }}</b><small>{{ l.xp }} XP</small></div>
         <div class="rail-prizes">
           @for (c of l.rewards; track c.premium) {
-            <div class="rail-prize" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
+            <div class="rail-prize" [class.title-prize]="!inProfile && c.rw.type === 'titulo'" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
               <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level).key : null">
                 @if (c.rw.type === 'titulo') {
                   <app-title-info [name]="c.rw.name" />
@@ -30,8 +30,12 @@
                 }
                 @if (c.premium) { <span><i appIcon="crown"></i></span> }
               </div>
+              @if (!inProfile && c.rw.type === 'titulo') {
+                <button type="button" class="rail-preview title-level-preview" [attr.aria-label]="'Detalles de nivel ' + c.level + (c.premium ? ' premium · ' : ' gratis · ') + display(c.rw.name)"
+                  [attr.aria-expanded]="selected() === c.level && selectedPremium() === c.premium" (click)="selectReward(c.level, c.premium)"></button>
+              }
               <div class="reward-copy">
-                <small>{{ c.premium ? 'Premium' : 'Gratis' }}</small>
+                <small>{{ c.premium ? 'Premium' : 'Gratis' }}@if (!inProfile && c.rw.type === 'titulo') { · {{ selected() === c.level && selectedPremium() === c.premium ? 'Cerrar nivel' : 'Ver nivel' }} }</small>
                 <strong>{{ display(c.rw.name) }}</strong>
                 @if (c.rw.type === 'marco') { <em>+ Banner {{ bannerForFrame(c.level).label }}</em> }
               </div>

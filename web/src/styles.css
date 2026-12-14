@@ -3492,3 +3492,10 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 .rail-prize { display:flex; flex-direction:column; flex:1 1 0; min-width:0; }
 .rail-prize + .rail-prize { border-left:1px solid #795c37; }
 .rail-prize .rail-status { flex-wrap:wrap; text-align:center; }
+
+/* El botón cubre la tarjeta. La placa y Reclamar conservan sus acciones. */
+.reward-slide.title-level, .has-pair .title-prize { position:relative; isolation:isolate; }
+.title-prize .reward-art { z-index:2; pointer-events:none; }
+.title-prize app-title-info, .title-prize .title-chip { pointer-events:auto; }
+.title-prize .rail-claim { position:relative; z-index:2; }
+.title-level-preview { border:0; border-radius:inherit; }
