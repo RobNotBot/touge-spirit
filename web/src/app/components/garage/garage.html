@@ -6,8 +6,7 @@
         <h2 id="garage-title" class="section-head__title">The <em>Garage</em></h2>
       </div>
       <div class="garage__sync">
-        <span class="sync-dot" aria-hidden="true"></span>
-        <p>Sincronizado con el canal <strong>THE GARAGE</strong> de WhatsApp<br><span>{{ syncLabel() }}</span></p>
+        <p><strong>Vehículos de la comunidad</strong><br><span>{{ garageLabel() }}</span></p>
         @if (pass.status() === 'ready') {
           <button class="btn btn--primary btn--sm garage__add" type="button" (click)="account.show()"><i appIcon="car-side"></i><span>{{ pass.userId() ? 'Mi garaje' : 'Añade tu coche' }}</span></button>
         }
@@ -125,7 +124,7 @@
       <div>
         <p class="eyebrow">¿Tu coche aún no está?</p>
         <h3 id="garage-cta-title">Preséntalo en THE GARAGE</h3>
-        <p>Copia la plantilla, rellénala y publícala en el canal con <strong>una sola foto</strong> en la que se vea bien el coche, preferiblemente completo. Aparecerá aquí en la siguiente sincronización.</p>
+        <p>Copia la plantilla, rellénala y publícala en el canal con <strong>una sola foto</strong> en la que se vea bien el coche, preferiblemente completo. Las fichas de WhatsApp se importan manualmente. También puedes añadir tu coche desde «Mi garaje».</p>
       </div>
       <div class="template">
         <pre>{{ template }}</pre>

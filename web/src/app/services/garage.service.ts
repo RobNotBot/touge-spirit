@@ -34,7 +34,14 @@ export class GarageService {
   });
   /** Ficha pedida por enlace (#coche/<id>) que aún no ha llegado (coche de cuenta). */
   private pendingOpen: string | null = null;
-  readonly lastEntry = signal<string | null>(this.data.lastEntry);
+  /** Fecha de alta más reciente entre las fichas visibles de ambas fuentes. */
+  readonly lastEntry = computed(() => {
+    let latest = '';
+    for (const car of this.cars()) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(car.joined) && car.joined > latest) latest = car.joined;
+    }
+    return latest || null;
+  });
   readonly loaded = signal(true);
   readonly error = signal(false);
 

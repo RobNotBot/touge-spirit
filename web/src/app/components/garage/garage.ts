@@ -47,11 +47,13 @@ export class Garage {
     { value: 'stock', label: 'De serie' },
   ];
 
-  protected readonly syncLabel = computed(() => {
+  protected readonly garageLabel = computed(() => {
     if (!this.garage.loaded()) return 'Cargando fichas…';
     const last = this.garage.lastEntry();
     const n = this.garage.cars().length;
-    return n && last ? `${n} fichas · última el ${dateFmt.format(parseDay(last))}` : 'Aún no hay fichas sincronizadas.';
+    if (!n) return 'Aún no hay fichas.';
+    const count = n === 1 ? '1 ficha' : `${n} fichas`;
+    return last ? `${count} · Última incorporación el ${dateFmt.format(parseDay(last))}` : count;
   });
   protected readonly remaining = computed(() => this.garage.filtered().length - this.garage.visible().length);
 
