@@ -147,3 +147,16 @@
 .badge-options button { background:var(--bg); border:1px solid var(--line-2); border-radius:8px; padding:.75rem; color:white; }
 .badge-options button[aria-pressed="true"] { border-color:var(--accent-hi); background:#192747; }
 @media(max-width:480px) { .driver-cover small { max-width:42%; } }
+
+.founder-medal { padding:0; border:0; background:transparent; cursor:zoom-in; border-radius:50%; }
+.founder-medal img, .founder-option img { display:block; object-fit:contain; filter:drop-shadow(0 1px 5px #7ceeff38); }
+.badge-options .founder-option { display:flex; align-items:center; gap:.65rem; text-align:left; font:italic 800 .95rem var(--font-display); }
+.founder-option small { display:block; margin-top:.15rem; color:#9ceee5; font:700 .72rem var(--font-tech); }
+dialog.founder-detail {
+  margin:auto; padding:1.35rem; width:min(21rem,92vw); max-height:90dvh; overflow:auto;
+  border:1px solid #9ceee5; border-radius:1rem; text-align:center;
+  background:radial-gradient(ellipse at top,#2b274b,#0d101b 75%); color:white;
+}
+.founder-detail img { display:block; margin:0 auto 1rem; max-width:100%; height:auto; }
+.founder-detail p { color:#e7ebfa; margin:.6rem 0 1rem; font:500 .94rem/1.5 var(--font-display); }
+.founder-detail button { width:100%; padding:.7rem; border-radius:.5rem; color:#091313; background:#9ceee5; font-weight:800; }

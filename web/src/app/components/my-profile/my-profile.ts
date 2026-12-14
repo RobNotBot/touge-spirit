@@ -89,9 +89,19 @@ export class MyProfile {
     }
     return [...choices.values()];
   });
+  // Distinción visual. Los permisos siguen dependiendo del servidor.
+  protected readonly founderKey = 'ts:fundador:001';
+  protected readonly founderMedal = '/img/insignias/fundador-001.webp';
+  protected readonly canWearFounder = computed(() => {
+    const me = this.pass.profile();
+    return !!me && (me.inventory.titles.includes('Fundador') ||
+      (me.is_admin && me.alias.toLowerCase() === 'ghosty'));
+  });
+  protected readonly wearingFounder = computed(() => this.canWearFounder() && this.pass.badge() === this.founderKey);
   protected readonly badge = computed(() => this.pass.profile()?.inventory.badges.find(b => this.badgeKey(b) === this.pass.badge()));
   protected badgeKey(b: {name: string; season: string}) { return JSON.stringify([b.season, b.name]); }
   protected async chooseBadge(key: string | null) {
+    if (this.busy() || (key === this.founderKey && !this.canWearFounder())) return;
     this.busy.set(true);
     const ok = await this.pass.setBadge(key);
     this.msg.set({ok, text: ok ? 'Insignia actualizada.' : 'No se pudo guardar la insignia.'});

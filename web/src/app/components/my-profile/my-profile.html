@@ -20,7 +20,17 @@
           @for (t of equipped(); track t) {
             <app-title-info [name]="t" />
           }
-          @if (badge(); as b) { <span class="featured-badge"><i appIcon="medal"></i> {{ b.name }}</span> }
+          @if (wearingFounder()) {
+            <button type="button" class="founder-medal" aria-label="Ver insignia Fundador 001" aria-haspopup="dialog" (click)="medalDialog.showModal()">
+              <img [src]="founderMedal" alt="" width="48" height="48">
+            </button>
+            <dialog #medalDialog class="founder-detail" aria-label="Insignia Fundador 001">
+              <img [src]="founderMedal" width="196" height="196" alt="Medalla con el Celica de Ghosty y la corona de fundador">
+              <h3>Fundador · 001</h3>
+              <p>Distinción de Ghosty por fundar Touge Spirit en Almería.</p>
+              <button type="button" (click)="medalDialog.close()">Cerrar</button>
+            </dialog>
+          } @else if (badge(); as b) { <span class="featured-badge"><i appIcon="medal"></i> {{ b.name }}</span> }
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
           @else if (me.is_organizer) { <span class="tag tag--role">Organizador</span> }
           @if (me.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
@@ -144,9 +154,15 @@
           </ul>
         @if (!me.inventory.frames.length) { <p class="acct__hint">Los marcos que reclames en el pase aparecerán aquí.</p> }
         <h4>Insignias</h4>
-        @if (me.inventory.badges.length) {
+        @if (canWearFounder() || me.inventory.badges.length) {
           <div class="badge-options">
-            <button type="button" [disabled]="busy()" [attr.aria-pressed]="!badge()" (click)="chooseBadge(null)">Sin insignia</button>
+            <button type="button" [disabled]="busy()" [attr.aria-pressed]="!badge() && !wearingFounder()" (click)="chooseBadge(null)">Sin insignia</button>
+            @if (canWearFounder()) {
+              <button type="button" class="founder-option" [disabled]="busy()" [attr.aria-pressed]="wearingFounder()" (click)="chooseBadge(founderKey)">
+                <img [src]="founderMedal" alt="" width="52" height="52">
+                <span>Fundador · 001<small>Mítica · Ghosty</small></span>
+              </button>
+            }
             @for (b of me.inventory.badges; track badgeKey(b)) {
               <button type="button" [disabled]="busy()" [attr.aria-pressed]="badgeKey(b) === pass.badge()" (click)="chooseBadge(badgeKey(b))">
                 <i appIcon="medal"></i> {{ b.name }} · {{ b.season }}
