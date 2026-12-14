@@ -52,14 +52,16 @@
               @else if (state() === 'error') {
                 No se pudo cargar la lista. <button type="button" (click)="retry.set(retry() + 1)">Reintentar</button>
               } @else if (roster().length) {
-                <strong>Asistencias validadas · {{ roster().length }}</strong>
+                <strong>{{ partial() ? 'Lista parcial' : 'Asistencias validadas' }} · {{ roster().length }}</strong>
                 <dl>
                   @for (person of roster(); track person.alias) {
-                    <div><dt>{{ person.alias }}</dt><dd>{{ person.car || 'Coche sin indicar' }}</dd></div>
+                    <div><dt>{{ person.alias }}</dt><dd>{{ person.car || 'Coche no registrado' }}</dd></div>
                   }
                 </dl>
-                <small>El coche es el indicado en la inscripción a esta ruta.</small>
-              } @else { Todavía no hay inscripciones con asistencia validada para mostrar. }
+                <small>@if (partial()) { Faltan las asistencias sin inscripción previa. }
+                  Solo se muestra el coche indicado al apuntarse a la ruta.</small>
+              } @else if (partial()) { La lista completa aún no está disponible. }
+              @else { No hay asistencias visibles para esta ruta. }
             }
           </div>
         </li>

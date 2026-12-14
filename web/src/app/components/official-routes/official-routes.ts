@@ -53,6 +53,29 @@ export class OfficialRoutes {
     if (this.selected()) void this.pass.start();
   }
 
+  protected readonly partial = signal(false);
+
+  private async attendees(id: string, organizer: boolean) {
+    const args = { p_route: id };
+    if (organizer) {
+      // La inscripción es opcional: solo aporta el coche, nunca determina quién vino.
+      const [checkins, signup] = await Promise.all([
+        this.pass.call<{items: {alias: string}[]}>('route_attendance', args),
+        this.pass.routePeople(id).catch(() => null),
+      ]);
+      if (!checkins.ok || !Array.isArray(checkins.items)) throw new Error('Asistencias no disponibles');
+      const cars = new Map((signup?.ok ? signup.people : []).map(p => [p.alias, p.car] as const));
+      return { rows: checkins.items.map(p => ({ alias: p.alias, car: cars.get(p.alias)?.trim() || null })), partial: false };
+    }
+    const roster = await this.pass.call<{items: {alias: string; car: string | null}[]}>('completed_route_roster', args);
+    if (roster.ok && Array.isArray(roster.items)) return { rows: roster.items, partial: false };
+    // Compatibilidad con instalaciones anteriores a completed_route_roster.
+    const signup = await this.pass.routePeople(id);
+    if (!signup.ok || !Array.isArray(signup.people)) throw new Error('Asistencias no disponibles');
+    return { rows: signup.people.filter(p => p.checked === true)
+      .map(p => ({alias: p.alias, car: p.car?.trim() || null})), partial: true };
+  }
+
   constructor() {
     effect((cleanup) => {
       const route = this.selected();
@@ -66,11 +89,9 @@ export class OfficialRoutes {
       if (!activity) { this.state.set('missing'); return; }
       let cancelled = false;
       cleanup(() => { cancelled = true; });
-      void this.pass.routePeople(activity.id).then(result => {
+      void this.attendees(activity.id, this.pass.isOrganizer()).then(({rows, partial}) => {
         if (cancelled) return;
-        if (!result.ok || !Array.isArray(result.people)) { this.state.set('error'); return; }
-        const rows = result.people.filter(p => p.checked === true)
-          .map(p => ({ alias: p.alias, car: p.car?.trim() || null }));
+        this.partial.set(partial);
         this.roster.set(rows.sort((a,b) => a.alias.localeCompare(b.alias, 'es')));
         this.state.set('ready');
       }).catch(() => { if (!cancelled) this.state.set('error'); });
