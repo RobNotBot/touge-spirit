@@ -2871,11 +2871,11 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   0% { transform: translate(0, 0) rotate(0); }
   100% { transform: translate(-18vw, 640px) rotate(540deg); }
 }
-/* Nieve de Navidad en la portada del pase y en el carrusel del perfil. */
+/* Nieve solo sobre las recompensas. */
 .pass--xmas .bph__sakura { display: none; }
 .mini-pass { position: relative; isolation: isolate; overflow: clip; }
-:is(.pass--xmas .bph, .mini-pass)::before,
-:is(.pass--xmas .bph, .mini-pass)::after {
+.mini-pass::before,
+.mini-pass::after {
   content: "";
   position: absolute;
   inset: -240px -20px 0;
@@ -2891,22 +2891,22 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   opacity: .7;
   animation: pass-flurry 14s linear infinite;
 }
-:is(.pass--xmas .bph, .mini-pass)::after {
+.mini-pass::after {
   background-size: 257px 240px;
   background-position: 55px 34px;
   opacity: .55;
   animation-duration: 8s;
   animation-delay: -3s;
 }
-.driver-panels section.mini-pass::after { z-index: 1; opacity: .35; }
+section.mini-pass::after { z-index: 1; opacity: .35; }
 @keyframes pass-flurry {
   0% { transform: translate(0, 0); }
   50% { transform: translate(16px, 120px); }
   100% { transform: translate(0, 240px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.pass--xmas .bph, .mini-pass)::before,
-  :is(.pass--xmas .bph, .mini-pass)::after { animation: none; }
+  .mini-pass::before,
+  .mini-pass::after { animation: none; }
 }
 .bph__brand { display: flex; align-items: center; gap: clamp(0.6rem, 2vw, 1.2rem); max-width: 40rem; }
 .bph__kanji { margin: 0; font-family: var(--font-jp); font-weight: 900; font-size: clamp(4rem, 11vw, 7.5rem); line-height: 0.9; color: var(--xmas-red); text-shadow: 0 0 40px rgba(var(--xmas-red-rgb), 0.6); transform: skewX(-6deg); }
@@ -3251,7 +3251,10 @@ main.view-profile > :not(app-pass) { display:none !important; }
 .mini-pass header small,.reward-copy small { color:#ffb3af; font:700 .68rem var(--font-tech); letter-spacing:.09em; text-transform:uppercase; }
 .mini-pass header a { color:#ffe0dc; font-weight:650; font-size:.87rem; }
 .driver-panels { grid-template-columns:minmax(0,1fr); }
-.driver-panels section.mini-pass {
+.main-pass-rail { margin:1.2rem 0; padding:clamp(1rem,2vw,1.55rem); border-radius:16px; min-width:0; }
+.rail-preview { position:absolute; inset:0; z-index:1; cursor:pointer; background:transparent; }
+.rail-preview:focus-visible, .rail-preview[aria-expanded="true"] { outline:2px solid var(--tone); outline-offset:-3px; }
+.driver-panels section.mini-pass, section.main-pass-rail {
   background:radial-gradient(ellipse at 30% 0%,rgba(var(--xmas-red-rgb),.38),transparent 65%),#0c0c10;
   border:1px solid rgba(var(--xmas-red-rgb),.5);
 }

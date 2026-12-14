@@ -155,7 +155,6 @@ export class Pass {
   /** Actividad abierta (inscripción, quién va y convoyes). */
   protected readonly routeOpen = signal<PassRoute | null>(null);
   protected readonly slide = signal(0);
-  protected readonly petals = Array.from({ length: 14 }, (_, i) => i);
   protected readonly laurel = [-150, -128, -106, -84, -62, -40];
 
   /** Temporada y niveles: los de la base de datos o, mientras tanto, los de serie. */
@@ -286,6 +285,8 @@ export class Pass {
     effect(cleanup => {
       const rail = this.miniRail()?.nativeElement;
       if (!rail || typeof ResizeObserver === 'undefined') return;
+      this.pass.userId();
+      this.pass.status();
       let placed = false;
       const observer = new ResizeObserver(() => {
         if (!rail.clientWidth) return;
@@ -478,9 +479,5 @@ export class Pass {
     const im = this.headline(l)?.image;
     if (!im) return null;
     return im.gallery?.[this.mediaIndex()] ?? im.src;
-  }
-  protected scrollStrip(el: HTMLElement, dir: number) {
-    this.railStop();
-    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: this.scroll.reduceMotion ? 'instant' : 'smooth' });
   }
 }
