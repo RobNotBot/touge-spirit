@@ -1,4 +1,4 @@
-<dialog class="rs" [class.rs--board]="managing()" #dialog aria-labelledby="rs-title" (close)="close()">
+<dialog class="rs" [class.rs--board]="boardVisible()" #dialog aria-labelledby="rs-title" (close)="close()">
   @if (route(); as r) {
     <div class="rs__inner">
       <header class="rs__head">
@@ -15,7 +15,7 @@
 
       @if (msg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
 
-      @if (requiresCar()) {
+      @if (!adminView() && requiresCar()) {
         <div class="rs__parking">
           <a [href]="parking" target="_blank" rel="noopener"><i appIcon="location"></i> Zona de espera en Google Maps ↗</a>
           <p>Aparca por esta zona. Cuando llegue Ghosty, te indicará personalmente dónde colocar el coche.</p>
@@ -26,134 +26,155 @@
       } @else if (loading() && !data()) {
         <p class="rs__text" role="status">Cargando…</p>
       } @else if (data(); as d) {
-        <!-- Mi inscripción -->
-        <section class="rs__me" aria-label="Mi inscripción">
-          @if (d.me; as me) {
-            <p class="rs__status">
-              <i appIcon="circle-check"></i>
-              <span>@if (me.convoy) {Vas en el <strong>convoy {{ me.convoy }}</strong>@if (me.leader) { y <strong>lo lideras tú</strong>}.} @else {Estás apuntado.}</span>
-            </p>
-          }
-          @if (d.open) {
-            <div class="pass-form rs__form">
-              <label>¿Con qué coche vienes?
-                <select (change)="carChoice.set(val($event))">
-                  <option value="" [selected]="carChoice() === ''" [disabled]="requiresCar()">{{ requiresCar() ? 'Elige un coche de Mi garaje' : 'Sin decir' }}</option>
-                  @for (c of myCars(); track c.id) { <option [value]="c.id" [selected]="carChoice() === c.id">{{ c.brand }} {{ c.model }}</option> }
-                  @if (!requiresCar()) { <option value="otro" [selected]="carChoice() === 'otro'">Otro…</option> }
-                </select>
-              </label>
-              @if (carChoice() === 'otro') {
-                <label>Coche<input type="text" maxlength="60" placeholder="Marca y modelo" [value]="carText()" (input)="carText.set(val($event))"></label>
-              }
-              @if (requiresCar()) {
-                @if (pendingCar()) {
-                  <small class="rs__hint">Tienes un coche pendiente de revisión. Podrás elegirlo cuando lo apruebe un admin.</small>
+        @if (!adminView()) {
+          <section class="rs__me" aria-label="Mi inscripción">
+            @if (d.me; as me) {
+              <p class="rs__status">
+                <i appIcon="circle-check"></i>
+                <span>@if (me.convoy) {Vas en el <strong>convoy {{ me.convoy }}</strong>@if (me.leader) { y <strong>lo lideras tú</strong>}.} @else {Estás apuntado.}</span>
+              </p>
+            }
+            @if (d.open) {
+              <div class="pass-form rs__form">
+                <label>¿Con qué coche vienes?
+                  <select (change)="carChoice.set(val($event))">
+                    <option value="" [selected]="carChoice() === ''" [disabled]="requiresCar()">{{ requiresCar() ? 'Elige un coche de Mi garaje' : 'Sin decir' }}</option>
+                    @for (c of myCars(); track c.id) { <option [value]="c.id" [selected]="carChoice() === c.id">{{ c.brand }} {{ c.model }}</option> }
+                    @if (!requiresCar()) { <option value="otro" [selected]="carChoice() === 'otro'">Otro…</option> }
+                  </select>
+                </label>
+                @if (carChoice() === 'otro') {
+                  <label>Coche<input type="text" maxlength="60" placeholder="Marca y modelo" [value]="carText()" (input)="carText.set(val($event))"></label>
                 }
-                @if (!myCars().length && !pendingCar()) {
-                  <small class="rs__hint">Para apuntarte necesitas un coche aprobado. Si el tuyo ya aparece en El Garaje, abre su ficha y reclámalo. Si aún no aparece, añádelo desde Mi garaje.</small>
+                @if (requiresCar()) {
+                  @if (pendingCar()) {
+                    <small class="rs__hint">Tienes un coche pendiente de revisión. Podrás elegirlo cuando lo apruebe un admin.</small>
+                  }
+                  @if (!myCars().length && !pendingCar()) {
+                    <small class="rs__hint">Para apuntarte necesitas un coche aprobado. Si el tuyo ya aparece en El Garaje, abre su ficha y reclámalo. Si aún no aparece, añádelo desde Mi garaje.</small>
+                  }
+                  <a class="link-btn" href="#garaje" (click)="close()">Ir a El Garaje</a>
+                } @else if (!myCars().length) {
+                  <small class="rs__hint">¿Tu coche no está? Súbelo en «Mi garaje» y podrás elegirlo aquí.</small>
                 }
-                <a class="link-btn" href="#garaje" (click)="close()">Ir a El Garaje</a>
-              } @else if (!myCars().length) {
-                <small class="rs__hint">¿Tu coche no está? Súbelo en «Mi garaje» y podrás elegirlo aquí.</small>
-              }
-              <label>Nota para el organizador <small>(opcional, solo la ven ellos)</small>
-                <input type="text" maxlength="200" placeholder="Voy con copiloto, llevo walkie…" [value]="note()" (input)="note.set(val($event))">
-              </label>
-              <div class="rs__actions">
-                <button class="btn btn--primary btn--sm" type="button" [disabled]="busy() || (requiresCar() && !selectedCar())" (click)="signup()">
-                  <i appIcon="flag-checkered"></i><span>{{ d.me ? 'Guardar cambios' : 'Apuntarme' }}</span>
-                </button>
-                @if (d.me) { <button class="link-btn" type="button" [disabled]="busy()" (click)="unsignup()">Desapuntarme</button> }
+                <label>Nota para el organizador <small>(opcional, solo la ven ellos)</small>
+                  <input type="text" maxlength="200" placeholder="Voy con copiloto, llevo walkie…" [value]="note()" (input)="note.set(val($event))">
+                </label>
+                <div class="rs__actions">
+                  <button class="btn btn--primary btn--sm" type="button" [disabled]="busy() || (requiresCar() && !selectedCar())" (click)="signup()">
+                    <i appIcon="flag-checkered"></i><span>{{ d.me ? 'Guardar cambios' : 'Apuntarme' }}</span>
+                  </button>
+                  @if (d.me) { <button class="link-btn" type="button" [disabled]="busy()" (click)="unsignup()">Desapuntarme</button> }
+                </div>
               </div>
+            } @else {
+              <p class="rs__text">Las inscripciones de esta actividad están cerradas.</p>
+            }
+          </section>
+          <section class="rs__people" aria-label="Quién va">
+            <h3 class="eyebrow">Quién va · {{ d.people.length }}</h3>
+            <div class="rs__cards">
+              @for (p of d.people; track p.alias) {
+                <div class="rs__driver">
+                  <div class="rs__identity">
+                    <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="sm" />
+                    <span>
+                      <strong>{{ p.alias }}{{ p.is_me ? ' (tú)' : '' }}</strong>
+                      <small>{{ p.car || 'Coche sin indicar' }}</small>
+                      @if (p.convoy) { <small>Convoy {{ p.convoy }}{{ p.leader ? ' · Líder' : '' }}</small> }
+                    </span>
+                  </div>
+                </div>
+              } @empty {
+                <p class="rs__text">Todavía no se ha apuntado nadie.</p>
+              }
             </div>
-          } @else {
-            <p class="rs__text">Las inscripciones de esta actividad están cerradas.</p>
-          }
-        </section>
+          </section>
+        } @else if (boardVisible()) {
 
-        <section class="rs__people" aria-labelledby="rs-people">
-          <div class="rs__people-head">
-            <h3 class="eyebrow" id="rs-people">{{ managing() ? 'Organizar convoyes' : 'Quién va' }} · {{ drivers().length }}</h3>
-            @if (d.organizer) {
-              <div class="rs__tools">
-                <button class="link-btn" type="button" [disabled]="busy() || loading()" (click)="refresh()">Actualizar</button>
-                <button class="btn btn--ghost btn--sm" type="button" [disabled]="busy() || !drivers().length" (click)="copyForWhatsapp()"><i appIcon="whatsapp"></i><span>Copiar para WhatsApp</span></button>
+          <section class="rs__people" aria-labelledby="rs-people">
+            <div class="rs__people-head">
+              <h3 class="eyebrow" id="rs-people">Convoyes · {{ drivers().length }}</h3>
+                <div class="rs__tools">
+                  <button class="link-btn" type="button" [disabled]="busy() || loading()" (click)="refresh()">Actualizar</button>
+                  <button class="btn btn--ghost btn--sm" type="button" [disabled]="busy() || !drivers().length" (click)="copyForWhatsapp()"><i appIcon="whatsapp"></i><span>Copiar para WhatsApp</span></button>
+                </div>
+            </div>
+            @if (managing()) {
+              <form class="pass-form rs__add" (submit)="addGuest($event)">
+                <label>Nombre o apodo<input name="alias" maxlength="48" placeholder="Ej. Daniel" required></label>
+                <label>Coche<input name="car" maxlength="60" placeholder="Ej. Mazda MX-5" required></label>
+                <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>+ Añadir a la lista</span></button>
+              </form>
+            }
+            @if (managing()) {
+              <p class="rs__help">Arrastra una tarjeta o tócala y pulsa «Mover aquí». Los inscritos por la web reciben un aviso al asignarles convoy. Las altas manuales y el orden de las tarjetas se guardan en este navegador y se incluyen al copiar la lista.</p>
+            }
+            @if (feedback()) { <p class="pass-msg" role="status">{{ feedback() }}</p> }
+            @if (selected(); as driver) {
+              <div class="rs__moving" role="status">
+                <strong>Moviendo a {{ driver.alias }}</strong>
+                <button class="link-btn" type="button" (click)="selected.set(null)">Cancelar</button>
               </div>
             }
-          </div>
-          @if (canAdd()) {
-            <form class="pass-form rs__add" (submit)="addGuest($event)">
-              <label>Nombre o apodo<input name="alias" maxlength="48" placeholder="Ej. Daniel" required></label>
-              <label>Coche<input name="car" maxlength="60" placeholder="Ej. Mazda MX-5" required></label>
-              <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>+ Añadir a la lista</span></button>
-            </form>
-          }
-          @if (managing()) {
-            <p class="rs__help">Arrastra una tarjeta o tócala y pulsa «Mover aquí». Los inscritos por la web reciben un aviso al asignarles convoy. Las altas manuales y el orden de las tarjetas se guardan en este navegador y se incluyen al copiar la lista.</p>
-          }
-          @if (feedback()) { <p class="pass-msg" role="status">{{ feedback() }}</p> }
-          @if (selected(); as driver) {
-            <div class="rs__moving" role="status">
-              <strong>Moviendo a {{ driver.alias }}</strong>
-              <button class="link-btn" type="button" (click)="selected.set(null)">Cancelar</button>
-            </div>
-          }
-          @for (g of groups(); track g.convoy) {
-            <div class="rs__lane" [style.--lane]="g.convoy ? color(g.convoy) : '#92949e'"
-                 [class.rs__lane--over]="!!selected() && target() === (g.convoy ?? '0')"
-                 (dragover)="$event.preventDefault(); target.set(g.convoy ?? '0')"
-                 (drop)="drop($event, g.convoy)">
-              <div class="rs__lane-head">
-                <strong>{{ g.convoy ? 'Convoy ' + g.convoy : 'Sin asignar' }} · {{ g.people.length }}</strong>
-                @if (selected() && selected()?.convoy !== g.convoy) {
-                  <button type="button" class="rs__move" [disabled]="busy()" (click)="move(g.convoy)">Mover aquí</button>
-                }
+            @for (g of groups(); track g.convoy) {
+              <div class="rs__lane" [style.--lane]="g.convoy ? color(g.convoy) : '#92949e'"
+                   [class.rs__lane--over]="!!selected() && target() === (g.convoy ?? '0')"
+                   (dragover)="$event.preventDefault(); target.set(g.convoy ?? '0')"
+                   (drop)="drop($event, g.convoy)">
+                <div class="rs__lane-head">
+                  <strong>{{ g.convoy ? 'Convoy ' + g.convoy : 'Sin asignar' }} · {{ g.people.length }}</strong>
+                  @if (selected() && selected()?.convoy !== g.convoy) {
+                    <button type="button" class="rs__move" [disabled]="busy()" (click)="move(g.convoy)">Mover aquí</button>
+                  }
+                </div>
+                <div class="rs__cards">
+                  @for (p of g.people; track keyOf(p); let i = $index) {
+                    <article class="rs__driver" [class.is-selected]="selected()?.alias === p.alias"
+                             [attr.draggable]="managing() && !busy()" (dragstart)="drag($event, p)"
+                             (dragend)="target.set(null); selected.set(null)">
+                      <button class="rs__identity" type="button" [disabled]="!managing() || busy()"
+                              [attr.aria-pressed]="selected()?.alias === p.alias" (click)="select(p)">
+                        <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="sm" />
+                        <span>
+                          <strong>{{ p.alias }}{{ p.is_me ? ' (tú)' : '' }}{{ p.checked ? ' ✔' : '' }}</strong>
+                          <small>{{ p.car || 'Coche sin indicar' }}</small>
+                          @if (p.manual) { <small>Manual</small> }
+                          @if (p.leader) { <small class="rs__star">★ Líder</small> }
+                          @if (p.title) { <small>{{ p.title }}</small> }
+                        </span>
+                      </button>
+                      @if (p.note) { <small class="rs__memo">{{ p.note }}</small> }
+                      @if (managing()) {
+                        <div class="rs__card-actions">
+                          @if (g.convoy) {
+                            <button type="button" [disabled]="busy()" [attr.aria-pressed]="p.leader" (click)="assign(p, g.convoy, !p.leader)">{{ p.leader ? '★' : '☆' }} Líder</button>
+                          }
+                          @if (!p.leader && g.people.length > 1) {
+                            <button type="button" [disabled]="busy() || i === 0 || g.people[i-1]?.leader" [attr.aria-label]="'Adelantar a ' + p.alias" (click)="reorder(g.people, i, -1)">←</button>
+                            <button type="button" [disabled]="busy() || $last" [attr.aria-label]="'Retrasar a ' + p.alias" (click)="reorder(g.people, i, 1)">→</button>
+                          }
+                          @if (p.manual) {
+                            <button type="button" [disabled]="busy()" [attr.aria-label]="'Quitar a ' + p.alias" (click)="removeGuest(p)">Quitar</button>
+                          }
+                        </div>
+                      }
+                    </article>
+                  } @empty {
+                    <small class="rs__empty">{{ g.convoy ? 'Suelta aquí una tarjeta' : 'Sin conductores pendientes' }}</small>
+                  }
+                </div>
               </div>
-              <div class="rs__cards">
-                @for (p of g.people; track keyOf(p); let i = $index) {
-                  <article class="rs__driver" [class.is-selected]="selected()?.alias === p.alias"
-                           [attr.draggable]="managing() && !busy()" (dragstart)="drag($event, p)"
-                           (dragend)="target.set(null); selected.set(null)">
-                    <button class="rs__identity" type="button" [disabled]="!managing() || busy()"
-                            [attr.aria-pressed]="selected()?.alias === p.alias" (click)="select(p)">
-                      <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="sm" />
-                      <span>
-                        <strong>{{ p.alias }}{{ p.is_me ? ' (tú)' : '' }}{{ p.checked ? ' ✔' : '' }}</strong>
-                        <small>{{ p.car || 'Coche sin indicar' }}</small>
-                        @if (p.manual) { <small>Manual</small> }
-                        @if (p.leader) { <small class="rs__star">★ Líder</small> }
-                        @if (p.title) { <small>{{ p.title }}</small> }
-                      </span>
-                    </button>
-                    @if (p.note) { <small class="rs__memo">{{ p.note }}</small> }
-                    @if (managing()) {
-                      <div class="rs__card-actions">
-                        @if (g.convoy) {
-                          <button type="button" [disabled]="busy()" [attr.aria-pressed]="p.leader" (click)="assign(p, g.convoy, !p.leader)">{{ p.leader ? '★' : '☆' }} Líder</button>
-                        }
-                        @if (!p.leader && g.people.length > 1) {
-                          <button type="button" [disabled]="busy() || i === 0 || g.people[i-1]?.leader" [attr.aria-label]="'Adelantar a ' + p.alias" (click)="reorder(g.people, i, -1)">←</button>
-                          <button type="button" [disabled]="busy() || $last" [attr.aria-label]="'Retrasar a ' + p.alias" (click)="reorder(g.people, i, 1)">→</button>
-                        }
-                        @if (p.manual) {
-                          <button type="button" [disabled]="busy()" [attr.aria-label]="'Quitar a ' + p.alias" (click)="removeGuest(p)">Quitar</button>
-                        }
-                      </div>
-                    }
-                  </article>
-                } @empty {
-                  <small class="rs__empty">{{ g.convoy ? 'Suelta aquí una tarjeta' : 'Sin conductores pendientes' }}</small>
-                }
-              </div>
-            </div>
-          } @empty {
-            <p class="rs__text">Todavía no se ha apuntado nadie.</p>
-          }
-          @if (managing() && rowCount() < 20) {
-            <button type="button" class="btn btn--ghost btn--sm" (click)="addRow()"><span>+ Añadir convoy</span></button>
-          }
-        </section>
+            } @empty {
+              <p class="rs__text">Todavía no se ha apuntado nadie.</p>
+            }
+            @if (managing() && rowCount() < 20) {
+              <button type="button" class="btn btn--ghost btn--sm" (click)="addRow()"><span>+ Añadir convoy</span></button>
+            }
+          </section>
+        } @else {
+          <p class="rs__text">Necesitas permisos de administración para gestionar convoyes.</p>
+        }
       }
     </div>
   }

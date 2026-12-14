@@ -43,6 +43,9 @@
               <span><strong>{{ a.title }}</strong><small>{{ kindLabel[a.kind] }} · {{ a.date }} · {{ a.counts && a.xp ? '+' + a.xp + ' XP' : 'no suma' }} · {{ a.signups }} apuntados · {{ a.attendees }} asistentes</small>
                 <small>Check-in: {{ dt(a.opens) }} → {{ dt(a.closes) }}</small></span>
               <span class="adm__row">
+                @if (pass.isAdmin()) {
+                  <button class="link-btn" type="button" (click)="convoyActivity.set(a)" [attr.aria-label]="'Convoyes de ' + a.title"><i appIcon="users"></i>Convoyes</button>
+                }
                 <button class="link-btn" type="button" (click)="editActivity(a)"><i appIcon="pen"></i>Editar</button>
                 <button class="link-btn link-btn--danger" type="button" (click)="deleteActivity(a)"><i appIcon="trash"></i>Borrar</button>
               </span>
@@ -276,3 +279,7 @@
     }
   </div>
 </dialog>
+
+@if (open() && pass.isAdmin()) {
+  <app-route-sheet [route]="convoyActivity()" [adminView]="true" (closed)="convoyActivity.set(null)" />
+}

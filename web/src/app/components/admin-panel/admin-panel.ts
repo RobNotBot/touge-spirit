@@ -5,6 +5,7 @@ import { REWARD_TYPE } from '../../pass.config';
 import type { ActivityKind, CarPhoto, PassLevel, RewardType } from '../../services/pass-api';
 import { resizeImage } from '../../utils/image';
 import { PassService } from '../../services/pass.service';
+import { RouteSheet } from '../route-sheet/route-sheet';
 import { Icon } from '../icon/icon';
 
 type Tab = 'actividades' | 'miembros' | 'recompensas' | 'finanzas' | 'temporada' | 'talleres';
@@ -26,7 +27,7 @@ const fmtDT = (iso: string) => iso.slice(0, 16);
 /** Panel de administración (solo admins). Todo pasa por funciones SQL que comprueban is_admin. */
 @Component({
   selector: 'app-admin-panel',
-  imports: [Icon],
+  imports: [Icon, RouteSheet],
   templateUrl: './admin-panel.html',
   styleUrl: './admin-panel.css',
   encapsulation: ViewEncapsulation.None,
@@ -52,6 +53,7 @@ export class AdminPanel {
   protected readonly busy = signal(false);
 
   protected readonly activities = signal<Activity[]>([]);
+  protected readonly convoyActivity = signal<Activity | null>(null);
   protected readonly editing = signal<Partial<Activity> | null>(null);
   protected readonly members = signal<Member[]>([]);
   protected readonly memberQuery = signal('');
@@ -83,6 +85,7 @@ export class AdminPanel {
   }
 
   protected close() {
+    this.convoyActivity.set(null);
     this.closed.emit();
   }
 

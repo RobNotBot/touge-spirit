@@ -28,6 +28,7 @@ interface Msg { ok: boolean; text: string }
 })
 export class RouteSheet {
   readonly route = input<PassRoute | null>(null);
+  readonly adminView = input(false);
   readonly closed = output<void>();
 
   protected readonly pass = inject(PassService);
@@ -60,11 +61,12 @@ export class RouteSheet {
   protected readonly target = signal<string | null>(null);
   protected readonly feedback = signal('');
   protected readonly keyOf = keyOf;
-  protected readonly managing = computed(() => !!this.data()?.organizer && !!this.data()?.open);
-  protected readonly canAdd = computed(() => this.managing() && this.pass.isAdmin());
+  protected readonly boardVisible = computed(() =>
+    this.adminView() && this.pass.isAdmin() && !!this.data()?.organizer);
+  protected readonly managing = computed(() => this.boardVisible() && !!this.data()?.open);
   protected readonly drivers = computed<Driver[]>(() => {
     const people = this.data()?.people ?? [];
-    if (!this.data()?.organizer || !this.pass.isAdmin()) return people;
+    if (!this.boardVisible()) return people;
     const members = new Set(people.map(p => p.alias.toLowerCase()));
     const leaders = new Set(people.filter(p => p.leader).map(p => p.convoy));
     const guests = this.board().guests.filter(g => !members.has(g.alias.toLowerCase()))
@@ -121,7 +123,7 @@ export class RouteSheet {
 
   protected addGuest(event: Event) {
     event.preventDefault();
-    if (!this.canAdd() || this.busy()) return;
+    if (!this.managing() || this.busy()) return;
     const form = event.target as HTMLFormElement;
     const fields = new FormData(form);
     const alias = String(fields.get('alias') ?? '').trim();
@@ -144,7 +146,7 @@ export class RouteSheet {
   }
 
   protected removeGuest(p: Driver) {
-    if (!this.canAdd() || !p.manual || !confirm('¿Quitar a ' + p.alias + ' de esta ruta?')) return;
+    if (!this.managing() || !p.manual || !confirm('¿Quitar a ' + p.alias + ' de esta ruta?')) return;
     if (this.saveBoard({ guests: this.board().guests.filter(g => g.alias !== p.alias) })) {
       this.selected.set(null);
       this.feedback.set('');
@@ -250,7 +252,7 @@ export class RouteSheet {
     this.loading.set(true);
     const [res] = await Promise.all([
       this.pass.routePeople(r.id),
-      resetForm ? this.pass.refreshGarage().catch(() => undefined) : Promise.resolve(),
+      resetForm && !this.adminView() ? this.pass.refreshGarage().catch(() => undefined) : Promise.resolve(),
     ]);
     if (this.route()?.id !== r.id) return;
     this.loading.set(false);
@@ -259,7 +261,7 @@ export class RouteSheet {
       this.msg.set({ ok: false, text: res.error });
       return;
     }
-    if (resetForm && res.organizer) this.readBoard();
+    if (resetForm && this.adminView() && this.pass.isAdmin() && res.organizer) this.readBoard();
     this.data.set(res);
     if (resetForm) {
       const me = res.me;
