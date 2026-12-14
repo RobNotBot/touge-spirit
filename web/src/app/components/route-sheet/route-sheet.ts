@@ -62,7 +62,12 @@ export class RouteSheet {
     const r = this.route();
     return r ? dayFmt.format(new Date(`${r.date}T12:00:00`)) : '';
   });
-  protected readonly myCars = computed(() => this.pass.myCars().filter((c) => c.status !== 'rechazado'));
+  protected readonly requiresCar = computed(() => this.route()?.kind === 'ruta');
+  protected readonly myCars = computed(() => this.pass.myCars().filter((c) =>
+    this.requiresCar() ? c.isPublished : c.status !== 'rechazado',
+  ));
+  protected readonly selectedCar = computed(() => this.myCars().find((c) => c.id === this.carChoice()));
+  protected readonly pendingCar = computed(() => this.pass.myCars().some((c) => c.status === 'pendiente' && !c.isPublished));
   protected readonly layout = computed(() => this.data()?.layout ?? null);
   protected readonly isOrganizer = computed(() => !!this.data()?.organizer);
   /** Convoyes posibles: los del punto de encuentro o 1-8. */
@@ -138,7 +143,11 @@ export class RouteSheet {
       return;
     }
     this.loading.set(true);
-    const res = await this.pass.routePeople(r.id);
+    const [res] = await Promise.all([
+      this.pass.routePeople(r.id),
+      resetForm ? this.pass.refreshGarage().catch(() => undefined) : Promise.resolve(),
+    ]);
+    if (this.route()?.id !== r.id) return;
     this.loading.set(false);
     if (!res.ok) {
       this.data.set(null);
@@ -149,7 +158,8 @@ export class RouteSheet {
     if (resetForm) {
       const me = res.me;
       const cars = this.myCars();
-      this.carChoice.set(me?.car_id ?? (me?.car_text ? 'otro' : cars.length === 1 ? cars[0].id : ''));
+      const saved = cars.find((c) => c.id === me?.car_id);
+      this.carChoice.set(saved?.id ?? (!this.requiresCar() && me?.car_text ? 'otro' : cars.length === 1 ? cars[0].id : ''));
       this.carText.set(me?.car_text ?? '');
       this.note.set(me?.note ?? '');
       this.spotChoice.set(me?.spot ?? null);
@@ -193,8 +203,10 @@ export class RouteSheet {
   protected async signup() {
     const r = this.route();
     if (!r) return;
-    const choice = this.carChoice();
-    const car = choice === 'otro' ? { id: null, text: this.carText().trim() || null } : { id: choice || null, text: null };
+    if (this.requiresCar() && !this.selectedCar()) return;
+    const car = !this.requiresCar() && this.carChoice() === 'otro'
+      ? { id: null, text: this.carText().trim() || null }
+      : { id: this.selectedCar()?.id ?? null, text: null };
     this.busy.set(true);
     const res = await this.pass.signupRoute(r.id, car, this.note().trim(), this.layout() ? (this.spotChoice() ?? '') : null);
     this.busy.set(false);

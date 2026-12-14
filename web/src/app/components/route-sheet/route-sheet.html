@@ -92,22 +92,30 @@
             <div class="pass-form rs__form">
               <label>¿Con qué coche vienes?
                 <select (change)="carChoice.set(val($event))">
-                  <option value="" [selected]="carChoice() === ''">Sin decir</option>
+                  <option value="" [selected]="carChoice() === ''" [disabled]="requiresCar()">{{ requiresCar() ? 'Elige un coche de Mi garaje' : 'Sin decir' }}</option>
                   @for (c of myCars(); track c.id) { <option [value]="c.id" [selected]="carChoice() === c.id">{{ c.brand }} {{ c.model }}</option> }
-                  <option value="otro" [selected]="carChoice() === 'otro'">Otro…</option>
+                  @if (!requiresCar()) { <option value="otro" [selected]="carChoice() === 'otro'">Otro…</option> }
                 </select>
               </label>
               @if (carChoice() === 'otro') {
                 <label>Coche<input type="text" maxlength="60" placeholder="Marca y modelo" [value]="carText()" (input)="carText.set(val($event))"></label>
               }
-              @if (!myCars().length) {
+              @if (requiresCar()) {
+                @if (pendingCar()) {
+                  <small class="rs__hint">Tienes un coche pendiente de revisión. Podrás elegirlo cuando lo apruebe un admin.</small>
+                }
+                @if (!myCars().length && !pendingCar()) {
+                  <small class="rs__hint">Para apuntarte necesitas un coche aprobado. Si el tuyo ya aparece en El Garaje, abre su ficha y reclámalo. Si aún no aparece, añádelo desde Mi garaje.</small>
+                }
+                <a class="link-btn" href="#garaje" (click)="close()">Ir a El Garaje</a>
+              } @else if (!myCars().length) {
                 <small class="rs__hint">¿Tu coche no está? Súbelo en «Mi garaje» y podrás elegirlo aquí.</small>
               }
               <label>Nota para el organizador <small>(opcional, solo la ven ellos)</small>
                 <input type="text" maxlength="200" placeholder="Voy con copiloto, llevo walkie…" [value]="note()" (input)="note.set(val($event))">
               </label>
               <div class="rs__actions">
-                <button class="btn btn--primary btn--sm" type="button" [disabled]="busy()" (click)="signup()">
+                <button class="btn btn--primary btn--sm" type="button" [disabled]="busy() || (requiresCar() && !selectedCar())" (click)="signup()">
                   <i appIcon="flag-checkered"></i><span>{{ d.me ? 'Guardar cambios' : 'Apuntarme' }}@if (chosen(); as c) { · plaza {{ c.plaza }}}</span>
                 </button>
                 @if (d.me) { <button class="link-btn" type="button" [disabled]="busy()" (click)="unsignup()">Desapuntarme</button> }

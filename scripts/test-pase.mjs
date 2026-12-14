@@ -495,14 +495,24 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
 
 // --- Inscripciones a las actividades y convoyes
 {
-  const carA = (await db.query(`select id from public.user_cars where user_id = '${A}' and status <> 'rechazado' limit 1`)).rows[0]?.id ?? null;
+  r = await saveCar(A, null, { ...celica, photos: [photo(A, 8)] });
+  ok(r.ok, 'crear coche para las pruebas de inscripción');
+  const carA = r.id;
+  r = await call(A, `public.route_signup($1, $2, null, '')`, [R1, carA]);
+  ok(!r.ok && /garaje/.test(r.error), 'un coche pendiente no permite apuntarse a una ruta');
+  ok((await call(D, 'public.admin_decide($1, true)', [carA])).ok, 'aprobar coche de Ghosty');
+  ok((await call(D, 'public.admin_decide($1, true)', [bCar.id])).ok, 'aprobar coche reclamado por Rob');
   r = await call(null, `public.route_signup($1, null, 'Celica', '')`, [R1]).catch(() => ({ ok: false }));
   ok(!r?.ok, 'sin cuenta NO se puede apuntar');
   r = await call(A, `public.route_signup($1, $2, null, 'Llevo walkies')`, [R1, carA]);
   ok(r.ok && r.new && r.count === 1, `apuntarse a una actividad${carA ? ' con un coche de Mi garaje' : ''}`);
   r = await call(B, `public.route_signup($1, null, 'Civic EK9', '')`, [R1]);
-  ok(r.ok && r.count === 2, 'apuntarse con un coche escrito a mano');
-  r = await call(B, `public.route_signup($1, null, 'Civic EK9 (el blanco)', 'Voy con copiloto')`, [R1]);
+  ok(!r.ok && /Mi garaje/.test(r.error), 'una ruta exige seleccionar un coche, incluso si se envía texto libre');
+  r = await call(B, `public.route_signup($1, $2, null, '')`, [R1, carA]);
+  ok(!r.ok && /garaje/.test(r.error), 'no se puede usar el coche aprobado de otro miembro');
+  r = await call(B, `public.route_signup($1, $2, null, '')`, [R1, bCar.id]);
+  ok(r.ok && r.count === 2, 'apuntarse con el coche reclamado y aprobado');
+  r = await call(B, `public.route_signup($1, $2, null, 'Voy con copiloto')`, [R1, bCar.id]);
   ok(r.ok && !r.new && r.count === 2, 'volver a apuntarse solo cambia coche y nota');
   r = await call(A, `public.route_signup($1, null, 'x', '')`, [R3]);
   ok(!r.ok && /cerradas/.test(r.error), 'NO se puede apuntar a una actividad que ya ha pasado');
@@ -516,7 +526,7 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   ok(s1.count === 2 && s1.open && !s1.me && sum.find((x) => x.id === R3).open === false, 'sin cuenta se ve cuántos van (y qué inscripciones están abiertas)');
   ok(await fails(null, 'select public.route_people($1)', [R1]) || !(await call(null, 'public.route_people($1)', [R1])).ok, 'sin cuenta NO se ve quién va');
   let pp = await call(B, 'public.route_people($1)', [R1]);
-  ok(pp.ok && pp.people.length === 2 && pp.people.some((x) => x.alias === 'Rob' && x.car === 'Civic EK9 (el blanco)' && x.is_me), 'los miembros ven apodo y coche de quien va');
+  ok(pp.ok && pp.people.length === 2 && pp.people.some((x) => x.alias === 'Rob' && x.car === 'Hyundai i20 N' && x.is_me), 'los miembros ven apodo y coche de quien va');
   ok(pp.people.every((x) => x.note === null) && !pp.organizer, 'las notas solo las ven los organizadores');
   pp = await call(C, 'public.route_people($1)', [R1]);
   ok(pp.organizer && pp.people.some((x) => x.note === 'Voy con copiloto'), 'el organizador ve las notas');
@@ -537,8 +547,8 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   sum = await call(A, 'public.routes_signups()');
   s1 = sum.find((x) => x.id === R1);
   ok(s1.me && s1.convoy === '1' && s1.leader, 'cada uno ve en qué convoy va');
-  await call(A, `public.route_signup($1, null, 'Supra', 'cambio de coche')`, [R1]);
-  ok((await call(A, 'public.routes_signups()')).find((x) => x.id === R1).convoy === '1', 'cambiar de coche no le saca del convoy');
+  await call(A, `public.route_signup($1, $2, null, 'cambio de nota')`, [R1, carA]);
+  ok((await call(A, 'public.routes_signups()')).find((x) => x.id === R1).convoy === '1', 'cambiar la nota no le saca del convoy');
   r = await call(A, 'public.route_unsignup($1)', [R1]);
   ok(r.ok && r.count === 1 && !(await call(A, 'public.routes_signups()')).find((x) => x.id === R1).me, 'desapuntarse');
   ok(!(await call(A, 'public.route_unsignup($1)', [R3])).ok, 'NO se puede desapuntar de una actividad pasada');
@@ -555,6 +565,8 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   r = await call(D, `public.admin_save_layout(null, 'Prueba', $1)`, [JSON.stringify([{ convoy: 1, plaza: '1', lat: 'x', lng: -2.4 }])]);
   ok(!r.ok, 'coordenadas mal rechazadas');
 
+  const carA = (await db.query(`select id from public.user_cars where user_id = $1 and status = 'aprobado' limit 1`, [A])).rows[0].id;
+
   // Una ruta nueva con ese punto de encuentro
   r = await call(D, 'public.admin_save_activity($1)', [JSON.stringify({ title: 'Ruta con plazas', kind: 'ruta', date: new Date().toISOString().slice(0, 10),
     opens: new Date(Date.now() - 3600e3).toISOString(), closes: new Date(Date.now() + 5 * 3600e3).toISOString(), xp: 100, layout_id: salida.id })]);
@@ -562,24 +574,24 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   const acts = (await call(D, 'public.admin_activities()')).items;
   ok(r.ok && acts.find((a) => a.id === RP).layout_id === salida.id && acts.find((a) => a.id === RP).xp === 100, 'la actividad guarda su punto de encuentro (y la lista del panel trae la XP)');
 
-  r = await call(A, `public.route_signup($1, null, 'Celica', '', '1-99')`, [RP]);
+  r = await call(A, `public.route_signup($1, $2, null, '', '1-99')`, [RP, carA]);
   let pp = await call(A, 'public.route_people($1)', [RP]);
   ok(r.ok && pp.me.spot === '1-99' && pp.me.convoy === '1' && !pp.me.leader && pp.layout?.spots.length === 35, 'elegir plaza al apuntarse: la plaza decide el convoy');
-  r = await call(B, `public.route_signup($1, null, 'Civic', '', '1-99')`, [RP]);
+  r = await call(B, `public.route_signup($1, $2, null, '', '1-99')`, [RP, bCar.id]);
   ok(!r.ok && /Ghosty/.test(r.error), 'una plaza ocupada no se puede coger (y dice quién la tiene)');
-  r = await call(B, `public.route_signup($1, null, 'Civic', '', '1-101')`, [RP]);
+  r = await call(B, `public.route_signup($1, $2, null, '', '1-101')`, [RP, bCar.id]);
   ok(!r.ok && /líder/.test(r.error), 'las plazas de líder no las elige un miembro');
-  r = await call(B, `public.route_signup($1, null, 'Civic', '', '9-999')`, [RP]);
+  r = await call(B, `public.route_signup($1, $2, null, '', '9-999')`, [RP, bCar.id]);
   ok(!r.ok && /no existe/.test(r.error), 'plaza que no existe rechazada');
-  r = await call(B, `public.route_signup($1, null, 'Civic', '', '5-95')`, [RP]);
+  r = await call(B, `public.route_signup($1, $2, null, '', '5-95')`, [RP, bCar.id]);
   ok(r.ok, 'otra plaza libre, sí');
-  r = await call(B, `public.route_signup($1, null, 'Civic EK9', 'nota', null)`, [RP]);
+  r = await call(B, `public.route_signup($1, $2, null, 'nota', null)`, [RP, bCar.id]);
   pp = await call(B, 'public.route_people($1)', [RP]);
   ok(r.ok && pp.me.spot === '5-95' && pp.me.convoy === '5', 'cambiar coche o nota no le quita la plaza');
-  r = await call(A, `public.route_signup($1, null, 'Celica', '', '1-97')`, [RP]);
+  r = await call(A, `public.route_signup($1, $2, null, '', '1-97')`, [RP, carA]);
   pp = await call(A, 'public.route_people($1)', [RP]);
   ok(r.ok && pp.me.spot === '1-97', 'cambiarse de plaza');
-  ok((await call(B, `public.route_signup($1, null, 'Civic', '', '1-99')`, [RP])).ok, 'la plaza que deja libre la puede coger otro');
+  ok((await call(B, `public.route_signup($1, $2, null, '', '1-99')`, [RP, bCar.id])).ok, 'la plaza que deja libre la puede coger otro');
 
   ok(!(await call(A, `public.organizer_spot($1, 'Rob', '1-101')`, [RP])).ok, 'un miembro NO reparte plazas');
   r = await call(C, `public.organizer_spot($1, 'Rob', '1-101')`, [RP]);
@@ -590,7 +602,7 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   ok(!r.ok && /Ghosty/.test(r.error), 'el organizador no pisa la plaza de otro');
   notes = (await as(B, 'select public.my_notifications() as n')).rows[0].n;
   ok(notes.some((n) => /tu plaza es la 101 \(convoy 1\) y lideras el convoy/.test(n.text)), 'aviso al miembro con su plaza');
-  r = await call(B, `public.route_signup($1, null, 'Civic', '', null)`, [RP]);
+  r = await call(B, `public.route_signup($1, $2, null, '', null)`, [RP, bCar.id]);
   pp = await call(B, 'public.route_people($1)', [RP]);
   ok(r.ok && pp.me.spot === '1-101', 'el líder puede guardar cambios sin perder su plaza de líder');
   const sum = (await call(B, 'public.routes_signups()')).find((x) => x.id === RP);
