@@ -30,13 +30,38 @@
 
 @if (done.length) {
   <section class="done-routes" aria-labelledby="done-routes-title">
-    <p class="eyebrow" id="done-routes-title">Rutas hechas · 走った道</p>
+    <p class="eyebrow" id="done-routes-title">Rutas realizadas · 走った道</p>
     <ol class="done-routes__list">
       @for (r of done; track r.n) {
-        <li>
-          <span class="done-routes__n">{{ r.n < 10 ? '0' + r.n : r.n }}</span>
-          <span class="done-routes__name"><strong>{{ r.title }}</strong>@if (r.place) { <small>{{ r.place }}</small> }</span>
-          @if (r.date) { <span class="done-routes__date">{{ short(r.date) }}</span> }
+        <li [class.active]="selected() === r">
+          <button type="button" class="route-toggle" (click)="toggle(r)"
+            [attr.aria-expanded]="selected() === r" [attr.aria-controls]="'asistencia-' + r.n">
+            <span class="done-routes__n">{{ r.n < 10 ? '0' + r.n : r.n }}</span>
+            <span class="done-routes__name"><strong>{{ r.title }}</strong>
+              @if (r.date) { <small>{{ short(r.date) }}</small> }
+            </span>
+            <span class="route-action">{{ selected() === r ? 'Cerrar −' : 'Asistentes +' }}</span>
+          </button>
+          <div class="attendance" [id]="'asistencia-' + r.n" [hidden]="selected() !== r" aria-live="polite">
+            @if (selected() === r) {
+              @if (pass.status() === 'loading') { Cargando… }
+              @else if (pass.status() !== 'ready') { El registro de asistencia no está disponible en este momento. }
+              @else if (!pass.userId()) { <a href="#perfil">Inicia sesión</a> para ver quién vino y con qué coche. }
+              @else if (state() === 'loading') { Consultando asistencias… }
+              @else if (state() === 'missing') { No hay una actividad vinculada a esta ruta. }
+              @else if (state() === 'error') {
+                No se pudo cargar la lista. <button type="button" (click)="retry.set(retry() + 1)">Reintentar</button>
+              } @else if (roster().length) {
+                <strong>Asistencias validadas · {{ roster().length }}</strong>
+                <dl>
+                  @for (person of roster(); track person.alias) {
+                    <div><dt>{{ person.alias }}</dt><dd>{{ person.car || 'Coche sin indicar' }}</dd></div>
+                  }
+                </dl>
+                <small>El coche es el indicado en la inscripción a esta ruta.</small>
+              } @else { Todavía no hay inscripciones con asistencia validada para mostrar. }
+            }
+          </div>
         </li>
       }
     </ol>

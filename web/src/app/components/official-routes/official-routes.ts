@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { PassService } from '../../services/pass.service';
 import { CONFIG } from '../../config';
 import { OFFICIAL_ROUTES, type OfficialRoute } from '../../rutas.config';
 import { Icon } from '../icon/icon';
@@ -14,6 +15,22 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/M
   selector: 'app-official-routes',
   imports: [Icon],
   templateUrl: './official-routes.html',
+  styles: [`
+    .done-routes__list { grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); align-items:start; gap:1rem; }
+    .done-routes__list > li { display:block; padding:0; border-radius:12px; }
+    .done-routes__list > li.active { border-color:var(--accent-hi); }
+    .route-toggle { display:grid; grid-template-columns:auto 1fr auto; text-align:left; align-items:center; gap:1rem; width:100%; padding:1rem; color:inherit; border-radius:12px; }
+    .route-toggle:hover { background:#ffffff08; }
+    .route-toggle strong { font-size:1.2rem; }
+    .route-toggle small { color:var(--muted); font-size:.8rem; }
+    .route-action { font:700 .8rem var(--font-tech); color:#ff989c; }
+    .attendance { margin:0 1rem; padding:1rem 0; border-top:1px solid var(--line); font-size:.9rem; }
+    .attendance a, .attendance button { color:#ffa1a5; text-decoration:underline; }
+    .attendance dl { margin:.5rem 0; }
+    .attendance dl div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem 1rem; padding:.65rem 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+    .attendance dd { margin:0; color:var(--muted); }
+    .attendance small { color:var(--muted); }
+  `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfficialRoutes {
@@ -24,6 +41,41 @@ export class OfficialRoutes {
     OFFICIAL_ROUTES.filter((r) => r.date && r.date >= this.now).sort((a, b) => a.date!.localeCompare(b.date!))[0] ?? null;
   /** Hechas: sin fecha o con fecha pasada, de la más reciente a la primera. */
   protected readonly done = OFFICIAL_ROUTES.filter((r) => !r.date || r.date < this.now).sort((a, b) => b.n - a.n);
+
+  protected readonly pass = inject(PassService);
+  protected readonly selected = signal<OfficialRoute | null>(null);
+  protected readonly roster = signal<{ alias: string; car: string | null }[]>([]);
+  protected readonly state = signal<'loading' | 'error' | 'missing' | 'ready'>('loading');
+  protected readonly retry = signal(0);
+
+  protected toggle(route: OfficialRoute) {
+    this.selected.update(current => current === route ? null : route);
+    if (this.selected()) void this.pass.start();
+  }
+
+  constructor() {
+    effect((cleanup) => {
+      const route = this.selected();
+      this.retry();
+      this.roster.set([]);
+      this.state.set('loading');
+      if (!route || this.pass.status() !== 'ready' || !this.pass.userId()) return;
+      const candidates = this.pass.routes().filter(r => r.kind === 'ruta' && r.date === route.date);
+      const matches = candidates.filter(r => r.title.toLowerCase().includes(route.title.toLowerCase()));
+      const activity = matches.length === 1 ? matches[0] : undefined;
+      if (!activity) { this.state.set('missing'); return; }
+      let cancelled = false;
+      cleanup(() => { cancelled = true; });
+      void this.pass.routePeople(activity.id).then(result => {
+        if (cancelled) return;
+        if (!result.ok || !Array.isArray(result.people)) { this.state.set('error'); return; }
+        const rows = result.people.filter(p => p.checked === true)
+          .map(p => ({ alias: p.alias, car: p.car?.trim() || null }));
+        this.roster.set(rows.sort((a,b) => a.alias.localeCompare(b.alias, 'es')));
+        this.state.set('ready');
+      }).catch(() => { if (!cancelled) this.state.set('error'); });
+    });
+  }
 
   protected long(iso: string) {
     const s = dayFmt.format(new Date(`${iso}T12:00:00`));

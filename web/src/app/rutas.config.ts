@@ -28,8 +28,7 @@ export interface OfficialRoute {
 }
 
 export const OFFICIAL_ROUTES: OfficialRoute[] = [
-  { n: 1, title: 'Macael' },
-  { n: 2, title: 'Cabo de Gata', place: 'Arrecife de las Sirenas' },
+  { n: 8, title: 'El Marchal', date: '2026-12-13' },
   {
     n: 7,
     title: 'Tabernas',
