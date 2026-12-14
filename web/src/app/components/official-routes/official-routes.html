@@ -63,13 +63,18 @@
                 </div>
                 <dl #lineup class="lineup" tabindex="0" [attr.aria-label]="'Asistentes de ' + r.title"
                   (scroll)="measure(lineup)" (pointerdown)="grab($event,lineup)" (pointermove)="move($event,lineup)"
+                  (pointerup)="coast($event,lineup)" (wheel)="stop()" (dragstart)="$event.preventDefault()"
                   (lostpointercapture)="release(lineup)" (pointercancel)="release(lineup)"
                   (keydown.arrowleft)="step(lineup,-1); $event.preventDefault()"
                   (keydown.arrowright)="step(lineup,1); $event.preventDefault()">
-                  @for (person of roster(); track person.alias) {
+                  @for (person of cards(); track person.alias) {
                     <div>
-                      <dt><span aria-hidden="true">#{{ $index < 9 ? '0' : '' }}{{ $index + 1 }}</span>{{ person.alias }}</dt>
-                      <dd>{{ person.car || 'Sin coche indicado' }}</dd>
+                      <dt><div><app-avatar [alias]="person.alias" [photo]="person.photo" [frame]="person.frame" /><span aria-hidden="true">#{{ $index < 9 ? '0' : '' }}{{ $index + 1 }}</span></div>{{ person.alias }}</dt>
+                      <dd>
+                        @if (person.garage) { <small>GARAJE</small>{{ person.garage }} }
+                        @else if (person.signup) { <small>INSCRIPCIÓN</small>{{ person.signup }} }
+                        @else { Sin coche vinculado }
+                      </dd>
                     </div>
                   }
                 </dl>

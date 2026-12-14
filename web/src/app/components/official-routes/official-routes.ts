@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, viewChild, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, viewChild, effect, inject, signal } from '@angular/core';
 import { PassService } from '../../services/pass.service';
 import { CONFIG } from '../../config';
 import { OFFICIAL_ROUTES, type OfficialRoute } from '../../rutas.config';
+import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 
 const dayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -13,7 +14,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/M
 /** Próxima ruta oficial (destacada, con cartel) y las que ya hemos hecho. */
 @Component({
   selector: 'app-official-routes',
-  imports: [Icon],
+  imports: [Icon, Avatar],
   templateUrl: './official-routes.html',
   styles: [`
     .done-routes__list { grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); align-items:start; gap:1rem; }
@@ -33,10 +34,13 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/M
     .lineup-head button { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; border:1px solid #ffffff30; background:#ffffff0b; color:white; text-decoration:none; }
     .lineup-head button:disabled { opacity:.32; cursor:default; }
     .lineup-head button:enabled:hover { background:#a52230; }
-    .lineup { display:flex; gap:10px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:#e54851 #ffffff10; margin:.6rem 0 0; padding:0 0 .7rem; cursor:grab; user-select:none; }
+    .lineup { display:flex; gap:10px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:none; scroll-behavior:auto; -webkit-overflow-scrolling:touch; scrollbar-width:thin; scrollbar-color:#e54851 #ffffff10; margin:.6rem 0 0; padding:0 0 .7rem; cursor:grab; user-select:none; }
     .lineup.dragging { cursor:grabbing; scroll-snap-type:none; }
-    .lineup > div { flex:0 0 min(78%,152px); min-width:0; scroll-snap-align:start; border-radius:12px; border:1px solid #ffffff20; padding:.8rem; background:radial-gradient(ellipse at top left,#80233466,transparent 74%),#17171d; overflow-wrap:anywhere; }
+    .lineup > div { flex:0 0 min(78%,152px); min-width:0;  border-radius:12px; border:1px solid #ffffff20; padding:.8rem; background:radial-gradient(ellipse at top left,#80233466,transparent 74%),#17171d; overflow-wrap:anywhere; }
     .lineup dt { font:italic 800 1.08rem/1.15 var(--font-display); }
+    .lineup dt > div { display:flex; align-items:center; justify-content:space-between; margin:.2rem 0 .85rem; }
+    .lineup app-avatar { pointer-events:none; }
+    .lineup dd small { display:block; font:700 .62rem var(--font-tech); letter-spacing:.12em; color:#ffb5b8; margin:.6rem 0 .2rem; }
     .lineup dt span { display:block; font:700 .72rem var(--font-tech); color:#ff989c; letter-spacing:.1em; margin-bottom:.65rem; }
     .lineup dd { margin:.3rem 0 0; color:#d5d4db; font-size:.8rem; }
     .attendance small { color:var(--muted); }
@@ -58,10 +62,33 @@ export class OfficialRoutes {
   protected readonly state = signal<'loading' | 'error' | 'missing' | 'ready'>('loading');
   protected readonly retry = signal(0);
 
+  protected readonly cards = computed(() => {
+    const profiles = new Map(this.pass.ranking().map(p => [p.alias, p] as const));
+    const garage = this.pass.publicCars();
+    return this.roster().map(person => {
+      const profile = profiles.get(person.alias);
+      const cars = garage.filter(c => c.owner === person.alias)
+        .sort((a,b) => Number(!!b.claim) - Number(!!a.claim));
+      const names = [...new Set(cars.map(c => [c.brand, c.model].filter(Boolean).join(' ').trim()).filter(Boolean))];
+      return {
+        alias: person.alias,
+        photo: profile?.avatar ?? cars.find(c => c.photos?.length)?.photos[0] ?? null,
+        frame: profile?.frame ?? null,
+        garage: names.join(' · '),
+        signup: person.car
+      };
+    });
+  });
   private readonly rail = viewChild<ElementRef<HTMLElement>>('lineup');
   protected readonly left = signal(false);
   protected readonly right = signal(false);
-  private drag: { id: number; x: number; start: number } | null = null;
+  private drag: { id: number; x: number; start: number; last: number; time: number; velocity: number } | null = null;
+
+  private frame = 0;
+  protected stop() {
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
 
   protected measure(el: HTMLElement) {
     this.left.set(el.scrollLeft > 1);
@@ -69,6 +96,7 @@ export class OfficialRoutes {
   }
 
   protected step(el: HTMLElement, dir: number) {
+    this.stop();
     const [first, second] = [el.children.item(0), el.children.item(1)];
     if (!first || !second) return;
     const width = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
@@ -77,14 +105,44 @@ export class OfficialRoutes {
   }
 
   protected grab(e: PointerEvent, el: HTMLElement) {
+    this.stop();
     if (e.pointerType !== 'mouse' || e.button !== 0 || el.scrollWidth <= el.clientWidth) return;
-    this.drag = {id:e.pointerId, x:e.clientX, start:el.scrollLeft};
+    this.drag = {id:e.pointerId, x:e.clientX, start:el.scrollLeft, last:e.clientX, time:e.timeStamp, velocity:0};
     el.setPointerCapture(e.pointerId);
     el.classList.add('dragging');
   }
 
   protected move(e: PointerEvent, el: HTMLElement) {
-    if (this.drag?.id === e.pointerId) el.scrollLeft = this.drag.start + this.drag.x - e.clientX;
+    const d = this.drag;
+    if (!d || d.id !== e.pointerId) return;
+    if (!e.buttons) { this.release(el); return; }
+    const dt = Math.max(1, e.timeStamp - d.time);
+    const speed = Math.max(-3.5, Math.min(3.5, (d.last - e.clientX) / dt));
+    d.velocity = dt > 80 ? speed : d.velocity * .3 + speed * .7;
+    d.last = e.clientX;
+    d.time = e.timeStamp;
+    el.scrollLeft = d.start + d.x - e.clientX;
+  }
+
+  protected coast(e: PointerEvent, el: HTMLElement) {
+    const d = this.drag;
+    if (!d || d.id !== e.pointerId) return;
+    this.release(el);
+    if (e.timeStamp - d.time > 90 || Math.abs(d.velocity) < .06 ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let v = d.velocity, x = el.scrollLeft, last = performance.now();
+    const tick = (now: number) => {
+      this.frame = 0;
+      if (!el.isConnected || !el.clientWidth) return;
+      const dt = Math.min(32, Math.max(0, now - last));
+      last = now;
+      const max = el.scrollWidth - el.clientWidth;
+      x += v * dt;
+      el.scrollLeft = Math.max(0, Math.min(max, x));
+      v *= Math.exp(-dt / 210);
+      if (x > 0 && x < max && Math.abs(v) > .025) this.frame = requestAnimationFrame(tick);
+    };
+    this.frame = requestAnimationFrame(tick);
   }
 
   protected release(el: HTMLElement) {
@@ -127,7 +185,7 @@ export class OfficialRoutes {
       const observer = new ResizeObserver(() => this.measure(el));
       observer.observe(el);
       this.measure(el);
-      cleanup(() => { observer.disconnect(); this.release(el); });
+      cleanup(() => { observer.disconnect(); this.stop(); this.release(el); });
     });
     effect((cleanup) => {
       const route = this.selected();
