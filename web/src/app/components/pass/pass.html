@@ -57,33 +57,48 @@
               </form>
             } @else if (pass.profile(); as p) {
               <app-my-profile>
-                <section class="mini-pass">
-                  <header><h3>Pase de batalla</h3><a href="#pase">Ver pase <i appIcon="arrow-right"></i></a></header>
-                  @if (mini(); as l) {
-                    <div class="mini-nav">
-                      <button type="button" aria-label="Nivel anterior" [disabled]="l.level <= 1" (click)="miniChoice.set(l.level - 1)"><i appIcon="chevron-left"></i></button>
-                      <select aria-label="Nivel del pase" (change)="miniChoice.set(+$any($event.target).value)">
-                        @for (step of track(); track step.level) {
-                          <option [value]="step.level" [selected]="step.level === l.level">Nivel {{ step.level }} · {{ claimable(step) ? 'Reclamar' : step.cum + ' XP' }}</option>
-                        }
-                      </select>
-                      <button type="button" aria-label="Nivel siguiente" [disabled]="l.level >= track().length" (click)="miniChoice.set(l.level + 1)"><i appIcon="chevron-right"></i></button>
-                    </div>
-                    @for (rw of [l.free,l.premium]; track $index) {
-                      @if (rw) {
-                        <div class="mini-row">
-                          <i [appIcon]="iconOf(rw)"></i>
-                          <div><small>{{ $index ? 'Premium' : 'Gratis' }}</small><strong>{{ display(rw.name) }}</strong></div>
-                          @if ($index && !p.premium) { <span>Premium</span> }
-                          @else if (rw.state === 'available') {
-                            <button type="button" class="rw__claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:l.level,track:$index === 1 ? 'premium' : 'free'},rw.name,rw.photo)">Reclamar</button>
-                          } @else { <span>{{ rw.state === 'done' ? 'Reclamada' : rw.state === 'pending' ? 'Pendiente' : 'Bloqueada' }}</span> }
+                <section class="mini-pass" aria-label="Pase de batalla">
+                  <header>
+                    <div><small>{{ season().name }} · NIVEL {{ p.level }}</small><h3>Pase de batalla</h3></div>
+                    <a href="#pase">Ver pase <i appIcon="arrow-right"></i></a>
+                  </header>
+                  <div class="reward-rail" #miniRail tabindex="0" role="group" aria-label="Recompensas por nivel"
+                    (scroll)="railProgress(miniRail)" (pointerdown)="railDown($event,miniRail)" (pointermove)="railMove($event,miniRail)"
+                    (lostpointercapture)="railUp(miniRail)" (keydown.arrowleft)="railStep(miniRail,-1); $event.preventDefault()"
+                    (keydown.arrowright)="railStep(miniRail,1); $event.preventDefault()">
+                    @for (c of miniRewards(); track c.id) {
+                      <article class="reward-slide" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
+                        <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level).key : null">
+                          @if (c.rw.type === 'marco') {
+                            <i appIcon="image"></i>
+                          } @else if (c.rw.image; as im) {
+                            <img [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
+                          } @else { <i [appIcon]="iconOf(c.rw)"></i> }
+                          <b>Nv. {{ c.level }}</b>
+                          @if (c.premium) { <span><i appIcon="crown"></i></span> }
                         </div>
-                      }
+                        <div class="reward-copy">
+                          <small>{{ c.premium ? 'Premium' : 'Gratis' }} · {{ c.xp }} XP</small>
+                          <strong>{{ display(c.rw.name) }}</strong>
+                          @if (c.rw.type === 'marco') { <em>+ Banner {{ bannerForFrame(c.level).label }}</em> }
+                        </div>
+                        @if (c.ready) {
+                          <button type="button" class="rail-claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:c.level,track:c.premium ? 'premium' : 'free'},c.rw.name,c.rw.photo)">Reclamar</button>
+                        } @else {
+                          <div class="rail-status">
+                            <i [appIcon]="c.rw.state === 'done' ? 'circle-check' : c.rw.state === 'pending' ? 'gift' : 'lock'"></i>
+                            {{ c.rw.state === 'done' ? 'Reclamada' : c.rw.state === 'pending' ? 'Pendiente' : c.premium && !p.premium ? 'Solo premium' : 'Bloqueada' }}
+                          </div>
+                        }
+                      </article>
                     }
-                    @if (frameReward(l)) { <ng-container *ngTemplateOutlet="bannerCard; context: {$implicit:l.level}" /> }
-                    <ng-container *ngTemplateOutlet="claimForm" />
-                  }
+                  </div>
+                  <div class="rail-controls">
+                    <button type="button" aria-label="Recompensa anterior" [disabled]="miniProgress() < 0.001" (click)="railStep(miniRail,-1)"><i appIcon="chevron-left"></i></button>
+                    <div aria-hidden="true"><span [style.left.%]="miniProgress() * 84"></span></div>
+                    <button type="button" aria-label="Siguiente recompensa" [disabled]="miniEnd()" (click)="railStep(miniRail,1)"><i appIcon="chevron-right"></i></button>
+                  </div>
+                  <ng-container *ngTemplateOutlet="claimForm" />
                 </section>
               <div class="me__actions">
                 <button class="btn btn--primary" type="button" (click)="qrOpen.set(true)"><i appIcon="ticket"></i><span>Mi QR de asistencia</span></button>

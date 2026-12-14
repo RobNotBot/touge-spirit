@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { CONFIG } from '../../config';
 import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon, bannerForFrame } from '../../pass.config';
@@ -61,12 +61,41 @@ export class Pass {
   protected readonly claimMsg = signal<Msg | null>(null);
   protected readonly rewardType = REWARD_TYPE;
   protected readonly tab = this.scroll.passTab;
-  protected readonly miniChoice = signal<number | null>(null);
-  protected readonly mini = computed(() => {
-    const levels = this.track();
-    return levels.find(l => l.level === this.miniChoice()) ?? levels.find(l => this.claimable(l))
-      ?? levels.find(l => l.level === this.myLevel() + 1) ?? levels.at(-1);
-  });
+  private readonly miniRail = viewChild<ElementRef<HTMLElement>>('miniRail');
+  protected readonly miniRewards = computed(() => this.track().flatMap(l =>
+    ([l.free, l.premium] as const).flatMap((rw, index) => rw ? [{
+      id: l.level + '-' + index, level: l.level, xp: l.cum, premium: index === 1, rw,
+      ready: rw.state === 'available' && (index === 0 || !!this.pass.profile()?.premium)
+    }] : [])));
+  protected readonly miniProgress = signal(0);
+  protected readonly miniEnd = signal(false);
+  private drag?: { x: number; left: number };
+
+  protected railProgress(el: HTMLElement) {
+    const max = el.scrollWidth - el.clientWidth;
+    this.miniProgress.set(max > 0 ? Math.max(0, Math.min(1, el.scrollLeft / max)) : 0);
+    this.miniEnd.set(max - el.scrollLeft < 2);
+  }
+
+  protected railStep(el: HTMLElement, dir: number) {
+    const stride = (el.firstElementChild?.getBoundingClientRect().width ?? 160) + 12;
+    el.scrollBy({left: stride * dir, behavior: this.scroll.reduceMotion ? 'instant' : 'smooth'});
+  }
+
+  protected railDown(e: PointerEvent, el: HTMLElement) {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
+    this.drag = {x:e.clientX, left:el.scrollLeft};
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('is-dragging');
+  }
+  protected railMove(e: PointerEvent, el: HTMLElement) {
+    if (this.drag && el.hasPointerCapture(e.pointerId)) el.scrollLeft = this.drag.left + this.drag.x - e.clientX;
+  }
+  protected railUp(el: HTMLElement) {
+    this.drag = undefined;
+    el.classList.remove('is-dragging');
+  }
+
   protected frameReward(l: PassLevel) {
     return l.free?.type === 'marco' ? l.free : l.premium?.type === 'marco' ? l.premium : null;
   }
@@ -206,6 +235,27 @@ export class Pass {
   });
 
   constructor() {
+    effect(cleanup => {
+      const rail = this.miniRail()?.nativeElement;
+      if (!rail || typeof ResizeObserver === 'undefined') return;
+      let placed = false;
+      const observer = new ResizeObserver(() => {
+        if (!rail.clientWidth) return;
+        if (!placed) {
+          const cards = this.miniRewards();
+          let i = cards.findIndex(c => c.ready);
+          if (i < 0) i = cards.findIndex(c => c.level > this.myLevel());
+          const target = rail.children[i < 0 ? cards.length - 1 : i];
+          if (target) {
+            rail.scrollLeft = target.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft;
+            placed = true;
+          }
+        }
+        this.railProgress(rail);
+      });
+      observer.observe(rail);
+      cleanup(() => observer.disconnect());
+    });
     effect(() => {
       if (this.pass.recovering()) untracked(() => this.scroll.goTo('#perfil'));
     });
