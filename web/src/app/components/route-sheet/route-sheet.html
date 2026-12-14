@@ -17,76 +17,20 @@
       @if (msg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
 
       @if (!pass.userId()) {
-        <p class="rs__text">Para apuntarte, elegir plaza y ver quién va, <a href="#pase" (click)="close()">entra con tu cuenta</a> del pase.</p>
+        <p class="rs__text">Para apuntarte y ver quién va, <a href="#pase" (click)="close()">entra con tu cuenta</a> del pase.</p>
       } @else if (loading() && !data()) {
         <p class="rs__text" role="status">Cargando…</p>
       } @else if (data(); as d) {
-        <!-- Mapa de plazas del punto de encuentro -->
-        @if (map(); as m) {
-          <section class="rs__map" aria-labelledby="rs-map">
-            <div class="rs__map-head">
-              <p class="eyebrow" id="rs-map">Elige tu plaza</p>
-              <div class="rs__views" role="tablist" aria-label="Vista del parking">
-                <button type="button" role="tab" [attr.aria-selected]="view() === 'plano'" (click)="view.set('plano')"><i appIcon="flag-checkered"></i>Plano de plazas</button>
-                <button type="button" role="tab" [attr.aria-selected]="view() === 'satelite'" (click)="view.set('satelite')"><i appIcon="location"></i>Satélite</button>
-              </div>
-            </div>
-            @if (view() === 'satelite') {
-              <div class="rs__sat">
-                @if (satUrl(); as url) {
-                  <iframe [src]="url" title="Vista satélite del parking en Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-                }
-              </div>
-              <p class="rs__map-help">
-                @if (chosen(); as c) { El pin marca la <strong>plaza {{ c.plaza }}</strong> (convoy {{ c.convoy }}). }
-                @else { El pin marca el parking. Elige una plaza en el plano y aquí verás dónde cae. }
-                @if (satPoint(); as p) { · <a [href]="openLink(p)" target="_blank" rel="noopener">Abrir en Google Maps <i appIcon="external"></i></a> }
-              </p>
-              <p class="rs__sat-note">Esta vista se carga desde Google Maps.</p>
-            } @else {
-            <div class="rs__legend">
-              @for (c of convoys(); track c) { <span [style.--c]="color(c)">Convoy {{ c }}</span> }
-            </div>
-            <div class="rs__map-scroll">
-            <svg class="rs__svg" [attr.viewBox]="m.viewBox" role="group" aria-label="Plazas del punto de encuentro (el norte arriba)">
-              @for (s of m.spots; track s.id) {
-                <g class="rs__spot" [style.--c]="color(s.convoy)"
-                   [class.is-taken]="!!s.who" [class.is-me]="s.who?.is_me" [class.is-leader]="s.leader"
-                   [class.is-chosen]="spotChoice() === s.id" [class.is-pickable]="canPick(s)"
-                   [attr.transform]="'translate(' + s.x + ' ' + s.y + ')'"
-                   [attr.role]="canPick(s) ? 'button' : 'img'" [attr.tabindex]="canPick(s) ? 0 : null"
-                   [attr.aria-pressed]="canPick(s) ? spotChoice() === s.id : null" [attr.aria-label]="spotTitle(s)"
-                   (click)="pick(s)" (keydown.enter)="pick(s)" (keydown.space)="$event.preventDefault(); pick(s)">
-                  <title>{{ spotTitle(s) }}</title>
-                  <rect [attr.x]="-spotW / 2" [attr.y]="-spotH / 2" [attr.width]="spotW" [attr.height]="spotH" rx="3" />
-                  <text class="rs__spot-num" x="0" [attr.y]="s.who ? -3.5 : 0.5">@if (s.leader) {★ }{{ s.plaza }}</text>
-                  @if (s.who) { <text class="rs__spot-who" x="0" y="5.5">{{ short(s.who.alias) }}</text> }
-                </g>
-              }
-            </svg>
-            </div>
-            <p class="rs__map-help">
-              @if (chosen(); as c) {
-                <strong>Plaza {{ c.plaza }}</strong> · convoy {{ c.convoy }}@if (c.leader) { · líder }
-                · <a [href]="mapsLink(c)" target="_blank" rel="noopener">Cómo llegar <i appIcon="external"></i></a>
-                @if (d.me?.spot !== c.id) { · <strong>pulsa {{ d.me ? 'Guardar cambios' : 'Apuntarme' }}</strong> para quedártela }
-              } @else if (d.open) {
-                Toca una plaza libre. Las de ★ son de los líderes de convoy: las asigna un organizador.
-              } @else {
-                Las inscripciones están cerradas.
-              }
-            </p>
-            }
-          </section>
-        }
-
         <!-- Mi inscripción -->
         <section class="rs__me" aria-label="Mi inscripción">
           @if (d.me; as me) {
             <p class="rs__status">
               <i appIcon="circle-check"></i>
-              <span>@if (plazaOf(me.spot); as sp) {Tu plaza es la <strong>{{ sp.plaza }}</strong>, en el <strong>convoy {{ sp.convoy }}</strong>@if (me.leader) { y <strong>lo lideras tú</strong>}.} @else if (me.convoy) {Vas en el <strong>convoy {{ me.convoy }}</strong>@if (me.leader) { y <strong>lo lideras tú</strong>}.} @else {Estás apuntado.@if (layout()) { Elige tu plaza en el mapa.} @else { El organizador te dirá en qué convoy vas.}}</span>
+              <span>@if (plazaOf(me.spot); as sp) {Tu plaza es la <strong>{{ sp.plaza }}</strong>, en el <strong>convoy {{ sp.convoy }}</strong>@if (me.leader) { y <strong>lo lideras tú</strong>}.} @else if (me.convoy) {Vas en el <strong>convoy {{ me.convoy }}</strong>@if (me.leader) { y <strong>lo lideras tú</strong>}.} @else {Estás apuntado.}</span>
             </p>
+          }
+          @if ((d.open || d.me) && (requiresCar() || layout())) {
+            <p class="rs__text">La organización te comunicará tu plaza por escrito. La asignación puede cambiar.</p>
           }
           @if (d.open) {
             <div class="pass-form rs__form">
@@ -116,7 +60,7 @@
               </label>
               <div class="rs__actions">
                 <button class="btn btn--primary btn--sm" type="button" [disabled]="busy() || (requiresCar() && !selectedCar())" (click)="signup()">
-                  <i appIcon="flag-checkered"></i><span>{{ d.me ? 'Guardar cambios' : 'Apuntarme' }}@if (chosen(); as c) { · plaza {{ c.plaza }}}</span>
+                  <i appIcon="flag-checkered"></i><span>{{ d.me ? 'Guardar cambios' : 'Apuntarme' }}</span>
                 </button>
                 @if (d.me) { <button class="link-btn" type="button" [disabled]="busy()" (click)="unsignup()">Desapuntarme</button> }
               </div>
@@ -132,7 +76,9 @@
             <p class="eyebrow" id="rs-people">Quién va · {{ d.people.length }}</p>
             @if (d.organizer && d.people.length) {
               <div class="rs__tools">
-                <button class="btn btn--ghost btn--sm" type="button" [disabled]="busy()" (click)="autoFill()"><span>{{ layout() ? 'Dar plaza a quien no tiene' : 'Repartir de 5 en 5' }}</span></button>
+                @if (!layout()) {
+                  <button class="btn btn--ghost btn--sm" type="button" [disabled]="busy()" (click)="autoFill()"><span>Repartir de 5 en 5</span></button>
+                }
                 <button class="btn btn--ghost btn--sm" type="button" (click)="copyForWhatsapp()"><i appIcon="whatsapp"></i><span>Copiar para el grupo</span></button>
               </div>
             }
@@ -184,7 +130,7 @@
           }
           @if (d.organizer) {
             <p class="pass-card__note">
-              @if (layout()) { Cada uno elige su plaza; tú puedes cambiarla y asignar las de líder (★). } @else { Mete a cada uno en un convoy y marca al líder. }
+              @if (layout()) { Asigna las plazas manualmente. Las de líder llevan una estrella (★). } @else { Mete a cada uno en un convoy y marca al líder. }
               Al asignar le llega un aviso. Para validar la asistencia, usa «Validar asistencia».
             </p>
           }

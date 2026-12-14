@@ -2568,7 +2568,7 @@ as $$
    limit 1;
 $$;
 
--- Apuntarme (o cambiar coche, nota y plaza). p_spot: '' = sin plaza; null = no tocarla.
+-- Inscripción y cambios de coche o nota. Solo organizer_spot asigna plazas.
 drop function if exists public.route_signup(uuid, uuid, text, text);
 create or replace function public.route_signup(p_route uuid, p_car uuid default null, p_car_text text default null,
                                                p_note text default '', p_spot text default null)
@@ -2578,10 +2578,7 @@ declare
   v_user   uuid := auth.uid();
   v_new    boolean;
   v_old    public.route_signups;
-  v_layout int := (select layout_id from public.routes where id = p_route);
   v_requires_car boolean := (select kind = 'ruta' from public.routes where id = p_route);
-  v_spot   jsonb;
-  v_owner  text;
 begin
   if v_user is null then
     return json_build_object('ok', false, 'error', 'Entra con tu cuenta para apuntarte.');
@@ -2607,38 +2604,14 @@ begin
   end if;
   select * into v_old from public.route_signups where route_id = p_route and user_id = v_user;
   v_new := v_old.user_id is null;
-  if v_layout is not null and nullif(p_spot, '') is not null and p_spot is distinct from v_old.spot then
-    v_spot := public.route_spot(p_route, p_spot);
-    if v_spot is null then
-      return json_build_object('ok', false, 'error', 'Esa plaza no existe.');
-    end if;
-    if coalesce((v_spot ->> 'leader')::boolean, false) and not public.is_organizer() then
-      return json_build_object('ok', false, 'error', 'Las plazas de líder las asigna un organizador.');
-    end if;
-    select p.alias into v_owner from public.route_signups x join public.profiles p on p.id = x.user_id
-     where x.route_id = p_route and x.spot = p_spot and x.user_id <> v_user;
-    if v_owner is not null then
-      return json_build_object('ok', false, 'error', format('La plaza %s ya la tiene %s.', v_spot ->> 'plaza', v_owner));
-    end if;
+  -- Los clientes antiguos envían '' al guardar sin plaza. Nunca borrar la asignación.
+  if nullif(p_spot, '') is not null then
+    return json_build_object('ok', false, 'error', 'La organización asigna las plazas por escrito.');
   end if;
-  begin
-    insert into public.route_signups (route_id, user_id, car_id, car_text, note)
-    values (p_route, v_user, p_car, case when p_car is null then nullif(trim(coalesce(p_car_text, '')), '') end, trim(coalesce(p_note, '')))
-    on conflict (route_id, user_id) do update
-      set car_id = excluded.car_id, car_text = excluded.car_text, note = excluded.note;
-    -- La plaza decide el convoy (y si lidera)
-    if v_layout is not null and p_spot is not null then
-      if p_spot = '' then
-        update public.route_signups set spot = null, convoy = null, is_leader = false where route_id = p_route and user_id = v_user;
-      elsif p_spot is distinct from v_old.spot then
-        update public.route_signups
-           set spot = p_spot, convoy = v_spot ->> 'convoy', is_leader = coalesce((v_spot ->> 'leader')::boolean, false)
-         where route_id = p_route and user_id = v_user;
-      end if;
-    end if;
-  exception when unique_violation then
-    return json_build_object('ok', false, 'error', 'Alguien acaba de coger esa plaza. Elige otra.');
-  end;
+  insert into public.route_signups (route_id, user_id, car_id, car_text, note)
+  values (p_route, v_user, p_car, case when p_car is null then nullif(trim(coalesce(p_car_text, '')), '') end, trim(coalesce(p_note, '')))
+  on conflict (route_id, user_id) do update
+    set car_id = excluded.car_id, car_text = excluded.car_text, note = excluded.note;
   return json_build_object('ok', true, 'new', v_new,
     'count', (select count(*)::int from public.route_signups where route_id = p_route));
 end;

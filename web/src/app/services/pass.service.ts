@@ -130,8 +130,8 @@ export class PassService {
   }
 
   /** Apuntarme a una actividad (o cambiar coche y nota). */
-  async signupRoute(routeId: string, car: { id: string | null; text: string | null }, note: string, spot: string | null = null) {
-    const r = await this.call<{ new: boolean; count: number }>('route_signup', { p_route: routeId, p_car: car.id, p_car_text: car.text, p_note: note, p_spot: spot });
+  async signupRoute(routeId: string, car: { id: string | null; text: string | null }, note: string) {
+    const r = await this.call<{ new: boolean; count: number }>('route_signup', { p_route: routeId, p_car: car.id, p_car_text: car.text, p_note: note, p_spot: null });
     if (r.ok) await this.refreshSignups();
     return r;
   }

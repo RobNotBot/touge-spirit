@@ -32,7 +32,7 @@
             <label class="wide">Plazas de salida (punto de encuentro)<span class="select"><select name="layout_id">
               <option value="" [selected]="!a.layout_id">Sin plazas (el organizador arma los convoyes a mano)</option>
               @for (l of layouts(); track l.id) { <option [value]="l.id" [selected]="a.layout_id === l.id">{{ l.name }} · {{ l.spots.length }} plazas</option> }
-            </select></span><small>Con plazas, cada miembro elige la suya en el mapa al apuntarse y eso decide su convoy.</small></label>
+            </select></span><small>La organización asigna las plazas después de la inscripción.</small></label>
             <div class="adm__row wide">
               <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>{{ a.id ? 'Guardar cambios' : 'Crear actividad' }}</span></button>
               <button class="link-btn" type="button" (click)="editing.set(null)">Cancelar</button>

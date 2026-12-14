@@ -575,23 +575,17 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   ok(r.ok && acts.find((a) => a.id === RP).layout_id === salida.id && acts.find((a) => a.id === RP).xp === 100, 'la actividad guarda su punto de encuentro (y la lista del panel trae la XP)');
 
   r = await call(A, `public.route_signup($1, $2, null, '', '1-99')`, [RP, carA]);
+  ok(!r.ok && /organización/.test(r.error), 'el miembro no puede elegir una plaza libre');
+  r = await call(A, 'public.route_signup($1, $2)', [RP, carA]);
   let pp = await call(A, 'public.route_people($1)', [RP]);
-  ok(r.ok && pp.me.spot === '1-99' && pp.me.convoy === '1' && !pp.me.leader && pp.layout?.spots.length === 35, 'elegir plaza al apuntarse: la plaza decide el convoy');
-  r = await call(B, `public.route_signup($1, $2, null, '', '1-99')`, [RP, bCar.id]);
-  ok(!r.ok && /Ghosty/.test(r.error), 'una plaza ocupada no se puede coger (y dice quién la tiene)');
-  r = await call(B, `public.route_signup($1, $2, null, '', '1-101')`, [RP, bCar.id]);
-  ok(!r.ok && /líder/.test(r.error), 'las plazas de líder no las elige un miembro');
-  r = await call(B, `public.route_signup($1, $2, null, '', '9-999')`, [RP, bCar.id]);
-  ok(!r.ok && /no existe/.test(r.error), 'plaza que no existe rechazada');
-  r = await call(B, `public.route_signup($1, $2, null, '', '5-95')`, [RP, bCar.id]);
-  ok(r.ok, 'otra plaza libre, sí');
-  r = await call(B, `public.route_signup($1, $2, null, 'nota', null)`, [RP, bCar.id]);
-  pp = await call(B, 'public.route_people($1)', [RP]);
-  ok(r.ok && pp.me.spot === '5-95' && pp.me.convoy === '5', 'cambiar coche o nota no le quita la plaza');
-  r = await call(A, `public.route_signup($1, $2, null, '', '1-97')`, [RP, carA]);
+  ok(r.ok && !pp.me.spot && !pp.me.convoy, 'inscripción con coche sin plaza ni convoy');
+  r = await call(C, "public.organizer_spot($1, 'Ghosty', '1-97')", [RP]);
+  ok(r.ok, 'la organización asigna una plaza');
+  r = await call(A, "public.route_signup($1, $2, null, 'nota', '')", [RP, carA]);
   pp = await call(A, 'public.route_people($1)', [RP]);
-  ok(r.ok && pp.me.spot === '1-97', 'cambiarse de plaza');
-  ok((await call(B, `public.route_signup($1, $2, null, '', '1-99')`, [RP, bCar.id])).ok, 'la plaza que deja libre la puede coger otro');
+  ok(r.ok && pp.me.spot === '1-97', 'editar la nota conserva la plaza asignada');
+  r = await call(B, 'public.route_signup($1, $2)', [RP, bCar.id]);
+  ok(r.ok, 'segundo miembro inscrito sin plaza');
 
   ok(!(await call(A, `public.organizer_spot($1, 'Rob', '1-101')`, [RP])).ok, 'un miembro NO reparte plazas');
   r = await call(C, `public.organizer_spot($1, 'Rob', '1-101')`, [RP]);
