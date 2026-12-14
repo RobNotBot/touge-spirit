@@ -13,11 +13,17 @@
     <app-bell />
     <a class="btn btn--primary btn--sm nav__cta" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel"><span>Únete</span></a>
     <button class="nav-more" type="button" aria-label="Más opciones" popovertarget="account-menu">•••</button>
-    <nav #accountMenu id="account-menu" popover="auto" aria-label="Perfil y secciones">
-      <button type="button" aria-haspopup="dialog" (click)="ui.accountOpen.set(true)" popovertarget="account-menu" popovertargetaction="hide">Mi perfil</button>
-      @for (link of menuLinks; track link.href) {
-        <a [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null"
-           (click)="accountMenu.hidePopover()">{{ link.label }}</a>
+    <nav #accountMenu class="club-menu" id="account-menu" popover="auto" aria-label="Perfil y secciones">
+      <button class="club-profile" type="button" aria-haspopup="dialog" aria-label="Mi perfil" (click)="ui.accountOpen.set(true)" popovertarget="account-menu" popovertargetaction="hide">
+        <i appIcon="user"></i>
+        <span><small>Touge Spirit</small>Mi perfil</span>
+        <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>
+      </button>
+      @for (link of menuLinks; track link.href; let index = $index) {
+        <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null"
+           (click)="accountMenu.hidePopover()">
+          <i [appIcon]="link.icon"></i><span>{{ link.label }}</span>
+        </a>
       }
     </nav>
     <button
@@ -36,10 +42,16 @@
 
 <div class="mobile-menu" id="mobile-menu" [hidden]="!menuMounted()" [class.is-open]="menuVisible()">
   <span class="mobile-menu__kanji" aria-hidden="true">峠</span>
-  <nav aria-label="Menú móvil">
-    <button class="mobile-profile" #firstLink type="button" aria-haspopup="dialog" (click)="onEscape(); ui.accountOpen.set(true)">Mi perfil</button>
-    @for (link of menuLinks; track link.href) {
-      <a [href]="link.href">{{ link.label }}</a>
+  <nav class="club-menu" aria-label="Menú móvil">
+    <button  #firstLink class="club-profile" type="button" aria-haspopup="dialog" aria-label="Mi perfil" (click)="onEscape(); ui.accountOpen.set(true)">
+        <i appIcon="user"></i>
+        <span><small>Touge Spirit</small>Mi perfil</span>
+        <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>
+      </button>
+    @for (link of menuLinks; track link.href; let index = $index) {
+      <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null">
+          <i [appIcon]="link.icon"></i><span>{{ link.label }}</span>
+        </a>
     }
   </nav>
   <a class="btn btn--primary" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel" (click)="scroll.menuOpen.set(false)"><span>Únete a la comunidad</span></a>

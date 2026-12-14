@@ -2,21 +2,22 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect
 import { JOIN_LINK } from '../../config';
 import { ScrollService } from '../../services/scroll.service';
 import { UiService } from '../../services/ui.service';
+import { Icon } from '../icon/icon';
 import { Bell } from '../bell/bell';
 
 const LINKS = [
-  { href: '#garaje', label: 'El Garaje' },
-  { href: '#rutas', label: 'Rutas' },
-  { href: '#pase', label: 'Pase' },
-  { href: '#talleres', label: 'Talleres' },
-  { href: '#reglamento', label: 'Reglamento' },
-  { href: '#comunidad', label: 'Comunidad' },
+  { href: '#garaje', label: 'El Garaje', icon: 'car-side' as const },
+  { href: '#rutas', label: 'Rutas', icon: 'route' as const },
+  { href: '#pase', label: 'Pase', icon: 'crown' as const },
+  { href: '#talleres', label: 'Talleres', icon: 'wrench' as const },
+  { href: '#reglamento', label: 'Reglamento', icon: 'book' as const },
+  { href: '#comunidad', label: 'Comunidad', icon: 'comments' as const },
 ];
 
 /** Cabecera fija, barra de progreso y menú móvil. */
 @Component({
   selector: 'app-nav',
-  imports: [Bell],
+  imports: [Bell, Icon],
   templateUrl: './nav.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -30,8 +31,8 @@ export class Nav {
   protected readonly links = LINKS;
   protected readonly menuLinks = [
     ...LINKS,
-    { href: '#apoya', label: 'Apoya el proyecto' },
-    { href: '#nosotros', label: 'Nosotros' },
+    { href: '#apoya', label: 'Apoya el proyecto', icon: 'gift' as const },
+    { href: '#nosotros', label: 'Nosotros', icon: 'users' as const },
   ];
   protected readonly join = JOIN_LINK;
 
