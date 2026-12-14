@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { CONFIG } from '../../config';
 import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon, bannerForFrame } from '../../pass.config';
 import type { CarPhoto, PassLevel, PassRoute, RankRow, Reward, RewardType } from '../../services/pass-api';
@@ -31,7 +32,7 @@ const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-di
  */
 @Component({
   selector: 'app-pass',
-  imports: [RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
+  imports: [NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -60,6 +61,15 @@ export class Pass {
   protected readonly claimMsg = signal<Msg | null>(null);
   protected readonly rewardType = REWARD_TYPE;
   protected readonly tab = this.scroll.passTab;
+  protected readonly miniChoice = signal<number | null>(null);
+  protected readonly mini = computed(() => {
+    const levels = this.track();
+    return levels.find(l => l.level === this.miniChoice()) ?? levels.find(l => this.claimable(l))
+      ?? levels.find(l => l.level === this.myLevel() + 1) ?? levels.at(-1);
+  });
+  protected frameReward(l: PassLevel) {
+    return l.free?.type === 'marco' ? l.free : l.premium?.type === 'marco' ? l.premium : null;
+  }
   protected readonly bannerForFrame = bannerForFrame;
   /** Nivel elegido en la tira (null = el que toca: lo que puedo reclamar o el siguiente). */
   protected readonly selected = signal<number | null>(null);

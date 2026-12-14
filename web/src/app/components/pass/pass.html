@@ -1,3 +1,24 @@
+<ng-template #claimForm>
+    @if (claimMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+    @if (claimTarget(); as t) {
+      <div class="bp__claim">
+        <p><strong>«{{ t.name }}»</strong> necesita una foto: por ejemplo, de tu coche para hacer el sticker.</p>
+        @if (claimFile(); as f) {
+          @defer (on immediate) { <app-plate-tool [file]="f" (done)="onClaimPhoto($event)" (cancel)="claimFile.set(null)" /> }
+        } @else {
+          <label class="btn btn--primary btn--sm file-btn"><i appIcon="car-side"></i><span>Elegir foto</span><input type="file" accept="image/*" (change)="onClaimFile($event)"></label>
+          <button class="link-btn" type="button" (click)="claimTarget.set(null)">Cancelar</button>
+        }
+      </div>
+    }
+
+</ng-template>
+<ng-template #bannerCard let-level>
+  <div class="pass-banner" [attr.data-art]="bannerForFrame(level).key">
+    <strong>Banner · {{ bannerForFrame(level).label }}</strong>
+    <small>Incluido con el marco</small>
+  </div>
+</ng-template>
 <article id="perfil" tabindex="-1" [hidden]="!scroll.profilePage()" aria-labelledby="account-title">
   @if (scroll.profilePage()) {
     <div class="container driver-page">
@@ -36,6 +57,34 @@
               </form>
             } @else if (pass.profile(); as p) {
               <app-my-profile>
+                <section class="mini-pass">
+                  <header><h3>Pase de batalla</h3><a href="#pase">Ver pase <i appIcon="arrow-right"></i></a></header>
+                  @if (mini(); as l) {
+                    <div class="mini-nav">
+                      <button type="button" aria-label="Nivel anterior" [disabled]="l.level <= 1" (click)="miniChoice.set(l.level - 1)"><i appIcon="chevron-left"></i></button>
+                      <select aria-label="Nivel del pase" (change)="miniChoice.set(+$any($event.target).value)">
+                        @for (step of track(); track step.level) {
+                          <option [value]="step.level" [selected]="step.level === l.level">Nivel {{ step.level }} · {{ claimable(step) ? 'Reclamar' : step.cum + ' XP' }}</option>
+                        }
+                      </select>
+                      <button type="button" aria-label="Nivel siguiente" [disabled]="l.level >= track().length" (click)="miniChoice.set(l.level + 1)"><i appIcon="chevron-right"></i></button>
+                    </div>
+                    @for (rw of [l.free,l.premium]; track $index) {
+                      @if (rw) {
+                        <div class="mini-row">
+                          <i [appIcon]="iconOf(rw)"></i>
+                          <div><small>{{ $index ? 'Premium' : 'Gratis' }}</small><strong>{{ display(rw.name) }}</strong></div>
+                          @if ($index && !p.premium) { <span>Premium</span> }
+                          @else if (rw.state === 'available') {
+                            <button type="button" class="rw__claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:l.level,track:$index === 1 ? 'premium' : 'free'},rw.name,rw.photo)">Reclamar</button>
+                          } @else { <span>{{ rw.state === 'done' ? 'Reclamada' : rw.state === 'pending' ? 'Pendiente' : 'Bloqueada' }}</span> }
+                        </div>
+                      }
+                    }
+                    @if (frameReward(l)) { <ng-container *ngTemplateOutlet="bannerCard; context: {$implicit:l.level}" /> }
+                    <ng-container *ngTemplateOutlet="claimForm" />
+                  }
+                </section>
               <div class="me__actions">
                 <button class="btn btn--primary" type="button" (click)="qrOpen.set(true)"><i appIcon="ticket"></i><span>Mi QR de asistencia</span></button>
                 <button class="btn btn--ghost btn--sm" type="button" (click)="account.show()"><i appIcon="car-side"></i><span>Mi garaje ({{ pass.myCars().length }})</span></button>
@@ -178,19 +227,7 @@
       <button type="button" role="tab" [attr.aria-selected]="tab() === 'recompensas'" (click)="tab.set('recompensas')"><i appIcon="gift"></i><span>Recompensas</span></button>
     </div>
 
-    @if (claimMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
-    @if (claimTarget(); as t) {
-      <div class="bp__claim">
-        <p><strong>«{{ t.name }}»</strong> necesita una foto: por ejemplo, de tu coche para hacer el sticker.</p>
-        @if (claimFile(); as f) {
-          @defer (on immediate) { <app-plate-tool [file]="f" (done)="onClaimPhoto($event)" (cancel)="claimFile.set(null)" /> }
-        } @else {
-          <label class="btn btn--primary btn--sm file-btn"><i appIcon="car-side"></i><span>Elegir foto</span><input type="file" accept="image/*" (change)="onClaimFile($event)"></label>
-          <button class="link-btn" type="button" (click)="claimTarget.set(null)">Cancelar</button>
-        }
-      </div>
-    }
-
+    @if (!scroll.profilePage()) { <ng-container *ngTemplateOutlet="claimForm" /> }
     @switch (tab()) {
       @case ('pase') {
         <div role="tabpanel" aria-label="Pase de temporada">
@@ -225,11 +262,12 @@
                             [class.is-milestone]="!l.overpass && l.level % 5 === 0" [class.is-final]="l.level === mainLevels()"
                             [class.is-overpass]="l.overpass" [class.is-reached]="myLevel() >= l.level" [class.is-current]="!!pass.profile() && myLevel() === l.level"
                             [class.is-claimable]="claimable(l)" (click)="selected.set(l.level)"
-                            [attr.aria-label]="'Nivel ' + l.level + ': ' + headline(l)?.name">
+                            [attr.aria-label]="'Nivel ' + l.level + ': ' + headline(l)?.name + (frameReward(l) ? ' + Banner ' + bannerForFrame(l.level).label : '')">
                       <span class="bp-tile__num">@if (!l.overpass && l.level % 5 === 0) { <i appIcon="crown"></i> }{{ l.level }}</span>
                       <span class="bp-tile__img" [style.background]="headline(l)?.image?.color">
                         @if (headline(l)?.image; as im) { <img [src]="pass.photoUrl(im.src, 640)" alt="" loading="lazy"> }
                         @else { <i [appIcon]="iconOf(headline(l))"></i> }
+                        @if (frameReward(l)) { <span class="banner-strip" [attr.data-art]="bannerForFrame(l.level).key">+ Banner</span> }
                         <span class="bp-tile__state" aria-hidden="true">{{ tileState(l) }}</span>
                       </span>
                       <span class="bp-tile__label">{{ l.overpass ? 'Título' : l.level === mainLevels() ? 'Final' : l.premium ? 'Premium' : 'Free' }}</span>
@@ -254,6 +292,7 @@
                 </p>
                 <h3 class="bp-detail__name">{{ display(headline(l)?.name) }}</h3>
                 <p class="bp-detail__sub">Se consigue con <strong>{{ l.cum }} XP</strong> en total@if (pass.profile(); as p) { · llevas {{ p.xp }} XP }</p>
+                @if (frameReward(l)) { <ng-container *ngTemplateOutlet="bannerCard; context: {$implicit:l.level}" /> }
                 <ul class="bp-detail__rewards">
                   @for (rw of [l.free, l.premium]; track $index) {
                     @if (rw) {
@@ -374,7 +413,7 @@
                                    (claim)="claim('nivel', { level: l.level, track: 'premium' }, l.premium!.name, l.premium!.photo)" />
                 }
                 @if (l.free?.type === 'marco' || l.premium?.type === 'marco') {
-                  <small class="pass-extra">+ Banner «{{ bannerForFrame(l.level).label }}» con el marco</small>
+                  <ng-container *ngTemplateOutlet="bannerCard; context: {$implicit:l.level}" />
                 }
               </li>
             }

@@ -17,7 +17,9 @@
       <div>
         <h2>{{ me.alias }}</h2>
         <div class="me__badges">
-          @if (me.title) { <span class="me__title">{{ me.title }}</span> }
+          @for (t of equipped(); track t) {
+            <span class="pilot-tag" [class.skill-tag]="isDriving(t)"><i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }}</span>
+          }
           @if (badge(); as b) { <span class="featured-badge"><i appIcon="medal"></i> {{ b.name }}</span> }
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
           @else if (me.is_organizer) { <span class="tag tag--role">Organizador</span> }
@@ -98,15 +100,16 @@
           </div>
           <p class="acct__hint">Reclama el marco de cada nivel en el <a href="#pase">pase de batalla</a> para desbloquear su banner.</p>
         }
-        <h4>Título</h4>
-        @if (me.inventory.titles.length) {
-          <label class="prof__title-pick">
-            <span class="select"><select aria-label="Título del perfil" (change)="onTitle($event)" [disabled]="busy()">
-              <option value="" [selected]="!me.title">Sin título</option>
-              @for (t of me.inventory.titles; track t) { <option [value]="t" [selected]="t === me.title">{{ t }}</option> }
-            </select></span>
-          </label>
-        } @else { <p class="acct__hint">Los títulos que reclames en el pase aparecerán aquí para elegir cuál se muestra.</p> }
+        <h4>Títulos · {{ equipped().length }}/5</h4>
+        <p class="acct__hint">Pulsa para poner o quitar un título. Solo puedes llevar un nivel de pilotaje. El primero es tu título principal.</p>
+        <div class="pilot-titles">
+          @for (t of me.inventory.titles; track t) {
+            <button type="button" class="pilot-tag" [class.skill-tag]="isDriving(t)" [disabled]="busy()" [attr.aria-pressed]="equipped().includes(t)" (click)="toggleTitle(t)">
+              <i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }}
+              @if (equipped().includes(t)) { <i appIcon="circle-check"></i> }
+            </button>
+          } @empty { <p class="acct__hint">Reclama tu primer título en el pase.</p> }
+        </div>
         <h4>Marco de perfil</h4>
           <ul class="prof__frames">
             <li><button type="button" [disabled]="busy()" [class.is-on]="!me.frame" [attr.aria-pressed]="!me.frame" (click)="setFrame(null)"><app-avatar [photo]="me.avatar" [alias]="me.alias" />Sin marco</button></li>
@@ -130,6 +133,32 @@
         <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="toggleEdit(); topCard.scrollIntoView({block:'start'})"><span>Listo</span></button>
       </section>
       } @else {
+      <ng-content select=".mini-pass" />
+      <section class="driver-garage">
+        <h3>Mi garaje</h3>
+        @if (car(); as c) {
+          @if (pass.myCars().length > 1) {
+            <div class="pilot-titles">
+              @for (vehicle of pass.myCars(); track vehicle.id; let idx = $index) {
+                <button class="pilot-tag" type="button" [attr.aria-pressed]="vehicle.id === c.id" (click)="carIndex.set(idx)">{{ vehicle.model }}</button>
+              }
+            </div>
+          }
+          <div class="driver-vehicle">
+            <div class="driver-photo">
+              @if (c.photos[0]; as ph) { <img [src]="pass.photoUrl(ph.src,1400)" [alt]="c.brand + ' ' + c.model"> }
+              @else { <i appIcon="car-side"></i> }
+            </div>
+            <div class="driver-spec">
+              <h4>{{ c.brand }} {{ c.model }}</h4>
+              <small>{{ c.year }} @if (c.cv) { · {{ c.cv }} CV }</small>
+              @if (c.engine) { <p>{{ c.engine }}</p> }
+              <strong>Modificaciones</strong>
+              <ul>@for (mod of mods(); track $index) { <li>{{ mod }}</li> } @empty { <li>De serie</li> }</ul>
+            </div>
+          </div>
+        } @else { <p class="acct__hint">Añade o reclama un coche desde «Mi garaje» para verlo aquí.</p> }
+      </section>
       <section aria-labelledby="prof-history">
         <p class="cm__section-title" id="prof-history">Historial de asistencias</p>
         @if (me.history.length) {

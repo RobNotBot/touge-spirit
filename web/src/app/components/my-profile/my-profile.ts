@@ -125,10 +125,37 @@ export class MyProfile {
     }
   }
 
-  protected onTitle(e: Event) {
-    const v = (e.target as HTMLSelectElement).value;
-    void this.save({ title: v || null }, 'Título cambiado.');
+  protected isDriving(t: string) {
+    return /^(novat[oa]|copiloto|principiante|aprendiz|intermedi[oa]|avanzad[oa]|experto|profesional|piloto|maestro|as de temporada|nivel de pilotaje)\b/i.test(t.trim());
   }
+  protected readonly equipped = computed(() => {
+    const me = this.p();
+    if (!me) return [];
+    const owned = me.inventory.titles;
+    const valid: string[] = [];
+    for (const t of this.pass.titles() ?? (me.title ? [me.title] : [])) {
+      if (!owned.includes(t) || valid.includes(t) || (this.isDriving(t) && valid.some(v => this.isDriving(v)))) continue;
+      valid.push(t);
+    }
+    return valid.slice(0,5);
+  });
+  protected async toggleTitle(t: string) {
+    const old = this.equipped();
+    const next = [...old];
+    const index = old.indexOf(t);
+    const driving = this.isDriving(t) ? old.findIndex(v => this.isDriving(v)) : -1;
+    if (index >= 0) next.splice(index, 1);
+    else if (driving >= 0) next[driving] = t;
+    else if (old.length < 5) next.push(t);
+    else return this.msg.set({ok:false, text:'Quita un título antes de añadir otro.'});
+    this.busy.set(true);
+    const ok = await this.pass.saveTitles(next);
+    this.busy.set(false);
+    this.msg.set({ok, text: ok ? 'Títulos actualizados.' : 'No se pudieron guardar todos los cambios.'});
+  }
+  protected readonly carIndex = signal(0);
+  protected readonly car = computed(() => this.pass.myCars()[this.carIndex()] ?? this.pass.myCars()[0]);
+  protected readonly mods = computed(() => (this.car()?.mods ?? '').split(/\r?\n/).map(v => v.trim()).filter(Boolean));
 
   protected setFrame(key: string | null) {
     void this.save({ frame: key }, key ? 'Marco puesto.' : 'Marco quitado.');

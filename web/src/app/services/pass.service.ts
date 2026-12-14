@@ -25,6 +25,21 @@ export class PassService {
   readonly demo = signal(false);
   readonly userId = signal<string | null>(null);
   /** Mi perfil completo (nivel, misiones, recompensas…), o null sin sesión. */
+  readonly titles = signal<string[] | null>(null);
+  async saveTitles(titles: string[]) {
+    const id = this.userId();
+    if (!id || !this.api || titles.length > 5 || titles.some(t => !this.profile()?.inventory.titles.includes(t))) return false;
+    try {
+      await this.api.writeTitles(titles);
+      if (id !== this.userId()) return false;
+      this.titles.set(titles);
+      if (titles[0] && titles[0] !== this.profile()?.title) {
+        const error = await this.setProfile({ title: titles[0] });
+        if (error) return false;
+      }
+      return true;
+    } catch { return false; }
+  }
   readonly badge = signal<string | null>(null);
   async setBadge(key: string | null) {
     const id = this.userId();
@@ -138,8 +153,9 @@ export class PassService {
   private async refreshUser() {
     if (!this.api) return;
     const id = this.userId();
-    const [profile, banner, badge] = id ? await Promise.all([this.api.myProfile(), this.api.readBanner().catch(() => null), this.api.readBadge().catch(() => null)]) : [null, null, null];
+    const [profile, banner, badge, titles] = id ? await Promise.all([this.api.myProfile(), this.api.readBanner().catch(() => null), this.api.readBadge().catch(() => null), this.api.readTitles().catch(() => null)]) : [null, null, null, null];
     if (id === this.userId()) {
+      this.titles.set(titles);
       this.badge.set(badge);
       this.banner.set(banner);
       this.profile.set(profile);
