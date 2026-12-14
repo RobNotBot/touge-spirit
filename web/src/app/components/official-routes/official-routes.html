@@ -52,14 +52,28 @@
               @else if (state() === 'error') {
                 No se pudo cargar la lista. <button type="button" (click)="retry.set(retry() + 1)">Reintentar</button>
               } @else if (roster().length) {
-                <strong>{{ partial() ? 'Lista parcial' : 'Asistencias validadas' }} · {{ roster().length }}</strong>
-                <dl>
+                <div class="lineup-head">
+                  <strong>{{ partial() ? 'Lista parcial' : 'Asistentes' }} <b>{{ roster().length }}</b></strong>
+                  @if (left() || right()) {
+                    <nav [attr.aria-label]="'Desplazar asistentes de ' + r.title">
+                      <button type="button" aria-label="Asistentes anteriores" [disabled]="!left()" (click)="step(lineup,-1)"><i appIcon="chevron-left"></i></button>
+                      <button type="button" aria-label="Asistentes siguientes" [disabled]="!right()" (click)="step(lineup,1)"><i appIcon="chevron-right"></i></button>
+                    </nav>
+                  }
+                </div>
+                <dl #lineup class="lineup" tabindex="0" [attr.aria-label]="'Asistentes de ' + r.title"
+                  (scroll)="measure(lineup)" (pointerdown)="grab($event,lineup)" (pointermove)="move($event,lineup)"
+                  (lostpointercapture)="release(lineup)" (pointercancel)="release(lineup)"
+                  (keydown.arrowleft)="step(lineup,-1); $event.preventDefault()"
+                  (keydown.arrowright)="step(lineup,1); $event.preventDefault()">
                   @for (person of roster(); track person.alias) {
-                    <div><dt>{{ person.alias }}</dt><dd>{{ person.car || 'Coche no registrado' }}</dd></div>
+                    <div>
+                      <dt><span aria-hidden="true">#{{ $index < 9 ? '0' : '' }}{{ $index + 1 }}</span>{{ person.alias }}</dt>
+                      <dd>{{ person.car || 'Sin coche indicado' }}</dd>
+                    </div>
                   }
                 </dl>
-                <small>@if (partial()) { Faltan las asistencias sin inscripción previa. }
-                  Solo se muestra el coche indicado al apuntarse a la ruta.</small>
+                @if (partial()) { <small>Faltan las asistencias sin inscripción previa.</small> }
               } @else if (partial()) { La lista completa aún no está disponible. }
               @else { No hay asistencias visibles para esta ruta. }
             }
