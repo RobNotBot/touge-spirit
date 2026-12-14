@@ -4,7 +4,6 @@ import { ScrollService } from '../../services/scroll.service';
 import { Bell } from '../bell/bell';
 
 const LINKS = [
-  { href: '#evento', label: 'Evento' },
   { href: '#garaje', label: 'El Garaje' },
   { href: '#rutas', label: 'Rutas' },
   { href: '#pase', label: 'Pase' },

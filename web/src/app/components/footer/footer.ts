@@ -16,7 +16,6 @@ import { Icon } from '../icon/icon';
         </div>
         <nav class="footer__nav" aria-label="Pie de página">
           <p class="footer__label">Explora</p>
-          <a href="#evento">Próximo evento</a>
           <a href="#garaje">The Garage</a>
           <a href="#rutas">Rutas</a>
           <a href="#pase">Pase de temporada</a>

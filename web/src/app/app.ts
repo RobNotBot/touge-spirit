@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { About } from './components/about/about';
 import { CarModal } from './components/car-modal/car-modal';
 import { Community } from './components/community/community';
-import { EventSection } from './components/event/event';
 import { Footer } from './components/footer/footer';
 import { Garage } from './components/garage/garage';
 import { Hero } from './components/hero/hero';
@@ -21,14 +20,13 @@ import { UiService } from './services/ui.service';
 /** Página única de Touge Spirit: cada sección es un componente. */
 @Component({
   selector: 'app-root',
-  imports: [Nav, Hero, EventSection, About, Garage, RoutesSection, Pass, Support, Talleres, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
+  imports: [Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
     <app-nav />
     <main id="main">
       <app-hero />
-      <app-event />
       <app-garage ngSkipHydration />
       <app-routes-section />
       <app-pass ngSkipHydration />
