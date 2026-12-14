@@ -14,7 +14,7 @@
     <a class="btn btn--primary btn--sm nav__cta" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel"><span>Únete</span></a>
     <button class="nav-more" type="button" aria-label="Más opciones" popovertarget="account-menu">•••</button>
     <nav #accountMenu class="club-menu" id="account-menu" popover="auto" aria-label="Perfil y secciones">
-      <button class="club-profile" type="button" aria-haspopup="dialog" aria-label="Mi perfil" (click)="ui.accountOpen.set(true)" popovertarget="account-menu" popovertargetaction="hide">
+      <button class="club-profile" type="button" aria-label="Mi perfil" (click)="scroll.goTo('#perfil')" popovertarget="account-menu" popovertargetaction="hide">
         <i appIcon="user"></i>
         <span><small>Touge Spirit</small>Mi perfil</span>
         <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>
@@ -43,7 +43,7 @@
 <div class="mobile-menu" id="mobile-menu" [hidden]="!menuMounted()" [class.is-open]="menuVisible()">
   <span class="mobile-menu__kanji" aria-hidden="true">峠</span>
   <nav class="club-menu" aria-label="Menú móvil">
-    <button  #firstLink class="club-profile" type="button" aria-haspopup="dialog" aria-label="Mi perfil" (click)="onEscape(); ui.accountOpen.set(true)">
+    <button  #firstLink class="club-profile" type="button" aria-label="Mi perfil" (click)="onEscape(); scroll.goTo('#perfil')">
         <i appIcon="user"></i>
         <span><small>Touge Spirit</small>Mi perfil</span>
         <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>

@@ -1,4 +1,114 @@
-<section class="section pass pass--xmas" id="pase" aria-labelledby="pass-title">
+<article id="perfil" tabindex="-1" [hidden]="!scroll.profilePage()" aria-labelledby="account-title">
+  @if (scroll.profilePage()) {
+    <div class="container driver-page">
+      <header class="driver-head">
+        <a [href]="scroll.returnHash()"><i appIcon="arrow-left"></i> Volver</a>
+        <h1 id="account-title">Mi perfil</h1>
+      </header>
+      <div [class.driver-login]="!pass.profile() || pass.recovering()">
+        @switch (pass.status()) {
+          @case ('closed') {
+            <p class="eyebrow" id="pass-card-title">Tu pase</p>
+            <h3 class="pass-card__title">El pase abre pronto</h3>
+            <p class="pass-card__text">Estamos preparando las cuentas. Avisaremos por el grupo cuando puedas crear tu cuenta y empezar a subir niveles.</p>
+            @if (whatsapp) {
+              <a class="btn btn--primary btn--sm" [href]="whatsapp" target="_blank" rel="noopener"><i appIcon="whatsapp"></i><span>Únete al grupo</span></a>
+            }
+          }
+          @case ('loading') {
+            <p class="eyebrow" id="pass-card-title">Tu pase</p>
+            <p class="pass-card__text" role="status">Cargando el pase…</p>
+          }
+          @case ('error') {
+            <p class="eyebrow" id="pass-card-title">Tu pase</p>
+            <h3 class="pass-card__title">No hemos podido cargar el pase</h3>
+            <p class="pass-card__text">Revisa tu conexión y recarga la página. Si sigue fallando, avisa a un administrador.</p>
+          }
+          @case ('ready') {
+            @if (pass.demo()) { <p class="pass-card__demo">Modo demo · base de datos de prueba en tu navegador · la primera cuenta que crees es admin</p> }
+
+            @if (pass.recovering()) {
+              <p class="eyebrow" id="pass-card-title">Tu pase</p>
+              <h3 class="pass-card__title">Nueva contraseña</h3>
+              <form class="pass-form" (submit)="onNewPassword($event)">
+                <label>Contraseña nueva<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Guardar</span></button>
+              </form>
+            } @else if (pass.profile(); as p) {
+              <app-my-profile>
+              <div class="me__actions">
+                <button class="btn btn--primary" type="button" (click)="qrOpen.set(true)"><i appIcon="ticket"></i><span>Mi QR de asistencia</span></button>
+                <button class="btn btn--ghost btn--sm" type="button" (click)="account.show()"><i appIcon="car-side"></i><span>Mi garaje ({{ pass.myCars().length }})</span></button>
+                @if (pass.isOrganizer()) {
+                  <button class="btn btn--ghost btn--sm" type="button" (click)="attOpen.set(true)"><i appIcon="flag-checkered"></i><span>Validar asistencia</span></button>
+                }
+                @if (pass.isAdmin()) {
+                  <button class="btn btn--ghost btn--sm" type="button" (click)="adminOpen.set(true)"><i appIcon="gears"></i><span>Panel de admin</span></button>
+                }
+              </div>
+              <!-- Se descargan solo al abrirlos -->
+              @defer (when qrOpen()) { <app-checkin-qr [open]="qrOpen()" (closed)="qrOpen.set(false)" /> }
+              @defer (when attOpen()) { <app-attendance [open]="attOpen()" (closed)="attOpen.set(false)" /> }
+              @defer (when adminOpen()) { <app-admin-panel [open]="adminOpen()" (closed)="adminOpen.set(false)" /> }
+              @if (checkMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+
+              <div class="me__foot">
+                <label class="switch">
+                  <input type="checkbox" [checked]="p.is_public" (change)="onTogglePublic($event)">
+                  <span>Aparecer en el ranking</span>
+                </label>
+                <button class="link-btn" type="button" (click)="onSignOut()" [disabled]="busy()"><i appIcon="logout"></i> Salir</button>
+              </div>
+              </app-my-profile>
+            } @else if (pass.userId()) {
+              <p class="pass-card__text" role="status">Cargando tu perfil…</p>
+            } @else {
+              <p class="eyebrow" id="pass-card-title">Tu pase</p>
+              <div class="auth-tabs" role="group" aria-label="Acceso">
+                <button type="button" [attr.aria-pressed]="mode() === 'signin'" (click)="setMode('signin')">Entrar</button>
+                <button type="button" [attr.aria-pressed]="mode() === 'signup'" (click)="setMode('signup')">Crear cuenta</button>
+              </div>
+
+              @switch (mode()) {
+                @case ('signin') {
+                  <form class="pass-form" (submit)="onSignIn($event)">
+                    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+                    <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Entrar</span></button>
+                    <button class="link-btn" type="button" (click)="setMode('reset')">He olvidado la contraseña</button>
+                  </form>
+                }
+                @case ('signup') {
+                  <form class="pass-form" (submit)="onSignUp($event)">
+                    <label>Apodo <small>(sale en el ranking)</small><input name="alias" type="text" autocomplete="nickname" minlength="3" maxlength="24" required></label>
+                    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+                    <label>Contraseña <small>(mínimo 8 caracteres)</small><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+                    <label class="switch pass-consent">
+                      <input name="consent" type="checkbox" required>
+                      <span>Tengo 14 años o más y he leído la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span>
+                    </label>
+                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Crear cuenta</span></button>
+                    <p class="pass-card__note">Tu email solo se usa para tu cuenta del club y nunca se publica. En la web sale tu apodo y la foto de tu coche, y puedes ocultarte del ranking cuando quieras. Para borrar tu cuenta y tus datos, escribe al contacto de la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</p>
+                  </form>
+                }
+                @case ('reset') {
+                  <form class="pass-form" (submit)="onReset($event)">
+                    <label>Email de tu cuenta<input name="email" type="email" autocomplete="email" required></label>
+                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Enviar enlace</span></button>
+                    <button class="link-btn" type="button" (click)="setMode('signin')">Volver</button>
+                  </form>
+                }
+              }
+            }
+            @if (authMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
+          }
+        }
+
+      </div>
+    </div>
+  }
+</article>
+<section [hidden]="scroll.profilePage()" class="section pass pass--xmas" id="pase" aria-labelledby="pass-title">
   <div class="pass__snow" aria-hidden="true"></div>
   <div class="container">
     <!-- Cabecera: coches del club, temporada y tiempo restante -->
@@ -47,149 +157,11 @@
       }
     </header>
 
-    <dialog #accountDialog class="acct account-dialog" aria-labelledby="account-title" (close)="ui.accountOpen.set(false)">
-      <div class="pass-card">
-        <header class="account-head">
-          <h2 class="pass-card__title" id="account-title">Mi perfil</h2>
-          <button type="button" class="icon-btn" aria-label="Cerrar perfil" (click)="accountDialog.close()"><i appIcon="xmark"></i></button>
-        </header>
-        @switch (pass.status()) {
-          @case ('closed') {
-            <p class="eyebrow" id="pass-card-title">Tu pase</p>
-            <h3 class="pass-card__title">El pase abre pronto</h3>
-            <p class="pass-card__text">Estamos preparando las cuentas. Avisaremos por el grupo cuando puedas crear tu cuenta y empezar a subir niveles.</p>
-            @if (whatsapp) {
-              <a class="btn btn--primary btn--sm" [href]="whatsapp" target="_blank" rel="noopener"><i appIcon="whatsapp"></i><span>Únete al grupo</span></a>
-            }
-          }
-          @case ('loading') {
-            <p class="eyebrow" id="pass-card-title">Tu pase</p>
-            <p class="pass-card__text" role="status">Cargando el pase…</p>
-          }
-          @case ('error') {
-            <p class="eyebrow" id="pass-card-title">Tu pase</p>
-            <h3 class="pass-card__title">No hemos podido cargar el pase</h3>
-            <p class="pass-card__text">Revisa tu conexión y recarga la página. Si sigue fallando, avisa a un administrador.</p>
-          }
-          @case ('ready') {
-            @if (pass.demo()) { <p class="pass-card__demo">Modo demo · base de datos de prueba en tu navegador · la primera cuenta que crees es admin</p> }
 
-            @if (pass.recovering()) {
-              <p class="eyebrow" id="pass-card-title">Tu pase</p>
-              <h3 class="pass-card__title">Nueva contraseña</h3>
-              <form class="pass-form" (submit)="onNewPassword($event)">
-                <label>Contraseña nueva<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-                <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Guardar</span></button>
-              </form>
-            } @else if (pass.profile(); as p) {
-              <div class="me">
-                <p class="eyebrow" id="pass-card-title">Tu pase · {{ season().name }}</p>
-                <div class="me__id">
-                  <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="lg" />
-                  <div>
-                    <h3 class="pass-card__title">{{ p.alias }}</h3>
-                    <p class="me__badges">
-                      @if (p.title) { <span class="me__title">{{ p.title }}</span> }
-                      @if (p.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
-                      @if (p.supporter.rank; as sr) { <span class="badge-supporter" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
-                      @if (p.is_admin) { <span class="tag tag--role">Admin</span> } @else if (p.is_organizer) { <span class="tag tag--role">Organizador</span> }
-                    </p>
-                  </div>
-                </div>
-                <div class="me__stats">
-                  <div><strong>{{ p.level }}<small>/{{ season().levels }}</small></strong><span>nivel</span></div>
-                  <div><strong>{{ p.xp }}</strong><span>XP</span></div>
-                  <div><strong>{{ myRank() ? '#' + myRank() : '—' }}</strong><span>ranking</span></div>
-                </div>
-                <div class="me__progress">
-                  <div class="xpbar" role="progressbar" [attr.aria-valuenow]="pass.level().progress" aria-valuemin="0" aria-valuemax="100"
-                       [attr.aria-label]="'Experiencia hacia el nivel ' + (p.level + 1)">
-                    <span [style.--w]="pass.level().progress + '%'"></span>
-                  </div>
-                  <p>
-                    @if (p.season_over) { La temporada ha terminado: ya no se suma experiencia, pero puedes reclamar lo que hayas alcanzado. }
-                    @else if (pass.level().nextAt) {
-                      <strong>{{ p.xp - pass.level().start }}/{{ pass.level().nextAt! - pass.level().start }} XP</strong> · te faltan <strong>{{ pass.level().missing }} XP</strong> para el nivel {{ p.level + 1 }}
-                      @if (p.level + 1 > mainLevels()) { (sobrepase) }
-                    } @else { ¡Has completado el pase y el sobrepase! }
-                  </p>
-                </div>
-              </div>
-
-              <div class="me__actions">
-                <button class="btn btn--primary" type="button" (click)="qrOpen.set(true)"><i appIcon="ticket"></i><span>Mi QR de asistencia</span></button>
-                <button class="btn btn--ghost btn--sm" type="button" (click)="profileOpen.set(true)"><i appIcon="user"></i><span>Editar perfil</span></button>
-                <button class="btn btn--ghost btn--sm" type="button" (click)="account.show()"><i appIcon="car-side"></i><span>Mi garaje ({{ pass.myCars().length }})</span></button>
-                @if (pass.isOrganizer()) {
-                  <button class="btn btn--ghost btn--sm" type="button" (click)="attOpen.set(true)"><i appIcon="flag-checkered"></i><span>Validar asistencia</span></button>
-                }
-                @if (pass.isAdmin()) {
-                  <button class="btn btn--ghost btn--sm" type="button" (click)="adminOpen.set(true)"><i appIcon="gears"></i><span>Panel de admin</span></button>
-                }
-              </div>
-              <!-- Se descargan solo al abrirlos -->
-              @defer (when qrOpen()) { <app-checkin-qr [open]="qrOpen()" (closed)="qrOpen.set(false)" /> }
-              @defer (when attOpen()) { <app-attendance [open]="attOpen()" (closed)="attOpen.set(false)" /> }
-              @defer (when profileOpen()) { <app-my-profile [open]="profileOpen()" (closed)="profileOpen.set(false)" /> }
-              @defer (when adminOpen()) { <app-admin-panel [open]="adminOpen()" (closed)="adminOpen.set(false)" /> }
-              @if (checkMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
-
-              <div class="me__foot">
-                <label class="switch">
-                  <input type="checkbox" [checked]="p.is_public" (change)="onTogglePublic($event)">
-                  <span>Aparecer en el ranking</span>
-                </label>
-                <button class="link-btn" type="button" (click)="onSignOut()" [disabled]="busy()"><i appIcon="logout"></i> Salir</button>
-              </div>
-            } @else if (pass.userId()) {
-              <p class="pass-card__text" role="status">Cargando tu perfil…</p>
-            } @else {
-              <p class="eyebrow" id="pass-card-title">Tu pase</p>
-              <div class="auth-tabs" role="group" aria-label="Acceso">
-                <button type="button" [attr.aria-pressed]="mode() === 'signin'" (click)="setMode('signin')">Entrar</button>
-                <button type="button" [attr.aria-pressed]="mode() === 'signup'" (click)="setMode('signup')">Crear cuenta</button>
-              </div>
-
-              @switch (mode()) {
-                @case ('signin') {
-                  <form class="pass-form" (submit)="onSignIn($event)">
-                    <label>Email<input name="email" type="email" autocomplete="email" required></label>
-                    <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
-                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Entrar</span></button>
-                    <button class="link-btn" type="button" (click)="setMode('reset')">He olvidado la contraseña</button>
-                  </form>
-                }
-                @case ('signup') {
-                  <form class="pass-form" (submit)="onSignUp($event)">
-                    <label>Apodo <small>(sale en el ranking)</small><input name="alias" type="text" autocomplete="nickname" minlength="3" maxlength="24" required></label>
-                    <label>Email<input name="email" type="email" autocomplete="email" required></label>
-                    <label>Contraseña <small>(mínimo 8 caracteres)</small><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-                    <label class="switch pass-consent">
-                      <input name="consent" type="checkbox" required>
-                      <span>Tengo 14 años o más y he leído la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</span>
-                    </label>
-                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Crear cuenta</span></button>
-                    <p class="pass-card__note">Tu email solo se usa para tu cuenta del club y nunca se publica. En la web sale tu apodo y la foto de tu coche, y puedes ocultarte del ranking cuando quieras. Para borrar tu cuenta y tus datos, escribe al contacto de la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</p>
-                  </form>
-                }
-                @case ('reset') {
-                  <form class="pass-form" (submit)="onReset($event)">
-                    <label>Email de tu cuenta<input name="email" type="email" autocomplete="email" required></label>
-                    <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Enviar enlace</span></button>
-                    <button class="link-btn" type="button" (click)="setMode('signin')">Volver</button>
-                  </form>
-                }
-              }
-            }
-            @if (authMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
-          }
-        }
-      </div>
-    </dialog>
 
     <div class="pass-guide">
       @if (!pass.userId()) {
-        <button type="button" class="btn btn--primary btn--sm" (click)="ui.accountOpen.set(true)"><span>Entrar o crear cuenta</span></button>
+        <button type="button" class="btn btn--primary btn--sm" (click)="scroll.goTo('#perfil')"><span>Entrar o crear cuenta</span></button>
       }
       <ol class="pass-steps reveal">
         <li><i appIcon="user"></i><strong>Crea tu cuenta</strong><span>Con tu email y el apodo que saldrá en el ranking.</span></li>
@@ -499,7 +471,7 @@
                 <button type="button" aria-label="Página siguiente" [disabled]="rankPage() >= rankPages() - 1" (click)="rankPage.set(rankPage() + 1)"><i appIcon="chevron-right"></i></button>
               </nav>
             }
-            <p class="pass-card__note ranking__note">{{ pass.ranking().length }} pilotos con experiencia esta temporada. Puedes ocultarte del ranking desde tu pase.</p>
+            <p class="pass-card__note ranking__note">{{ pass.ranking().length }} pilotos con experiencia esta temporada. Puedes ocultarte del ranking desde «Mi perfil».</p>
           } @else {
             <p class="pass-card__text">Todavía nadie ha sumado experiencia esta temporada. ¡La primera actividad lo cambia!</p>
           }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
 import { KIND_LABEL, REWARD_TYPE, SUPPORTER_COLOR, frameClass } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
@@ -18,12 +18,15 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyProfile {
-  readonly open = input(false);
-  readonly closed = output<void>();
-
   protected readonly pass = inject(PassService);
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-
+  protected readonly themes = [
+    { key: 'night', label: 'Medianoche' },
+    { key: 'sunset', label: 'Atardecer' },
+    { key: 'jade', label: 'Jade' },
+  ];
+  protected readonly rank = computed(() => this.pass.ranking().find(r => r.is_me)?.pos);
+  protected readonly cover = computed(() => this.carPhotos().find(ph => 'car:' + ph.src === this.pass.banner()));
+  protected readonly theme = computed(() => this.cover() ? 'car' : this.themes.find(t => t.key === this.pass.banner())?.key ?? 'night');
   protected readonly kindLabel = KIND_LABEL;
   protected readonly supporterColor = SUPPORTER_COLOR;
   protected readonly p = this.pass.profile;
@@ -50,23 +53,11 @@ export class MyProfile {
     n + (l.free?.state === 'available' ? 1 : 0) + (l.premium?.state === 'available' ? 1 : 0), 0));
   protected readonly frameClass = frameClass;
 
-  constructor() {
-    effect(() => {
-      const open = this.open();
-      const d = this.dialog().nativeElement;
-      untracked(() => {
-        if (open && !d.open) {
-          this.msg.set(null);
-          d.showModal();
-        } else if (!open && d.open) d.close();
-      });
-    });
-  }
-
-  protected close() {
-    this.picking.set(false);
-    this.file.set(null);
-    this.closed.emit();
+  protected async chooseBanner(key: string) {
+    this.busy.set(true);
+    const ok = await this.pass.setBanner(key);
+    this.msg.set({ ok, text: ok ? 'Banner actualizado.' : 'No se pudo guardar el banner. Vuelve a intentarlo.' });
+    this.busy.set(false);
   }
 
   protected day(iso: string) {
@@ -83,6 +74,8 @@ export class MyProfile {
       const error = await this.pass.setProfile(changes);
       this.msg.set(error ? { ok: false, text: error } : { ok: true, text: ok });
       if (!error) this.picking.set(false);
+    } catch {
+      this.msg.set({ ok: false, text: "No se pudo actualizar el perfil. Inténtalo de nuevo." });
     } finally {
       this.busy.set(false);
     }

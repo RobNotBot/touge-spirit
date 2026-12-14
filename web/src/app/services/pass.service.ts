@@ -25,6 +25,18 @@ export class PassService {
   readonly demo = signal(false);
   readonly userId = signal<string | null>(null);
   /** Mi perfil completo (nivel, misiones, recompensas…), o null sin sesión. */
+  readonly banner = signal<string | null>(null);
+  async setBanner(key: string) {
+    const id = this.userId();
+    if (!id || !this.api) return false;
+    try {
+      await this.api.writeBanner(key);
+      if (id !== this.userId()) return false;
+      this.banner.set(key);
+      return true;
+    } catch { return false; }
+  }
+
   readonly profile = signal<MyProfile | null>(null);
   /** Temporada activa, sus niveles, actividades y misiones. */
   readonly info = signal<SeasonInfo | null>(null);
@@ -113,7 +125,12 @@ export class PassService {
 
   private async refreshUser() {
     if (!this.api) return;
-    this.profile.set(this.userId() ? await this.api.myProfile() : null);
+    const id = this.userId();
+    const [profile, banner] = id ? await Promise.all([this.api.myProfile(), this.api.readBanner().catch(() => null)]) : [null, null];
+    if (id === this.userId()) {
+      this.banner.set(banner);
+      this.profile.set(profile);
+    }
   }
 
   private async refreshRanking() {

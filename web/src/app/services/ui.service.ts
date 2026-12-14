@@ -9,7 +9,6 @@ export interface LightboxImage {
 /** Piezas de interfaz compartidas: aviso flotante (toast) y visor de fotos. */
 @Injectable({ providedIn: 'root' })
 export class UiService {
-  readonly accountOpen = signal(false);
   readonly toastMessage = signal('');
   readonly toastVisible = signal(false);
   readonly lightbox = signal<LightboxImage | null>(null);

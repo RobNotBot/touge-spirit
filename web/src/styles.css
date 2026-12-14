@@ -3177,10 +3177,13 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   .nav__inner { gap: .6rem; }
   .nav__links a { padding-inline: .35rem; letter-spacing: .08em; }
 }
-.account-dialog { width: min(580px, calc(100vw - 1.5rem)); overflow-y: auto; overscroll-behavior: contain; }
-.account-dialog .pass-card { position: static; }
-.account-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-.account-head .pass-card__title { margin: 0; }
-body:has(.account-dialog[open]) { overflow: hidden; }
+main.view-profile > :not(app-pass) { display:none !important; }
+#perfil { min-height:100dvh; background:radial-gradient(ellipse at 70% 0%, #142348, transparent 48rem),var(--bg); padding:calc(var(--nav-h) + 1.5rem) 0 5rem; outline:none; }
+.driver-page { max-width:1100px; }
+.driver-head { display:flex; gap:1.5rem; align-items:center; margin-bottom:1.2rem; }
+.driver-head a { display:flex; align-items:center; gap:.6rem; color:#bac9ee; font-size:.9rem; }
+.driver-head h1, .driver-grid h3 { font:italic 850 1.25rem/1.2 var(--font-display); text-transform:uppercase; }
+.driver-head h1 { border-left:1px solid var(--line-2); padding-left:1.5rem; }
+.driver-login { margin:5vh auto; max-width:460px; padding:2rem; border-radius:14px; background:var(--panel); border:1px solid var(--line-2); }
 .pass-guide > button { margin-bottom: 1rem; }
 .pass-guide .pass-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 0; }

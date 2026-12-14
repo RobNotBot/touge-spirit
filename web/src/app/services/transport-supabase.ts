@@ -21,6 +21,17 @@ export class SupabaseTransport implements Transport {
     return data as T;
   }
 
+  async readBanner() {
+    const { data } = await this.db.auth.getSession();
+    const key = data.session?.user.user_metadata?.['ts_banner'];
+    return typeof key === 'string' ? key : null;
+  }
+
+  async writeBanner(key: string) {
+    const { error } = await this.db.auth.updateUser({ data: { ts_banner: key } });
+    SupabaseTransport.fail(error);
+  }
+
   async currentUser() {
     const { data } = await this.db.auth.getSession();
     return data.session?.user.id ?? null;

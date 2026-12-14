@@ -25,7 +25,7 @@ import { UiService } from './services/ui.service';
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
     <app-nav />
-    <main id="main">
+    <main id="main" [class.view-profile]="scroll.profilePage()">
       <app-hero />
       <app-garage ngSkipHydration />
       <app-routes-section />
@@ -36,7 +36,7 @@ import { UiService } from './services/ui.service';
       <app-about />
       <app-community />
     </main>
-    <app-footer />
+    <app-footer [hidden]="scroll.profilePage()" />
     <app-car-modal />
     <!-- "Mi garaje" (y su herramienta de matrículas) se descarga solo la primera vez que se abre -->
     @defer (when account.open()) { <app-my-garage /> }
@@ -48,5 +48,5 @@ export class App {
   protected readonly ui = inject(UiService);
   protected readonly account = inject(AccountGarageService);
   // Instancia el servicio de navegación desde el arranque (gestiona los enlaces #seccion)
-  private readonly scroll = inject(ScrollService);
+  protected readonly scroll = inject(ScrollService);
 }

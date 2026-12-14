@@ -28,6 +28,11 @@ export class PassApi {
   }
 
   // ------------------------------------------------------------ Cuenta
+  async readBanner() { return this.t.readBanner?.() ?? null; }
+  async writeBanner(key: string) {
+    if (!this.t.writeBanner) throw new Error('Banner no disponible en modo demo');
+    await this.t.writeBanner(key);
+  }
   currentUser() { return this.t.currentUser(); }
   onAuth(cb: (e: AuthEvent, id: string | null) => void) { this.t.onAuth(cb); }
   signUp(email: string, password: string, alias: string) { return this.t.signUp(email, password, alias); }

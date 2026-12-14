@@ -7,6 +7,8 @@
 
 /** Cómo se habla con la base de datos, la autenticación y el almacenamiento de fotos. */
 export interface Transport {
+  readBanner?(): Promise<string | null>;
+  writeBanner?(key: string): Promise<void>;
   rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>;
   currentUser(): Promise<string | null>;
   onAuth(cb: (event: AuthEvent, userId: string | null) => void): void;

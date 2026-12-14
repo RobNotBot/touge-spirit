@@ -17,10 +17,15 @@ export class ScrollService {
 
   /** true mientras hay un salto en curso (la cabecera no debe esconderse) */
   readonly jumping = signal(false);
+  readonly profilePage = signal(false);
+  readonly returnHash = signal('#inicio');
   readonly menuOpen = signal(false);
 
   constructor() {
     if (!this.isBrowser) return; // al prerenderizar no hay navegador
+    window.addEventListener('hashchange', () => {
+      if (this.profilePage() || location.hash === '#perfil') this.goTo(location.hash || '#inicio', false);
+    });
     this.doc.addEventListener('click', (e) => this.onClick(e));
     // Con el menú móvil abierto, la página de debajo no hace scroll
     effect(() => this.doc.body.classList.toggle('menu-open', this.menuOpen()));
@@ -43,6 +48,25 @@ export class ScrollService {
   goTo(hash: string, push = true): boolean {
     const el = hash.length > 1 ? this.doc.getElementById(decodeURIComponent(hash.slice(1))) : null;
     if (!el) return false;
+    const profile = hash === '#perfil';
+    if (this.profilePage() && !profile && this.doc.getElementById('perfil')?.contains(el)) {
+      el.scrollIntoView();
+      return true;
+    }
+    if (profile !== this.profilePage()) {
+      if (profile) this.returnHash.set(location.hash && location.hash !== '#perfil' && this.doc.getElementById(location.hash.slice(1)) ? location.hash : '#inicio');
+      if (push && location.hash !== hash) history.pushState(null, '', hash);
+      this.profilePage.set(profile);
+      const transition = ++this.jumpId;
+      this.jumping.set(true);
+      requestAnimationFrame(() => {
+        if (transition !== this.jumpId) return;
+        window.scrollTo({ top: profile ? 0 : this.targetTop(el), behavior: 'instant' });
+        el.focus({ preventScroll: true });
+        this.jumping.set(false);
+      });
+      return true;
+    }
     if (push && location.hash !== hash) history.pushState(null, '', hash);
     // Cada salto anula el anterior: así no queda ningún "fin de scroll" pendiente
     // que luego devuelva la página a una sección vieja al hacer scroll a mano.

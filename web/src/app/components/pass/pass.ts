@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CONFIG } from '../../config';
 import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon } from '../../pass.config';
 import type { CarPhoto, PassLevel, PassRoute, RankRow, Reward, RewardType } from '../../services/pass-api';
@@ -7,7 +7,7 @@ import { GarageService } from '../../services/garage.service';
 import { RevealDirective } from '../../directives/reveal.directive';
 import { AccountGarageService } from '../../services/account-garage.service';
 import { PassService } from '../../services/pass.service';
-import { UiService } from '../../services/ui.service';
+import { ScrollService } from '../../services/scroll.service';
 import { Attendance } from '../attendance/attendance';
 import { Avatar } from '../avatar/avatar';
 import { CheckinQr } from '../checkin-qr/checkin-qr';
@@ -38,7 +38,7 @@ const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-di
 export class Pass {
   protected readonly pass = inject(PassService);
   protected readonly account = inject(AccountGarageService);
-  protected readonly ui = inject(UiService);
+  protected readonly scroll = inject(ScrollService);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly garage = inject(GarageService);
 
@@ -53,7 +53,6 @@ export class Pass {
   protected readonly checkMsg = signal<Msg | null>(null);
   protected readonly qrOpen = signal(false);
   protected readonly attOpen = signal(false);
-  protected readonly profileOpen = signal(false);
   protected readonly adminOpen = signal(false);
   /** Recompensa que se está reclamando y necesita foto. */
   protected readonly claimTarget = signal<{ kind: 'nivel' | 'mision'; level?: number; track?: 'free' | 'premium'; code?: string; name: string } | null>(null);
@@ -183,19 +182,12 @@ export class Pass {
       || (a.state === 'cerrada' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
   });
 
-  private readonly accountDialog = viewChild<ElementRef<HTMLDialogElement>>('accountDialog');
-
   constructor() {
     effect(() => {
-      if (this.pass.recovering()) this.ui.accountOpen.set(true);
+      if (this.pass.recovering()) untracked(() => this.scroll.goTo('#perfil'));
     });
     effect(() => {
-      const dialog = this.accountDialog()?.nativeElement;
-      if (this.ui.accountOpen() && dialog && !dialog.open) {
-        untracked(() => void this.pass.start());
-        dialog.showModal();
-        dialog.scrollTop = 0;
-      }
+      if (this.scroll.profilePage()) untracked(() => void this.pass.start());
     });
     // Al cambiar de nivel, la galería vuelve a la primera vista
     effect(() => {
@@ -209,6 +201,7 @@ export class Pass {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     // Conecta con el backend cuando la sección se acerca a la pantalla.
     afterNextRender(() => {
+      if (location.hash === '#perfil') this.scroll.goTo('#perfil', false);
       const io = new IntersectionObserver((entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           io.disconnect();
