@@ -108,7 +108,7 @@
               </form>
             }
             @if (managing()) {
-              <p class="rs__help">Arrastra una tarjeta o tócala y pulsa «Mover aquí». Los inscritos por la web reciben un aviso al asignarles convoy. Las altas manuales y el orden de las tarjetas se guardan en este navegador y se incluyen al copiar la lista.</p>
+              <p class="rs__help">Arrastra una tarjeta o tócala y pulsa «Mover aquí». Los inscritos por la web reciben un aviso al asignarles convoy. Los ritmos, las altas manuales y el orden de las tarjetas se guardan en este navegador y se incluyen al copiar la lista.</p>
             }
             @if (feedback()) { <p class="pass-msg" role="status">{{ feedback() }}</p> }
             @if (selected(); as driver) {
@@ -124,6 +124,20 @@
                    (drop)="drop($event, g.convoy)">
                 <div class="rs__lane-head">
                   <strong>{{ g.convoy ? 'Convoy ' + g.convoy : 'Sin asignar' }} · {{ g.people.length }}</strong>
+                  @if (g.convoy; as convoy) {
+                    @if (managing()) {
+                      <label class="rs__pace">Ritmo
+                        <select [attr.aria-label]="'Ritmo del convoy ' + convoy" (change)="setPace(convoy, $event)">
+                          <option value="" [selected]="!g.pace">Sin definir</option>
+                          @for (pace of paceOptions; track pace) {
+                            <option [value]="pace" [selected]="g.pace === pace">{{ pace }}</option>
+                          }
+                        </select>
+                      </label>
+                    } @else if (g.pace) {
+                      <span class="rs__pace">Ritmo {{ g.pace }}</span>
+                    }
+                  }
                   @if (selected() && selected()?.convoy !== g.convoy) {
                     <button type="button" class="rs__move" [disabled]="busy()" (click)="move(g.convoy)">Mover aquí</button>
                   }

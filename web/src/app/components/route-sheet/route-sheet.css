@@ -44,7 +44,9 @@
 .rs__moving { position: sticky; top: 0; background: var(--panel); z-index: 3; padding: .75rem; border: 1px solid var(--accent-hi); overflow-wrap: anywhere; }
 .rs__lane { border: 1px solid var(--line-2); border-left: 4px solid var(--lane); background: var(--bg-2); border-radius: .55rem; padding: .7rem; }
 .rs__lane--over { outline: 2px solid var(--lane); }
-.rs__lane-head { font-family: var(--font-display); text-transform: uppercase; font-style: italic; }
+.rs__pace { display: flex; align-items: center; gap: .45rem; font: 600 .8rem var(--font-tech); color: var(--muted); }
+.rs__pace select { min-height: 42px; padding: 0 .55rem; background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: .4rem; cursor: pointer; font: inherit; }
+.rs__lane-head { flex-wrap: wrap; font-family: var(--font-display); text-transform: uppercase; font-style: italic; }
 .rs__move { padding: .65rem .8rem; background: #c62933; color: white; border: 0; border-radius: .35rem; cursor: pointer; }
 .rs__cards { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(185px,100%),1fr)); gap: .55rem; margin-top: .55rem; }
 .rs__driver { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line-2); border-radius: .45rem; }

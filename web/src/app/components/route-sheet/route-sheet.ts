@@ -10,9 +10,10 @@ interface Driver extends RoutePerson { manual?: boolean }
 interface Board {
   guests: Driver[];
   rows: number;
+  paces: Record<string, string>;
   order: Record<string, string[]>;
 }
-const emptyBoard = (): Board => ({ guests: [], rows: 4, order: {} });
+const emptyBoard = (): Board => ({ guests: [], rows: 4, order: {}, paces: {} });
 const keyOf = (p: Driver) => (p.manual ? 'guest:' : 'member:') + p.alias;
 const dayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -87,7 +88,8 @@ export class RouteSheet {
       };
       const people = this.drivers().filter(p => p.convoy === convoy)
         .sort((a, b) => Number(b.leader) - Number(a.leader) || rank(a) - rank(b));
-      return { convoy, people };
+      const pace = convoy ? this.board().paces[convoy] ?? '' : '';
+      return { convoy, people, pace };
     }).filter(row => this.managing() || row.people.length);
   });
 
@@ -98,7 +100,7 @@ export class RouteSheet {
   private readBoard() {
     try {
       const raw = localStorage.getItem(this.boardKey());
-      this.board.set(raw ? JSON.parse(raw) : emptyBoard());
+      this.board.set(raw ? { ...emptyBoard(), ...JSON.parse(raw) } : emptyBoard());
     } catch {
       this.board.set(emptyBoard());
       this.feedback.set('No se pudo leer la lista de este navegador.');
@@ -114,6 +116,17 @@ export class RouteSheet {
     } catch {
       this.feedback.set('No se pudo guardar en este navegador. Comprueba el almacenamiento.');
       return false;
+    }
+  }
+
+  protected readonly paceOptions = ['Lento', 'Medio', 'Rápido'];
+
+  protected setPace(convoy: string, event: Event) {
+    const select = event.target as HTMLSelectElement;
+    const paces = this.board().paces;
+    this.feedback.set('');
+    if (!this.managing() || !this.saveBoard({ paces: { ...paces, [convoy]: select.value } })) {
+      select.value = paces[convoy] ?? '';
     }
   }
 
@@ -308,7 +321,8 @@ export class RouteSheet {
     lines.push('');
     for (const g of this.groups()) {
       if (!g.people.length) continue;
-      lines.push(g.convoy ? `🚗 *Convoy ${g.convoy}*` : '⏳ *Sin convoy todavía*');
+      const pace = g.pace ? ` · Ritmo ${g.pace.toLowerCase()}` : '';
+      lines.push(g.convoy ? `🚗 *Convoy ${g.convoy}${pace}*` : '⏳ *Sin convoy todavía*');
       for (const p of g.people) {
         lines.push(`${p.leader ? '⭐' : '•'} ${p.alias}${p.leader ? ' (líder)' : ''}${p.car ? ` · ${p.car}` : ''}`);
       }
