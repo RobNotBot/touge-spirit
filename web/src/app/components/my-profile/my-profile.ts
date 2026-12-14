@@ -24,7 +24,7 @@ export class MyProfile {
     { key: 'sunset', label: 'Atardecer' },
     { key: 'jade', label: 'Jade' },
   ];
-  protected readonly rank = computed(() => this.pass.ranking().find(r => r.is_me)?.pos);
+  protected readonly rank = computed(() => this.pass.ranking().findIndex(r => r.is_me) + 1);
   protected readonly cover = computed(() => this.carPhotos().find(ph => 'car:' + ph.src === this.pass.banner()));
   protected readonly theme = computed(() => this.cover() ? 'car' : this.themes.find(t => t.key === this.pass.banner())?.key ?? 'night');
   protected readonly kindLabel = KIND_LABEL;
