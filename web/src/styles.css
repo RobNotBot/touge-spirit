@@ -3434,7 +3434,7 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 
 /* As de Temporada 1 · estrellas en las cuatro esquinas */
 .title-chip[data-title="as de temporada 1"] {
-  position:relative; padding:.46rem .92rem;
+  position:relative; overflow:visible; margin-block:5px; padding:.46rem .7rem;
 }
 .title-chip[data-title="as de temporada 1"] i {
   position:absolute; inset:0; pointer-events:none; font-size:0;
@@ -3443,13 +3443,13 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 .title-chip[data-title="as de temporada 1"]::after,
 .title-chip[data-title="as de temporada 1"] i::before,
 .title-chip[data-title="as de temporada 1"] i::after {
-  content:""; position:absolute; pointer-events:none; width:8px; height:8px;
+  content:""; position:absolute; pointer-events:none; width:10px; height:10px;
   background:#fff3b4; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
 }
-.title-chip[data-title="as de temporada 1"]::before { left:3px; top:2px; }
-.title-chip[data-title="as de temporada 1"]::after { right:3px; bottom:3px; }
-.title-chip[data-title="as de temporada 1"] i::before { right:3px; top:2px; }
-.title-chip[data-title="as de temporada 1"] i::after { left:3px; bottom:3px; }
+.title-chip[data-title="as de temporada 1"]::before { left:5px; top:-5.5px; }
+.title-chip[data-title="as de temporada 1"]::after { right:5px; bottom:-4.5px; }
+.title-chip[data-title="as de temporada 1"] i::before { right:5px; top:-5.5px; }
+.title-chip[data-title="as de temporada 1"] i::after { left:5px; bottom:-4.5px; }
 @media (prefers-reduced-motion:no-preference) {
   .title-chip[data-title="as de temporada 1"]::before,
   .title-chip[data-title="as de temporada 1"]::after { animation:ts-ace 3.6s ease-in-out infinite; }
