@@ -28,6 +28,11 @@ export class Nav {
   protected readonly scroll = inject(ScrollService);
   protected readonly ui = inject(UiService);
   protected readonly links = LINKS;
+  protected readonly menuLinks = [
+    ...LINKS,
+    { href: '#apoya', label: 'Apoya el proyecto' },
+    { href: '#nosotros', label: 'Nosotros' },
+  ];
   protected readonly join = JOIN_LINK;
 
   protected readonly progress = signal(0);

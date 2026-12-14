@@ -13,9 +13,13 @@
     <app-bell />
     <a class="btn btn--primary btn--sm nav__cta" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel"><span>Únete</span></a>
     <button class="nav-more" type="button" aria-label="Más opciones" popovertarget="account-menu">•••</button>
-    <div id="account-menu" popover="auto">
+    <nav #accountMenu id="account-menu" popover="auto" aria-label="Perfil y secciones">
       <button type="button" aria-haspopup="dialog" (click)="ui.accountOpen.set(true)" popovertarget="account-menu" popovertargetaction="hide">Mi perfil</button>
-    </div>
+      @for (link of menuLinks; track link.href) {
+        <a [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null"
+           (click)="accountMenu.hidePopover()">{{ link.label }}</a>
+      }
+    </nav>
     <button
       #burger
       class="nav__burger"
@@ -34,7 +38,7 @@
   <span class="mobile-menu__kanji" aria-hidden="true">峠</span>
   <nav aria-label="Menú móvil">
     <button class="mobile-profile" #firstLink type="button" aria-haspopup="dialog" (click)="onEscape(); ui.accountOpen.set(true)">Mi perfil</button>
-    @for (link of links; track link.href) {
+    @for (link of menuLinks; track link.href) {
       <a [href]="link.href">{{ link.label }}</a>
     }
   </nav>

@@ -3148,8 +3148,14 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   margin: 0; padding: 4px; background: var(--panel); border: 1px solid var(--line-2); color: #fff;
   box-shadow: 0 12px 32px #0008;
 }
-#account-menu button { display: block; padding: 1rem 2rem; color: inherit; font-weight: 700; }
-#account-menu button:hover, .nav-more:hover { color: var(--accent-hi); }
+#account-menu { width: 248px; max-height: calc(100dvh - var(--nav-h) - 1rem); overflow-y: auto; overscroll-behavior: contain; }
+#account-menu button, #account-menu a {
+  display: block; width: 100%; text-align: left; padding: .8rem 1rem;
+  font: 600 .95rem/1.3 var(--font-tech); color: inherit;
+}
+#account-menu button { border-bottom: 1px solid var(--line-2); color: var(--accent-hi); }
+#account-menu :is(button,a):is(:hover,:focus-visible,[aria-current]) { background: rgba(var(--accent-rgb), .16); color: #fff; }
+.nav-more:hover { color: var(--accent-hi); }
 .mobile-menu { overflow-y: auto; justify-content: safe center; }
 .mobile-profile { text-align: left; color: var(--accent-hi); font: italic 800 clamp(2.1rem, 9vw, 3rem)/1.1 var(--font-display); text-transform: uppercase; padding: .35rem 0; }
 @media (max-width: 960px) { .nav-more, #account-menu { display: none; } }
