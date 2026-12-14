@@ -18,7 +18,8 @@
         <h2>{{ me.alias }}</h2>
         <div class="me__badges">
           @for (t of equipped(); track t) {
-            <span class="pilot-tag" [class.skill-tag]="isDriving(t)"><i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }}</span>
+            @if (pass.isNovato(t)) { <em class="novato-plate" role="img" aria-label="Novato"></em> }
+            @else { <span class="pilot-tag" [class.skill-tag]="isDriving(t)"><i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }}</span> }
           }
           @if (badge(); as b) { <span class="featured-badge"><i appIcon="medal"></i> {{ b.name }}</span> }
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
@@ -126,8 +127,9 @@
         <p class="acct__hint">Pulsa para poner o quitar un título. Solo puedes llevar un nivel de pilotaje. El primero es tu título principal.</p>
         <div class="pilot-titles">
           @for (t of me.inventory.titles; track t) {
-            <button type="button" class="pilot-tag" [class.skill-tag]="isDriving(t)" [disabled]="busy()" [attr.aria-pressed]="equipped().includes(t)" (click)="toggleTitle(t)">
-              <i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }}
+            <button type="button" class="pilot-tag" [class.skill-tag]="isDriving(t)" [class.novato-choice]="pass.isNovato(t)" [disabled]="busy()" [attr.aria-pressed]="equipped().includes(t)" (click)="toggleTitle(t)">
+              @if (pass.isNovato(t)) { <em class="novato-plate" role="img" aria-label="Novato"></em> }
+              @else { <i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }} }
               @if (equipped().includes(t)) { <i appIcon="circle-check"></i> }
             </button>
           } @empty { <p class="acct__hint">Reclama tu primer título en el pase.</p> }

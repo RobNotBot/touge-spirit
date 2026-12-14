@@ -13,7 +13,9 @@
     @for (c of miniRewards(); track c.id) {
       <article class="reward-slide" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
         <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level).key : null">
-          @if (c.rw.type === 'marco') {
+          @if (c.rw.type === 'titulo' && pass.isNovato(c.rw.name)) {
+            <em class="novato-plate" aria-hidden="true"></em>
+          } @else if (c.rw.type === 'marco') {
             <i appIcon="image"></i>
           } @else if (c.rw.image; as im) {
             <img [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
@@ -317,7 +319,9 @@
                 </ul>
               </div>
               <div class="bp-detail__media" [style.background]="mediaSrc(l) ? headline(l)?.image?.color : null">
-                @if (mediaSrc(l); as src) {
+                @if (headline(l)?.type === 'titulo' && pass.isNovato(headline(l)?.name)) {
+                  <em class="novato-plate" aria-hidden="true"></em>
+                } @else if (mediaSrc(l); as src) {
                   <img [src]="pass.photoUrl(src, 1400)" [attr.alt]="display(headline(l)?.name)" loading="lazy">
                 } @else {
                   <i [appIcon]="iconOf(headline(l))"></i>
@@ -476,7 +480,7 @@
                     <span class="podium__medal" aria-hidden="true">{{ r.pos === 1 ? '🥇' : r.pos === 2 ? '🥈' : '🥉' }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" [size]="r.pos === 1 ? 'lg' : 'md'" />
                     <strong class="podium__name">{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
-                    <small class="podium__title">{{ r.title || '—' }}</small>
+                    <small class="podium__title">@if (pass.isNovato(r.title)) { <em class="novato-plate" role="img" aria-label="Novato"></em> } @else { {{ r.title || '—' }} }</small>
                     <span class="podium__xp"><b>Nv. {{ r.level }}</b> · {{ r.xp }} XP</span>
                     <span class="podium__block"><span class="visually-hidden">Puesto </span>{{ r.pos }}</span>
                   </li>
@@ -493,7 +497,7 @@
                     <span class="rank-list__who">
                       <strong>{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
                       <small>
-                        {{ r.title || '—' }}
+                        @if (pass.isNovato(r.title)) { <em class="novato-plate" role="img" aria-label="Novato"></em> } @else { {{ r.title || '—' }} }
                         @if (r.premium) { · <span class="badge-premium badge-premium--tiny"><i appIcon="star"></i>Premium</span> }
                         @if (r.supporter; as sr) { · <span class="badge-supporter badge-supporter--tiny" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
                       </small>

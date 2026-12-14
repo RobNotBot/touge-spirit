@@ -395,6 +395,10 @@ export class PassService {
 
   // ------------------------------------------------------------ Mi garaje
 
+  isNovato(name?: string | null): boolean {
+    return /^(?:t[ií]tulo\s*:\s*)?novato$/i.test(name?.trim() ?? '');
+  }
+
   photoUrl(src: string, size: 640 | 1400) {
     return this.api ? this.api.photoUrl(src, size) : `${src}-${size}.webp`;
   }

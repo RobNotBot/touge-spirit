@@ -33,7 +33,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/M
     .behind-right { --offset:26%; }
     .behind-right.first { --offset:25%; }
     .behind-left.last { --offset:-25%; }
-    .route-toggle { display:grid; align-content:center; gap:.45rem; text-align:left; width:100%; height:100%; min-height:9rem; padding:clamp(.65rem,2.4vw,1.6rem); color:inherit; border-radius:inherit; cursor:grab; }
+    .route-toggle { display:grid; align-content:center; gap:.45rem; text-align:left; width:100%; height:100%; min-height:9rem; padding:clamp(.65rem,2.4vw,1.6rem); color:inherit; border-radius:inherit; background:transparent; border:0; appearance:none; cursor:grab; }
     .done-routes__list:active > li.front { transition:none; }
     .route-toggle:active { cursor:grabbing; }
     .route-toggle:focus-visible { outline:2px solid white; outline-offset:-4px; }

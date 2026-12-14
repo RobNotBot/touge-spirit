@@ -3319,3 +3319,28 @@ button.pilot-tag[aria-pressed=false] { background:#0c0e18; border-color:var(--li
 .driver-people ul { max-height:350px; overflow:auto; }
 .driver-people li { padding:.55rem; border-top:1px solid var(--line-2); overflow-wrap:anywhere; }
 .driver-people small { display:block; color:var(--accent-hi); }
+
+/* Placa original del título gratuito. */
+.novato-plate {
+  display:inline-block; position:relative; vertical-align:middle; width:10rem; max-width:100%;
+  aspect-ratio:1516/234; overflow:hidden; border-radius:5% / 34%;
+  background:url('/img/novato.png') center / contain no-repeat;
+  pointer-events:none; align-self:center;
+}
+.novato-plate::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.14) 49%,transparent 61%);
+  transform:translateX(-100%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .novato-plate::after { animation:novato-sheen 8s ease-in-out infinite; }
+}
+@keyframes novato-sheen {
+  0%,78% { transform:translateX(-100%); }
+  100% { transform:translateX(100%); }
+}
+.reward-art .novato-plate,.rw__img .novato-plate { width:92%; }
+.bp-detail__media .novato-plate { width:min(88%,25rem); }
+.podium__title .novato-plate,.rank-list__who .novato-plate { width:6.25rem; }
+button.pilot-tag.novato-choice { background:#101014; padding:.35rem; max-width:100%; }
+button.novato-choice[aria-pressed=true] { border-color:#ef4444; color:white; }

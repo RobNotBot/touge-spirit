@@ -11,7 +11,7 @@ import { Icon } from '../icon/icon';
   template: `
     @if (reward(); as r) {
       <span class="rw__img" [style.background]="r.image?.color">
-        @if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
+        @if (r.type === 'titulo' && pass.isNovato(r.name)) { <em class="novato-plate" aria-hidden="true"></em> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
         <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
       </span>
       <span class="rw__name">{{ name() }}</span>
@@ -41,7 +41,7 @@ import { Icon } from '../icon/icon';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RewardCard {
-  private readonly pass = inject(PassService);
+  protected readonly pass = inject(PassService);
   readonly reward = input<Reward | null>(null);
   readonly premium = input(false);
   /** El usuario no tiene el pase premium (para mostrar el candado de premium). */
