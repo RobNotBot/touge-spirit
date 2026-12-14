@@ -69,7 +69,9 @@ export class Pass {
     }] : [])));
   protected readonly miniProgress = signal(0);
   protected readonly miniEnd = signal(false);
-  private drag?: { x: number; left: number };
+  // Touch and trackpads use the browser's own momentum; mouse drags use this.
+  private drag?: { el: HTMLElement; pointer: number; x: number; lastX: number; time: number; velocity: number; moved: boolean };
+  private railFrame = 0;
 
   protected railProgress(el: HTMLElement) {
     const max = el.scrollWidth - el.clientWidth;
@@ -78,22 +80,68 @@ export class Pass {
   }
 
   protected railStep(el: HTMLElement, dir: number) {
+    this.railStop();
     const stride = (el.firstElementChild?.getBoundingClientRect().width ?? 160) + 12;
     el.scrollBy({left: stride * dir, behavior: this.scroll.reduceMotion ? 'instant' : 'smooth'});
   }
 
+  protected railStop() {
+    if (this.railFrame) cancelAnimationFrame(this.railFrame);
+    this.railFrame = 0;
+  }
+
   protected railDown(e: PointerEvent, el: HTMLElement) {
-    if (e.pointerType !== 'mouse' || e.button !== 0 || (e.target as HTMLElement).closest('button')) return;
-    this.drag = {x:e.clientX, left:el.scrollLeft};
-    el.setPointerCapture(e.pointerId);
-    el.classList.add('is-dragging');
+    this.railStop();
+    if (e.pointerType !== 'mouse' || e.button !== 0 || !e.isPrimary) return;
+    this.drag = {el, pointer:e.pointerId, x:e.clientX, lastX:e.clientX, time:e.timeStamp, velocity:0, moved:false};
   }
+
   protected railMove(e: PointerEvent, el: HTMLElement) {
-    if (this.drag && el.hasPointerCapture(e.pointerId)) el.scrollLeft = this.drag.left + this.drag.x - e.clientX;
+    const d = this.drag;
+    if (!d || d.el !== el || d.pointer !== e.pointerId) return;
+    if (!e.buttons) { this.railUp(e, el, false); return; }
+    if (!d.moved) {
+      if (Math.abs(e.clientX - d.x) < 5) return;
+      d.moved = true;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('is-dragging');
+    }
+    e.preventDefault();
+    const delta = d.lastX - e.clientX;
+    const dt = Math.max(1, e.timeStamp - d.time);
+    const speed = Math.max(-3.5, Math.min(3.5, delta / dt));
+    d.velocity = dt > 80 ? speed : d.velocity * 0.3 + speed * 0.7;
+    d.lastX = e.clientX;
+    d.time = e.timeStamp;
+    el.scrollLeft += delta;
   }
-  protected railUp(el: HTMLElement) {
+
+  protected railLeave(e: PointerEvent, el: HTMLElement) {
+    if (!el.hasPointerCapture(e.pointerId)) this.railUp(e, el, false);
+  }
+
+  protected railUp(e: PointerEvent, el: HTMLElement, coast = true) {
+    const d = this.drag;
+    if (!d || d.el !== el || d.pointer !== e.pointerId) return;
     this.drag = undefined;
     el.classList.remove('is-dragging');
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    if (!coast || !d.moved || this.scroll.reduceMotion || e.timeStamp - d.time > 90) return;
+    let velocity = d.velocity;
+    if (Math.abs(velocity) < 0.06) return;
+    let position = el.scrollLeft;
+    let previous = performance.now();
+    const tick = (now: number) => {
+      if (!el.isConnected || !el.clientWidth || this.scroll.reduceMotion) { this.railFrame = 0; return; }
+      const dt = Math.min(32, Math.max(0, now - previous));
+      previous = now;
+      const max = Math.max(0, el.scrollWidth - el.clientWidth);
+      position += velocity * dt;
+      el.scrollLeft = Math.max(0, Math.min(max, position));
+      velocity *= Math.exp(-dt / 210);
+      this.railFrame = position <= 0 || position >= max || Math.abs(velocity) < 0.025 ? 0 : requestAnimationFrame(tick);
+    };
+    this.railFrame = requestAnimationFrame(tick);
   }
 
   protected frameReward(l: PassLevel) {
@@ -271,7 +319,7 @@ export class Pass {
     const timer = setInterval(() => {
       if (typeof matchMedia !== 'undefined' && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) this.moveSlide(1);
     }, 6000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(DestroyRef).onDestroy(() => { clearInterval(timer); this.railStop(); });
     // Conecta con el backend cuando la sección se acerca a la pantalla.
     afterNextRender(() => {
       if (location.hash === '#perfil') this.scroll.goTo('#perfil', false);
@@ -432,6 +480,7 @@ export class Pass {
     return im.gallery?.[this.mediaIndex()] ?? im.src;
   }
   protected scrollStrip(el: HTMLElement, dir: number) {
-    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: 'smooth' });
+    this.railStop();
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: this.scroll.reduceMotion ? 'instant' : 'smooth' });
   }
 }

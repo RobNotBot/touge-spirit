@@ -64,7 +64,9 @@
                   </header>
                   <div class="reward-rail" #miniRail tabindex="0" role="group" aria-label="Recompensas por nivel"
                     (scroll)="railProgress(miniRail)" (pointerdown)="railDown($event,miniRail)" (pointermove)="railMove($event,miniRail)"
-                    (lostpointercapture)="railUp(miniRail)" (keydown.arrowleft)="railStep(miniRail,-1); $event.preventDefault()"
+                    (pointerup)="railUp($event,miniRail)" (pointercancel)="railUp($event,miniRail,false)" (lostpointercapture)="railUp($event,miniRail,false)"
+                    (pointerleave)="railLeave($event,miniRail)" (wheel)="railStop()" (dragstart)="$event.preventDefault()"
+                    (keydown.arrowleft)="railStep(miniRail,-1); $event.preventDefault()"
                     (keydown.arrowright)="railStep(miniRail,1); $event.preventDefault()">
                     @for (c of miniRewards(); track c.id) {
                       <article class="reward-slide" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
@@ -268,7 +270,11 @@
           <!-- Tira de niveles -->
           <div class="bp-strip">
             <button class="bp-strip__nav" type="button" aria-label="Niveles anteriores" (click)="scrollStrip(strip, -1)"><i appIcon="chevron-left"></i></button>
-            <div class="bp-strip__scroll" #strip>
+            <div class="bp-strip__scroll" #strip tabindex="0" role="group" aria-label="Niveles del pase"
+              (pointerdown)="railDown($event,strip)" (pointermove)="railMove($event,strip)"
+              (pointerup)="railUp($event,strip)" (pointercancel)="railUp($event,strip,false)" (lostpointercapture)="railUp($event,strip,false)"
+              (pointerleave)="railLeave($event,strip)" (wheel)="railStop()" (dragstart)="$event.preventDefault()"
+              (keydown.arrowleft)="scrollStrip(strip,-1); $event.preventDefault()" (keydown.arrowright)="scrollStrip(strip,1); $event.preventDefault()">
               <ol class="bp-strip__list">
                 @for (l of track(); track l.level) {
                   @if (l.level === mainLevels() + 1) { <li class="bp-strip__divider" aria-hidden="true"><span>Sobrepase</span></li> }

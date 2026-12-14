@@ -2936,7 +2936,9 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
 .bp-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.4rem; }
 .bp-strip__nav { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; color: #fff; background: #111116; border: 1px solid var(--line-2); border-radius: 50%; cursor: pointer; }
 .bp-strip__nav:hover { border-color: var(--xmas-red); }
-.bp-strip__scroll { overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 1rem 0.2rem 0.6rem; }
+.bp-strip__scroll { overflow-x: auto; scroll-snap-type: none; scroll-behavior: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; cursor: grab; user-select: none; scrollbar-width: none; padding: 1rem 0.2rem 0.6rem; }
+.bp-strip__scroll.is-dragging, .bp-strip__scroll.is-dragging .bp-tile { cursor: grabbing; }
+.bp-strip__scroll.is-dragging .bp-tile:hover { transform: none; }
 .bp-strip__scroll::-webkit-scrollbar { display: none; }
 .bp-strip__list { display: flex; gap: 0.45rem; width: max-content; }
 .bp-strip__divider { display: grid; place-items: center; width: 1.8rem; }
@@ -3212,7 +3214,7 @@ main.view-profile > :not(app-pass) { display:none !important; }
 .driver-panels { grid-template-columns:minmax(0,1fr); }
 .driver-panels section.mini-pass { background:radial-gradient(ellipse at 30% 0%,#1a2a4b,transparent 65%),#0e111a; }
 .reward-rail {
-  display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none;
+  display:flex; gap:12px; overflow-x:auto; scroll-snap-type:none; scroll-behavior:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none;
   cursor:grab; user-select:none; overscroll-behavior-x:contain; padding:1rem 0 .6rem;
 }
 .reward-rail::-webkit-scrollbar { display:none; }
