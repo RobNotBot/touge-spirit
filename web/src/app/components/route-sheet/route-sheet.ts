@@ -6,8 +6,14 @@ import { convoyColor } from '../../utils/spots';
 import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 
-/** Convoyes cuando la actividad no tiene plazas (los arma el organizador a mano). */
-const CONVOYS = ['1', '2', '3', '4', '5', '6', '7', '8'];
+interface Driver extends RoutePerson { manual?: boolean }
+interface Board {
+  guests: Driver[];
+  rows: number;
+  order: Record<string, string[]>;
+}
+const emptyBoard = (): Board => ({ guests: [], rows: 4, order: {} });
+const keyOf = (p: Driver) => (p.manual ? 'guest:' : 'member:') + p.alias;
 const dayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
 interface Msg { ok: boolean; text: string }
@@ -38,7 +44,6 @@ export class RouteSheet {
   protected readonly carText = signal('');
   protected readonly note = signal('');
 
-  protected readonly summary = computed(() => this.pass.signups().find((s) => s.id === this.route()?.id) ?? null);
   protected readonly day = computed(() => {
     const r = this.route();
     return r ? dayFmt.format(new Date(`${r.date}T12:00:00`)) : '';
@@ -49,21 +54,174 @@ export class RouteSheet {
   ));
   protected readonly selectedCar = computed(() => this.myCars().find((c) => c.id === this.carChoice()));
   protected readonly pendingCar = computed(() => this.pass.myCars().some((c) => c.status === 'pendiente' && !c.isPublished));
-  protected readonly layout = computed(() => this.data()?.layout ?? null);
-  /** Convoyes posibles: los del punto de encuentro o 1-8. */
-  protected readonly convoys = computed(() => {
-    const l = this.layout();
-    return l ? [...new Set(l.spots.map((s) => s.convoy))].sort((a, b) => +a - +b) : CONVOYS;
-  });
-  /** Gente agrupada: un bloque por convoy con gente y, al final, quien aún no tiene convoy. */
-  protected readonly groups = computed(() => {
+  protected readonly parking = 'https://maps.app.goo.gl/RzCDmdw4m8aR1Ajb8';
+  protected readonly board = signal<Board>(emptyBoard());
+  protected readonly selected = signal<Driver | null>(null);
+  protected readonly target = signal<string | null>(null);
+  protected readonly feedback = signal('');
+  protected readonly keyOf = keyOf;
+  protected readonly managing = computed(() => !!this.data()?.organizer && !!this.data()?.open);
+  protected readonly canAdd = computed(() => this.managing() && this.pass.isAdmin());
+  protected readonly drivers = computed<Driver[]>(() => {
     const people = this.data()?.people ?? [];
-    const order = [...new Set([...this.convoys(), ...people.map((p) => p.convoy).filter((c): c is string => !!c)])];
-    const groups = order.map((c) => ({ convoy: c as string | null, people: people.filter((p) => p.convoy === c) })).filter((g) => g.people.length);
-    const loose = people.filter((p) => !p.convoy);
-    if (loose.length) groups.push({ convoy: null, people: loose });
-    return groups;
+    if (!this.data()?.organizer || !this.pass.isAdmin()) return people;
+    const members = new Set(people.map(p => p.alias.toLowerCase()));
+    const leaders = new Set(people.filter(p => p.leader).map(p => p.convoy));
+    const guests = this.board().guests.filter(g => !members.has(g.alias.toLowerCase()))
+      .map(g => ({ ...g, leader: g.leader && !leaders.has(g.convoy) }));
+    return [...people, ...guests];
   });
+  protected readonly rowCount = computed(() =>
+    Math.max(this.board().rows, ...this.drivers().map(p => Number(p.convoy) || 0)));
+  protected readonly groups = computed(() => {
+    const rows: (string | null)[] = Array.from({ length: this.rowCount() }, (_, i) => String(i + 1));
+    if (this.managing()) rows.unshift(null);
+    else rows.push(null);
+    return rows.map(convoy => {
+      const order = this.board().order[convoy ?? '0'] ?? [];
+      const rank = (p: Driver) => {
+        const index = order.indexOf(keyOf(p));
+        return index < 0 ? order.length : index;
+      };
+      const people = this.drivers().filter(p => p.convoy === convoy)
+        .sort((a, b) => Number(b.leader) - Number(a.leader) || rank(a) - rank(b));
+      return { convoy, people };
+    }).filter(row => this.managing() || row.people.length);
+  });
+
+  private boardKey() {
+    return 'ts:convoys:' + this.pass.userId() + ':' + this.route()?.id;
+  }
+
+  private readBoard() {
+    try {
+      const raw = localStorage.getItem(this.boardKey());
+      this.board.set(raw ? JSON.parse(raw) : emptyBoard());
+    } catch {
+      this.board.set(emptyBoard());
+      this.feedback.set('No se pudo leer la lista de este navegador.');
+    }
+  }
+
+  private saveBoard(changes: Partial<Board>) {
+    const next = { ...this.board(), ...changes };
+    try {
+      localStorage.setItem(this.boardKey(), JSON.stringify(next));
+      this.board.set(next);
+      return true;
+    } catch {
+      this.feedback.set('No se pudo guardar en este navegador. Comprueba el almacenamiento.');
+      return false;
+    }
+  }
+
+  protected addRow() {
+    if (this.rowCount() < 20) this.saveBoard({ rows: this.rowCount() + 1 });
+  }
+
+  protected addGuest(event: Event) {
+    event.preventDefault();
+    if (!this.canAdd() || this.busy()) return;
+    const form = event.target as HTMLFormElement;
+    const fields = new FormData(form);
+    const alias = String(fields.get('alias') ?? '').trim();
+    const car = String(fields.get('car') ?? '').trim();
+    if (!alias || !car) {
+      this.feedback.set('Escribe el nombre y el coche.');
+      return;
+    }
+    if (this.drivers().some(p => p.alias.toLowerCase() === alias.toLowerCase())) {
+      this.feedback.set('Ese nombre ya aparece en la lista. Usa un apodo distinto si son dos personas.');
+      return;
+    }
+    const guest: Driver = { alias, car, manual: true, leader: false, convoy: null,
+      avatar: null, frame: null, title: null, spot: null, checked: false, is_me: false, note: null };
+    if (this.saveBoard({ guests: [...this.board().guests, guest] })) {
+      form.reset();
+      this.selected.set(guest);
+      this.feedback.set('');
+    }
+  }
+
+  protected removeGuest(p: Driver) {
+    if (!this.canAdd() || !p.manual || !confirm('¿Quitar a ' + p.alias + ' de esta ruta?')) return;
+    if (this.saveBoard({ guests: this.board().guests.filter(g => g.alias !== p.alias) })) {
+      this.selected.set(null);
+      this.feedback.set('');
+    }
+  }
+
+  protected select(p: Driver) {
+    this.feedback.set('');
+    this.selected.set(this.selected()?.alias === p.alias ? null : p);
+  }
+
+  protected drag(event: DragEvent, p: Driver) {
+    if (!this.managing() || this.busy()) return;
+    event.dataTransfer?.setData('text/plain', p.alias);
+    this.selected.set(p);
+  }
+
+  protected drop(event: DragEvent, convoy: string | null) {
+    event.preventDefault();
+    this.target.set(null);
+    if (this.selected()?.alias === event.dataTransfer?.getData('text/plain')) void this.move(convoy);
+  }
+
+  protected async move(convoy: string | null) {
+    const p = this.selected();
+    if (p && p.convoy !== convoy) await this.assign(p, convoy, false);
+    this.selected.set(null);
+  }
+
+  protected reorder(people: Driver[], index: number, step: number) {
+    const other = index + step;
+    if (!people[other] || people[other].leader || people[index].leader) return;
+    const keys = people.map(keyOf);
+    [keys[index], keys[other]] = [keys[other], keys[index]];
+    const row = people[index].convoy ?? '0';
+    this.saveBoard({ order: { ...this.board().order, [row]: keys } });
+  }
+
+  protected async assign(p: Driver, convoy: string | null, leader: boolean) {
+    const route = this.route();
+    if (!route || !this.managing() || this.busy()) return;
+    this.feedback.set('');
+    const previous = this.drivers().find(d => d.leader && d.convoy === convoy && d.alias !== p.alias);
+    if (leader && previous && !confirm('¿Sustituir a ' + previous.alias + ' como líder?')) return;
+    if (p.manual && leader && previous && !previous.manual) {
+      this.feedback.set('Desmarca primero al líder de la web para elegir un líder manual.');
+      return;
+    }
+    this.busy.set(true);
+    try {
+      if (!p.manual) {
+        const result = await this.pass.setConvoy(route.id, p.alias, convoy, leader);
+        if (!result.ok) {
+          this.feedback.set(result.error);
+          return;
+        }
+      }
+      if (this.route()?.id !== route.id) return;
+      if (p.manual || (leader && previous?.manual)) {
+        const guests = this.board().guests.map(g => {
+          if (p.manual && g.alias === p.alias) return { ...g, convoy, leader };
+          return leader && g.convoy === convoy ? { ...g, leader: false } : g;
+        });
+        if (!this.saveBoard({ guests })) return;
+      }
+      this.selected.set(null);
+      if (!p.manual) await Promise.all([this.load(), this.pass.refreshSignups()]);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async refresh() {
+    this.selected.set(null);
+    this.readBoard();
+    await Promise.all([this.load(), this.pass.refreshSignups()]);
+  }
 
   constructor() {
     effect(() => {
@@ -73,6 +231,10 @@ export class RouteSheet {
         if (r) {
           if (!d.open) d.showModal();
           this.msg.set(null);
+          this.data.set(null);
+          this.feedback.set('');
+          this.selected.set(null);
+          this.board.set(emptyBoard());
           void this.load(true);
         } else if (d.open) d.close();
       });
@@ -97,6 +259,7 @@ export class RouteSheet {
       this.msg.set({ ok: false, text: res.error });
       return;
     }
+    if (resetForm && res.organizer) this.readBoard();
     this.data.set(res);
     if (resetForm) {
       const me = res.me;
@@ -106,10 +269,6 @@ export class RouteSheet {
       this.carText.set(me?.car_text ?? '');
       this.note.set(me?.note ?? '');
     }
-  }
-
-  protected plazaOf(spotId: string | null) {
-    return this.layout()?.spots.find((s) => s.id === spotId) ?? null;
   }
 
   protected async signup() {
@@ -138,69 +297,27 @@ export class RouteSheet {
     if (res.ok) await this.load(true);
   }
 
-  protected async setConvoy(p: RoutePerson, convoy: string | null, leader: boolean) {
-    const r = this.route();
-    if (!r) return;
-    this.busy.set(true);
-    const res = await this.pass.setConvoy(r.id, p.alias, convoy, leader && !!convoy);
-    this.busy.set(false);
-    if (!res.ok) this.msg.set({ ok: false, text: res.error });
-    await Promise.all([this.load(), this.pass.refreshSignups()]);
-  }
-
-  protected onConvoy(p: RoutePerson, e: Event) {
-    const v = (e.target as HTMLSelectElement).value || null;
-    void this.setConvoy(p, v, v === p.convoy && p.leader);
-  }
-
-  protected async onSpot(p: RoutePerson, e: Event) {
-    const r = this.route();
-    if (!r) return;
-    this.busy.set(true);
-    const res = await this.pass.setSpot(r.id, p.alias, (e.target as HTMLSelectElement).value);
-    this.busy.set(false);
-    if (!res.ok) this.msg.set({ ok: false, text: res.error });
-    await Promise.all([this.load(p.is_me), this.pass.refreshSignups()]);
-  }
-
-  /** Agrupa de cinco en cinco solo las actividades sin plazas. */
-  protected async autoFill() {
-    const r = this.route();
-    const d = this.data();
-    if (!r || !d || this.layout()) return;
-    this.busy.set(true);
-    const counts = new Map(CONVOYS.map((c) => [c, d.people.filter((p) => p.convoy === c).length]));
-    for (const p of d.people.filter((x) => !x.convoy)) {
-      const c = CONVOYS.find((k) => (counts.get(k) ?? 0) < 5);
-      if (!c) break;
-      counts.set(c, (counts.get(c) ?? 0) + 1);
-      await this.pass.setConvoy(r.id, p.alias, c, false);
-    }
-    this.busy.set(false);
-    await Promise.all([this.load(), this.pass.refreshSignups()]);
-  }
-
   /** Texto para pegar en el grupo de WhatsApp. */
   protected async copyForWhatsapp() {
     const r = this.route();
     if (!r) return;
     const lines = [`🏁 *${r.title.toUpperCase()}* · ${this.day()}`];
-    if (this.layout()) lines.push(`📍 ${this.layout()!.name}`);
+    if (this.requiresCar()) lines.push('📍 Aparcad por esta zona. Ghosty os indicará dónde colocar cada coche al llegar. ' + this.parking);
     lines.push('');
     for (const g of this.groups()) {
+      if (!g.people.length) continue;
       lines.push(g.convoy ? `🚗 *Convoy ${g.convoy}*` : '⏳ *Sin convoy todavía*');
       for (const p of g.people) {
-        const plaza = this.plazaOf(p.spot)?.plaza;
-        lines.push(`${p.leader ? '⭐' : '•'} ${p.alias}${p.leader ? ' (líder)' : ''}${plaza ? ` · plaza ${plaza}` : ''}${p.car ? ` · ${p.car}` : ''}`);
+        lines.push(`${p.leader ? '⭐' : '•'} ${p.alias}${p.leader ? ' (líder)' : ''}${p.car ? ` · ${p.car}` : ''}`);
       }
       lines.push('');
     }
     lines.push(`Apúntate en la web: ${location.origin}/#pase`);
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
-      this.msg.set({ ok: true, text: 'Convoyes copiados: pégalos en el grupo.' });
+      this.feedback.set('Lista copiada para WhatsApp.');
     } catch {
-      this.msg.set({ ok: false, text: 'No se ha podido copiar.' });
+      this.feedback.set('No se ha podido copiar.');
     }
   }
 

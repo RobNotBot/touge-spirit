@@ -418,7 +418,7 @@
                   </button>
                   @if (r.signup?.open) {
                     <button class="season-routes__go" type="button" [class.is-on]="r.signup?.me" (click)="routeOpen.set(r)">
-                      @if (r.signup?.me) { ✔ {{ r.signup?.spot ? 'Plaza ' + r.signup!.spot + ' · C' + r.signup!.convoy : r.signup?.convoy ? 'Convoy ' + r.signup!.convoy : 'Apuntado' }}{{ r.signup?.leader ? ' · líder' : '' }} }
+                      @if (r.signup?.me) { ✔ {{ r.signup?.convoy ? 'Convoy ' + r.signup!.convoy : 'Apuntado' }}{{ r.signup?.leader ? ' · líder' : '' }} }
                       @else { Apuntarme }
                     </button>
                   } @else {

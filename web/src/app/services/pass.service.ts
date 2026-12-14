@@ -147,11 +147,6 @@ export class PassService {
     return this.call<RoutePeople>('route_people', { p_route: routeId });
   }
 
-  /** Organizadores: pone a alguien en una plaza ('' = sin plaza). */
-  setSpot(routeId: string, alias: string, spot: string) {
-    return this.call('organizer_spot', { p_route: routeId, p_alias: alias, p_spot: spot });
-  }
-
   /** Organizadores: mete a alguien en un convoy (null = sin convoy) y marca si lo lidera. */
   setConvoy(routeId: string, alias: string, convoy: string | null, leader: boolean) {
     return this.call('organizer_convoy', { p_route: routeId, p_alias: alias, p_convoy: convoy, p_leader: leader });
