@@ -3434,7 +3434,7 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 
 /* As de Temporada 1 · estrellas en las cuatro esquinas */
 .title-chip[data-title="as de temporada 1"] {
-  position:relative; overflow:visible; margin-block:5px; padding:.46rem .7rem;
+  position:relative; overflow:visible; margin-block:7px; padding:.46rem .7rem;
 }
 .title-chip[data-title="as de temporada 1"] i {
   position:absolute; inset:0; pointer-events:none; font-size:0;
@@ -3443,13 +3443,13 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 .title-chip[data-title="as de temporada 1"]::after,
 .title-chip[data-title="as de temporada 1"] i::before,
 .title-chip[data-title="as de temporada 1"] i::after {
-  content:""; position:absolute; pointer-events:none; width:10px; height:10px;
-  background:#fff3b4; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  content:""; position:absolute; pointer-events:none; width:13px; height:13px;
+  background:radial-gradient(circle,#fff 15%,#fff5b0 48%,#ffcf50 75%); clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
 }
-.title-chip[data-title="as de temporada 1"]::before { left:5px; top:-5.5px; }
-.title-chip[data-title="as de temporada 1"]::after { right:5px; bottom:-4.5px; }
-.title-chip[data-title="as de temporada 1"] i::before { right:5px; top:-5.5px; }
-.title-chip[data-title="as de temporada 1"] i::after { left:5px; bottom:-4.5px; }
+.title-chip[data-title="as de temporada 1"]::before { left:3.5px; top:-7px; }
+.title-chip[data-title="as de temporada 1"]::after { right:3.5px; bottom:-6px; }
+.title-chip[data-title="as de temporada 1"] i::before { right:3.5px; top:-7px; }
+.title-chip[data-title="as de temporada 1"] i::after { left:3.5px; bottom:-6px; }
 @media (prefers-reduced-motion:no-preference) {
   .title-chip[data-title="as de temporada 1"]::before,
   .title-chip[data-title="as de temporada 1"]::after { animation:ts-ace 3.6s ease-in-out infinite; }
@@ -3457,6 +3457,6 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
   .title-chip[data-title="as de temporada 1"] i::after { animation:ts-ace 3.6s ease-in-out -1.8s infinite; }
 }
 @keyframes ts-ace {
-  0%,100% { opacity:.62; transform:scale(.78); }
+  0%,100% { opacity:.86; transform:scale(.93); }
   50% { opacity:1; transform:scale(1.12); }
 }
