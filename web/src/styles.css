@@ -3271,11 +3271,11 @@ main.view-profile > :not(app-pass) { display:none !important; }
   display:flex; flex-direction:column; background:linear-gradient(160deg,#521c23,#190f13);
   border:1px solid #87353b; border-radius:12px; overflow:hidden; transition:transform .22s var(--ease),border-color .22s;
 }
-.reward-surface.is-premium, .reward-slide.is-premium { --tone:#ffd16b; }
-.reward-slide.is-premium { background:linear-gradient(150deg,#453217,#221b18); border-color:#795c37; }
-.reward-surface.is-ready, .reward-slide.is-ready { --tone:#63ebbf; }
-.reward-slide.is-ready { border-color:var(--tone); box-shadow:0 0 16px #2ce3a42b; }
-.reward-surface.is-done, .reward-slide.is-done { --tone:#6ee6be; }
+.reward-surface.is-premium, .rail-prize.is-premium { --tone:#ffd16b; }
+.rail-prize.is-premium { background:linear-gradient(150deg,#453217,#221b18); border-color:#795c37; }
+.reward-surface.is-ready, .rail-prize.is-ready { --tone:#63ebbf; }
+.reward-slide:has(.rail-prize.is-ready) { border-color:#63ebbf; box-shadow:0 0 16px #2ce3a42b; }
+.reward-surface.is-done, .rail-prize.is-done { --tone:#6ee6be; }
 @media(hover:hover) { .reward-rail:not(.is-dragging) .reward-slide:hover { transform:translateY(-4px); border-color:var(--tone); } }
 .reward-art {
   position:relative; isolation:isolate; display:grid; place-items:center; height:98px; overflow:hidden;
@@ -3332,7 +3332,7 @@ button.pilot-tag[aria-pressed=false] { background:#0c0e18; border-color:var(--li
 .reward-surface { isolation:isolate; }
 .reward-surface > img { object-fit:contain; }
 app-title-info { display:inline-grid; min-width:0; max-width:100%; vertical-align:middle; }
-.reward-art app-title-info { max-width:95%; margin-top:1.4rem; }
+.reward-art app-title-info { max-width:95%; }
 .title-chip, .title-sheet { --ink:#ff696e; --base:#301217; }
 [data-rank="Raro"] { --ink:#6cd8ff; --base:#102b48; }
 [data-rank="Épico"] { --ink:#d3a6ff; --base:#35195a; }
@@ -3434,9 +3434,34 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 
 /* As de Temporada 1 · dos destellos en diagonal */
 .title-chip[data-title="as de temporada 1"] {
-  position:relative; overflow:visible; margin:10px 9px; max-width:calc(100% - 18px); padding:.46rem .7rem;
+  position:relative; overflow:visible; max-width:calc(100% - 18px); margin-inline:9px;
+  isolation:isolate; color:#fff4c4; border:2px solid transparent; margin-block:15px 10px;
+  padding:.62rem .85rem .54rem; text-shadow:0 1px 3px #160400,0 0 5px #301000;
+  background:
+    linear-gradient(112deg,transparent 42%,#fff5b733 49%,transparent 56%) 100% 0/300% 100% padding-box,
+    radial-gradient(ellipse at 50% 120%,#be571a,#501920 57%,#160d20 96%) padding-box,
+    linear-gradient(112deg,#dd8b22 30%,#ffdb68 43%,#fffdea 50%,#ffcf50 57%,#cd7215 70%) 100% 0/220% 100% border-box;
+  box-shadow:inset 0 0 0 1px #ffcd5a66,0 0 10px #ffac283d;
 }
-.title-chip[data-title="as de temporada 1"] i { display:none; }
+.title-chip[data-title="as de temporada 1"] i {
+  position:absolute; inset:0; pointer-events:none; font-size:0; z-index:-1;
+}
+.title-chip[data-title="as de temporada 1"] i::before {
+  content:""; position:absolute; width:27px; height:15px; top:-14px; left:calc(50% - 13.5px);
+  background:linear-gradient(115deg,#fac342,#fff5b4 44%,#e69b19 72%,#ffe47e);
+  clip-path:polygon(0 14%,27% 49%,50% 0,73% 49%,100% 14%,88% 78%,12% 78%,12% 86%,88% 86%,88% 100%,12% 100%);
+}
+.title-chip[data-title="as de temporada 1"] i::after {
+  content:""; position:absolute; inset:auto 0 0; height:60%; background:linear-gradient(#ffbe42aa,#200e1b 80%);
+  clip-path:polygon(0 26%,5% 43%,12% 9%,22% 64%,28% 42%,43% 84%,58% 64%,61% 73%,74% 26%,79% 46%,89% 0,100% 56%,100% 100%,0 100%);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .title-chip[data-title="as de temporada 1"] { animation:ts-ace-gold 5.2s ease-in-out infinite; }
+}
+@keyframes ts-ace-gold {
+  0%,12% { background-position:100% 0,center,80% 0; }
+  52%,100% { background-position:0 0,center,20% 0; }
+}
 .title-chip[data-title="as de temporada 1"]::before,
 .title-chip[data-title="as de temporada 1"]::after {
   content:""; position:absolute; pointer-events:none; width:14px; height:14px;
@@ -3458,3 +3483,12 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
   0%,100% { opacity:.84; transform:translate(0,0) scale(.85); }
   50% { opacity:1; transform:translate(var(--dx),var(--dy)) scale(1.32); }
 }
+
+.reward-slide.has-pair { flex-basis:min(100%,clamp(280px,58%,368px)); min-width:0; border-color:#987044; }
+.rail-level { display:flex; align-items:center; justify-content:space-between; padding:.4rem .65rem; background:#160e13; }
+.rail-level b { font:italic 850 .88rem var(--font-display); color:white; }
+.rail-level small { color:#e4ccbd; font:700 .72rem var(--font-tech); }
+.rail-prizes { display:flex; flex:1; }
+.rail-prize { display:flex; flex-direction:column; flex:1 1 0; min-width:0; }
+.rail-prize + .rail-prize { border-left:1px solid #795c37; }
+.rail-prize .rail-status { flex-wrap:wrap; text-align:center; }

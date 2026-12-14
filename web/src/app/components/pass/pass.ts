@@ -63,11 +63,13 @@ export class Pass {
   protected readonly rewardType = REWARD_TYPE;
   protected readonly tab = this.scroll.passTab;
   private readonly miniRail = viewChild<ElementRef<HTMLElement>>('miniRail');
-  protected readonly miniRewards = computed(() => this.track().flatMap(l =>
-    ([l.free, l.premium] as const).flatMap((rw, index) => rw ? [{
-      id: l.level + '-' + index, level: l.level, xp: l.cum, premium: index === 1, rw,
+  protected readonly miniLevels = computed(() => this.track().map(l => ({
+    level: l.level, xp: l.cum,
+    rewards: [l.free, l.premium].flatMap((rw, index) => rw ? [{
+      level: l.level, premium: index === 1, rw,
       ready: rw.state === 'available' && (index === 0 || !!this.pass.profile()?.premium)
-    }] : [])));
+    }] : [])
+  })).filter(l => l.rewards.length));
   protected readonly miniProgress = signal(0);
   protected readonly miniEnd = signal(false);
   // Touch and trackpads use the browser's own momentum; mouse drags use this.
@@ -82,8 +84,10 @@ export class Pass {
 
   protected railStep(el: HTMLElement, dir: number) {
     this.railStop();
-    const stride = (el.firstElementChild?.getBoundingClientRect().width ?? 160) + 12;
-    el.scrollBy({left: stride * dir, behavior: this.scroll.reduceMotion ? 'instant' : 'smooth'});
+    const origin = el.getBoundingClientRect().left;
+    const offsets = Array.from(el.children, card => card.getBoundingClientRect().left - origin);
+    const step = dir > 0 ? offsets.find(x => x > 2) : offsets.reverse().find(x => x < -2);
+    el.scrollBy({left: step ?? dir * el.clientWidth, behavior: this.scroll.reduceMotion ? 'instant' : 'smooth'});
   }
 
   protected railStop() {
@@ -299,8 +303,8 @@ export class Pass {
       const observer = new ResizeObserver(() => {
         if (!rail.clientWidth) return;
         if (!placed) {
-          const cards = this.miniRewards();
-          let i = cards.findIndex(c => c.ready);
+          const cards = this.miniLevels();
+          let i = cards.findIndex(l => l.rewards.some(c => c.ready));
           if (i < 0) i = cards.findIndex(c => c.level > this.myLevel());
           const target = rail.children[i < 0 ? cards.length - 1 : i];
           if (target) {

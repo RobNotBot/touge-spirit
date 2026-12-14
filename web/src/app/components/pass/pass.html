@@ -10,43 +10,49 @@
     (pointerleave)="railLeave($event,miniRail)" (wheel)="railStop()" (dragstart)="$event.preventDefault()"
     (keydown.arrowleft)="railStep(miniRail,-1); $event.preventDefault()"
     (keydown.arrowright)="railStep(miniRail,1); $event.preventDefault()">
-    @for (c of miniRewards(); track c.id) {
-      <article class="reward-slide" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
-        <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level).key : null">
-          @if (c.rw.type === 'titulo') {
-            <app-title-info [name]="c.rw.name" />
-          } @else if (c.rw.type === 'marco') {
-            <i appIcon="image"></i>
-          } @else if (c.rw.image; as im) {
-            <img [class.level-five-badge]="c.level === 5 && !c.premium && c.rw.type === 'insignia'" [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
-          } @else { <i [appIcon]="iconOf(c.rw)"></i> }
-          <b>Nv. {{ c.level }}</b>
-          @if (!inProfile && c.rw.type !== 'titulo') {
-            <button type="button" class="rail-preview" [attr.aria-label]="'Detalles de nivel ' + c.level + ' · ' + display(c.rw.name)"
-              [attr.aria-expanded]="selected() === c.level && selectedPremium() === c.premium" (click)="selectReward(c.level, c.premium)"></button>
+    @for (l of miniLevels(); track l.level) {
+      <article class="reward-slide" [class.has-pair]="l.rewards.length > 1" [attr.aria-label]="'Nivel ' + l.level">
+        <div class="rail-level"><b>Nv. {{ l.level }}</b><small>{{ l.xp }} XP</small></div>
+        <div class="rail-prizes">
+          @for (c of l.rewards; track c.premium) {
+            <div class="rail-prize" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
+              <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level).key : null">
+                @if (c.rw.type === 'titulo') {
+                  <app-title-info [name]="c.rw.name" />
+                } @else if (c.rw.type === 'marco') {
+                  <i appIcon="image"></i>
+                } @else if (c.rw.image; as im) {
+                  <img [class.level-five-badge]="c.level === 5 && !c.premium && c.rw.type === 'insignia'" [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
+                } @else { <i [appIcon]="iconOf(c.rw)"></i> }
+                @if (!inProfile && c.rw.type !== 'titulo') {
+                  <button type="button" class="rail-preview" [attr.aria-label]="'Detalles de nivel ' + c.level + (c.premium ? ' premium · ' : ' gratis · ') + display(c.rw.name)"
+                    [attr.aria-expanded]="selected() === c.level && selectedPremium() === c.premium" (click)="selectReward(c.level, c.premium)"></button>
+                }
+                @if (c.premium) { <span><i appIcon="crown"></i></span> }
+              </div>
+              <div class="reward-copy">
+                <small>{{ c.premium ? 'Premium' : 'Gratis' }}</small>
+                <strong>{{ display(c.rw.name) }}</strong>
+                @if (c.rw.type === 'marco') { <em>+ Banner {{ bannerForFrame(c.level).label }}</em> }
+              </div>
+              @if (c.ready) {
+                <button type="button" class="rail-claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:c.level,track:c.premium ? 'premium' : 'free'},c.rw.name,c.rw.photo)">Reclamar</button>
+              } @else {
+                <div class="rail-status">
+                  <i [appIcon]="c.rw.state === 'done' ? 'circle-check' : c.rw.state === 'pending' ? 'gift' : 'lock'"></i>
+                  {{ c.rw.state === 'done' ? 'Reclamada' : c.rw.state === 'pending' ? 'Pendiente' : c.premium && !pass.profile()?.premium ? 'Solo premium' : 'Bloqueada' }}
+                </div>
+              }
+            </div>
           }
-          @if (c.premium) { <span><i appIcon="crown"></i></span> }
         </div>
-        <div class="reward-copy">
-          <small>{{ c.premium ? 'Premium' : 'Gratis' }} · {{ c.xp }} XP</small>
-          <strong>{{ display(c.rw.name) }}</strong>
-          @if (c.rw.type === 'marco') { <em>+ Banner {{ bannerForFrame(c.level).label }}</em> }
-        </div>
-        @if (c.ready) {
-          <button type="button" class="rail-claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:c.level,track:c.premium ? 'premium' : 'free'},c.rw.name,c.rw.photo)">Reclamar</button>
-        } @else {
-          <div class="rail-status">
-            <i [appIcon]="c.rw.state === 'done' ? 'circle-check' : c.rw.state === 'pending' ? 'gift' : 'lock'"></i>
-            {{ c.rw.state === 'done' ? 'Reclamada' : c.rw.state === 'pending' ? 'Pendiente' : c.premium && !pass.profile()?.premium ? 'Solo premium' : 'Bloqueada' }}
-          </div>
-        }
       </article>
     }
   </div>
   <div class="rail-controls">
-    <button type="button" aria-label="Recompensa anterior" [disabled]="miniProgress() < 0.001" (click)="railStep(miniRail,-1)"><i appIcon="chevron-left"></i></button>
+    <button type="button" aria-label="Nivel anterior" [disabled]="miniProgress() < 0.001" (click)="railStep(miniRail,-1)"><i appIcon="chevron-left"></i></button>
     <div aria-hidden="true"><span [style.left.%]="miniProgress() * 84"></span></div>
-    <button type="button" aria-label="Siguiente recompensa" [disabled]="miniEnd()" (click)="railStep(miniRail,1)"><i appIcon="chevron-right"></i></button>
+    <button type="button" aria-label="Siguiente nivel" [disabled]="miniEnd()" (click)="railStep(miniRail,1)"><i appIcon="chevron-right"></i></button>
   </div>
 </ng-template>
 <ng-template #claimForm>
