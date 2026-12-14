@@ -1,3 +1,4 @@
+import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KIND_LABEL, SUPPORTER_COLOR, bannerForFrame } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
@@ -12,7 +13,7 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 /** Mi perfil: foto (por defecto la de mi coche), título, racha, historial, misiones y recompensas. */
 @Component({
   selector: 'app-my-profile',
-  imports: [Icon, Avatar, PlateTool],
+  imports: [TitleInfo, Icon, Avatar, PlateTool],
   templateUrl: './my-profile.html',
   styleUrl: './my-profile.css',
   encapsulation: ViewEncapsulation.None,
@@ -182,7 +183,9 @@ export class MyProfile {
     if (!me) return [];
     const owned = me.inventory.titles;
     const valid: string[] = [];
-    for (const t of this.pass.titles() ?? (me.title ? [me.title] : [])) {
+    const saved = this.pass.titles() ?? (me.title ? [me.title] : []);
+    const initial = me.title === 'Fundador' && !saved.includes(me.title) ? [me.title, ...saved] : saved;
+    for (const t of initial) {
       if (!owned.includes(t) || valid.includes(t) || (this.isDriving(t) && valid.some(v => this.isDriving(v)))) continue;
       valid.push(t);
     }

@@ -13,17 +13,17 @@
     @for (c of miniRewards(); track c.id) {
       <article class="reward-slide" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
         <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level).key : null">
-          @if (c.rw.type === 'titulo' && pass.isNovato(c.rw.name)) {
-            <em class="novato-plate" aria-hidden="true"></em>
+          @if (c.rw.type === 'titulo') {
+            <app-title-info [name]="c.rw.name" />
           } @else if (c.rw.type === 'marco') {
             <i appIcon="image"></i>
           } @else if (c.rw.image; as im) {
             <img [class.level-five-badge]="c.level === 5 && !c.premium && c.rw.type === 'insignia'" [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
           } @else { <i [appIcon]="iconOf(c.rw)"></i> }
           <b>Nv. {{ c.level }}</b>
-          @if (!inProfile) {
+          @if (!inProfile && c.rw.type !== 'titulo') {
             <button type="button" class="rail-preview" [attr.aria-label]="'Detalles de nivel ' + c.level + ' · ' + display(c.rw.name)"
-              [attr.aria-expanded]="selected() === c.level" (click)="selected.set(selected() === c.level ? null : c.level)"></button>
+              [attr.aria-expanded]="selected() === c.level && selectedPremium() === c.premium" (click)="selectReward(c.level, c.premium)"></button>
           }
           @if (c.premium) { <span><i appIcon="crown"></i></span> }
         </div>
@@ -297,7 +297,7 @@
                     @if (rw) {
                       <li [class.is-premium]="$index === 1">
                         <span class="bp-detail__kind">{{ $index === 1 ? 'Premium' : l.overpass ? 'Título' : 'Gratis' }}</span>
-                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>{{ display(rw.name) }}<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco') { + banner «{{ bannerForFrame(l.level).label }}» }@if (rw.photo) { · pide una foto }</small></span>
+                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>@if (rw.type === 'titulo') { <app-title-info [name]="rw.name" /> } @else { {{ display(rw.name) }} }<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco') { + banner «{{ bannerForFrame(l.level).label }}» }@if (rw.photo) { · pide una foto }</small></span>
                         @if (pass.profile()) {
                           @if ($index === 1 && !pass.profile()!.premium && rw.state === 'locked') {
                             <span class="rw__chip">⭐ Solo premium</span>
@@ -318,9 +318,12 @@
                   }
                 </ul>
               </div>
-              <div class="bp-detail__media" [style.background]="mediaSrc(l) ? headline(l)?.image?.color : null">
-                @if (headline(l)?.type === 'titulo' && pass.isNovato(headline(l)?.name)) {
-                  <em class="novato-plate" aria-hidden="true"></em>
+              <div class="bp-detail__media reward-surface" [class.is-premium]="selectedPremium()"
+                [class.is-ready]="headline(l)?.state === 'available' && (!selectedPremium() || !!pass.profile()?.premium)"
+                [class.is-done]="headline(l)?.state === 'done'"
+                [attr.data-art]="headline(l)?.type === 'marco' ? bannerForFrame(l.level).key : null">
+                @if (headline(l)?.type === 'titulo') {
+                  <app-title-info [name]="headline(l)?.name ?? ''" />
                 } @else if (mediaSrc(l); as src) {
                   <img [src]="pass.photoUrl(src, 1400)" [attr.alt]="display(headline(l)?.name)" loading="lazy">
                 } @else {
@@ -368,7 +371,7 @@
                   }
                 </span>
                 @if (m.reward) {
-                  <span class="mission__reward"><i [appIcon]="iconOf({ name: m.reward, type: m.reward_type || 'insignia' })"></i>{{ m.reward }}@if (m.needs_photo) { (con foto) }</span>
+                  <span class="mission__reward"><i [appIcon]="iconOf({ name: m.reward, type: m.reward_type || 'insignia' })"></i>@if (m.reward_type === 'titulo') { <app-title-info [name]="m.reward" /> } @else { {{ m.reward }} }@if (m.needs_photo) { (con foto) }</span>
                 }
                 @if (pass.profile()) {
                   @switch (m.state) {
@@ -480,7 +483,7 @@
                     <span class="podium__medal" aria-hidden="true">{{ r.pos === 1 ? '🥇' : r.pos === 2 ? '🥈' : '🥉' }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" [size]="r.pos === 1 ? 'lg' : 'md'" />
                     <strong class="podium__name">{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
-                    <small class="podium__title">@if (pass.isNovato(r.title)) { <em class="novato-plate" role="img" aria-label="Novato"></em> } @else { {{ r.title || '—' }} }</small>
+                    <small class="podium__title">@if (r.title) { <app-title-info [name]="r.title" /> } @else { — }</small>
                     <span class="podium__xp"><b>Nv. {{ r.level }}</b> · {{ r.xp }} XP</span>
                     <span class="podium__block"><span class="visually-hidden">Puesto </span>{{ r.pos }}</span>
                   </li>
@@ -497,7 +500,7 @@
                     <span class="rank-list__who">
                       <strong>{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
                       <small>
-                        @if (pass.isNovato(r.title)) { <em class="novato-plate" role="img" aria-label="Novato"></em> } @else { {{ r.title || '—' }} }
+                        @if (r.title) { <app-title-info [name]="r.title" /> } @else { — }
                         @if (r.premium) { · <span class="badge-premium badge-premium--tiny"><i appIcon="star"></i>Premium</span> }
                         @if (r.supporter; as sr) { · <span class="badge-supporter badge-supporter--tiny" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
                       </small>

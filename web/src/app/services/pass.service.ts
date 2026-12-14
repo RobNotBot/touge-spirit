@@ -33,8 +33,8 @@ export class PassService {
       await this.api.writeTitles(titles);
       if (id !== this.userId()) return false;
       this.titles.set(titles);
-      if (titles[0] && titles[0] !== this.profile()?.title) {
-        const error = await this.setProfile({ title: titles[0] });
+      if ((titles[0] ?? null) !== this.profile()?.title) {
+        const error = await this.setProfile({ title: titles[0] ?? null });
         if (error) return false;
       }
       return true;

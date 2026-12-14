@@ -1,3 +1,4 @@
+import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { REWARD_STATE, REWARD_TYPE, rewardIcon } from '../../pass.config';
 import type { Reward } from '../../services/pass-api';
@@ -7,11 +8,11 @@ import { Icon } from '../icon/icon';
 /** Recompensa del pase: imagen (o icono de su tipo), nombre, estado y botón de reclamar. */
 @Component({
   selector: 'app-reward-card',
-  imports: [Icon],
+  imports: [TitleInfo, Icon],
   template: `
     @if (reward(); as r) {
-      <span class="rw__img" [style.background]="r.image?.color">
-        @if (r.type === 'titulo' && pass.isNovato(r.name)) { <em class="novato-plate" aria-hidden="true"></em> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
+      <span class="rw__img reward-surface" [class.is-premium]="premium()" [class.is-ready]="claimable() && !noPremium()" [class.is-done]="r.state === 'done'">
+        @if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
         <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
       </span>
       <span class="rw__name">{{ name() }}</span>

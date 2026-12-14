@@ -18,8 +18,7 @@
         <h2>{{ me.alias }}</h2>
         <div class="me__badges">
           @for (t of equipped(); track t) {
-            @if (pass.isNovato(t)) { <em class="novato-plate" role="img" aria-label="Novato"></em> }
-            @else { <span class="pilot-tag" [class.skill-tag]="isDriving(t)"><i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }}</span> }
+            <app-title-info [name]="t" />
           }
           @if (badge(); as b) { <span class="featured-badge"><i appIcon="medal"></i> {{ b.name }}</span> }
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
@@ -124,14 +123,15 @@
           <p class="acct__hint">Reclama el marco de cada nivel en el <a href="#pase">pase de batalla</a> para desbloquear su banner.</p>
         }
         <h4>Títulos · {{ equipped().length }}/5</h4>
-        <p class="acct__hint">Pulsa para poner o quitar un título. Solo puedes llevar un nivel de pilotaje. El primero es tu título principal.</p>
+        <p class="acct__hint">Pulsa el título para ver su ficha. Solo puedes llevar un nivel de pilotaje. El primero es tu título principal.</p>
         <div class="pilot-titles">
           @for (t of me.inventory.titles; track t) {
-            <button type="button" class="pilot-tag" [class.skill-tag]="isDriving(t)" [class.novato-choice]="pass.isNovato(t)" [disabled]="busy()" [attr.aria-pressed]="equipped().includes(t)" (click)="toggleTitle(t)">
-              @if (pass.isNovato(t)) { <em class="novato-plate" role="img" aria-label="Novato"></em> }
-              @else { <i [appIcon]="isDriving(t) ? 'gauge' : 'award'"></i>{{ t }} }
-              @if (equipped().includes(t)) { <i appIcon="circle-check"></i> }
-            </button>
+            <div class="title-option">
+              <app-title-info [name]="t" />
+              <button type="button" [disabled]="busy()" [attr.aria-label]="(equipped().includes(t) ? 'Quitar ' : 'Equipar ') + t" (click)="toggleTitle(t)">
+                {{ equipped().includes(t) ? 'Quitar' : 'Equipar' }}
+              </button>
+            </div>
           } @empty { <p class="acct__hint">Reclama tu primer título en el pase.</p> }
         </div>
         <h4>Marco de perfil</h4>

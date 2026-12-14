@@ -1,3 +1,4 @@
+import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { CONFIG } from '../../config';
@@ -32,7 +33,7 @@ const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-di
  */
 @Component({
   selector: 'app-pass',
-  imports: [NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
+  imports: [TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -149,6 +150,13 @@ export class Pass {
   }
   protected readonly bannerForFrame = bannerForFrame;
   /** Nivel elegido en la tira (null = el que toca: lo que puedo reclamar o el siguiente). */
+  protected readonly selectedPremium = signal(false);
+  protected selectReward(level: number, premium: boolean) {
+    const close = this.selected() === level && this.selectedPremium() === premium;
+    this.selectedPremium.set(premium);
+    this.selected.set(close ? null : level);
+    this.mediaIndex.set(0);
+  }
   protected readonly selected = signal<number | null>(null);
   /** Vista elegida de la galería del nivel (la camiseta: delante, detrás…). */
   protected readonly mediaIndex = signal(0);
@@ -451,9 +459,8 @@ export class Pass {
   }
 
   // ------------------------------------------------------------ Tira de niveles
-  /** La recompensa que representa al nivel: la que tiene foto (la camiseta) o, si no, la premium o la gratis. */
   protected headline(l: PassLevel): Reward | null {
-    return [l.premium, l.free].find((r) => r?.image) ?? l.premium ?? l.free;
+    return this.selectedPremium() ? l.premium ?? l.free : l.free ?? l.premium;
   }
   protected claimable(l: PassLevel) {
     const prem = !!this.pass.profile()?.premium;

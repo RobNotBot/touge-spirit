@@ -3265,21 +3265,27 @@ main.view-profile > :not(app-pass) { display:none !important; }
 }
 .reward-rail::-webkit-scrollbar { display:none; }
 .reward-rail.is-dragging { cursor:grabbing; scroll-snap-type:none; }
+.reward-surface, .reward-slide { --tone:#ff9997; }
 .reward-slide {
-  --tone:#ff9997; flex:0 0 clamp(152px,29%,184px); scroll-snap-align:start;
+  flex:0 0 clamp(152px,29%,184px); scroll-snap-align:start;
   display:flex; flex-direction:column; background:linear-gradient(160deg,#521c23,#190f13);
   border:1px solid #87353b; border-radius:12px; overflow:hidden; transition:transform .22s var(--ease),border-color .22s;
 }
-.reward-slide.is-premium { --tone:#ffd16b; background:linear-gradient(150deg,#453217,#221b18); border-color:#795c37; }
-.reward-slide.is-ready { --tone:#63ebbf; border-color:var(--tone); box-shadow:0 0 16px #2ce3a42b; }
-.reward-slide.is-done { --tone:#6ee6be; }
+.reward-surface.is-premium, .reward-slide.is-premium { --tone:#ffd16b; }
+.reward-slide.is-premium { background:linear-gradient(150deg,#453217,#221b18); border-color:#795c37; }
+.reward-surface.is-ready, .reward-slide.is-ready { --tone:#63ebbf; }
+.reward-slide.is-ready { border-color:var(--tone); box-shadow:0 0 16px #2ce3a42b; }
+.reward-surface.is-done, .reward-slide.is-done { --tone:#6ee6be; }
 @media(hover:hover) { .reward-rail:not(.is-dragging) .reward-slide:hover { transform:translateY(-4px); border-color:var(--tone); } }
 .reward-art {
   position:relative; isolation:isolate; display:grid; place-items:center; height:98px; overflow:hidden;
-  color:var(--tone); font-size:2.6rem; background:repeating-linear-gradient(120deg,transparent 0 18px,#ffffff06 19px 21px),radial-gradient(ellipse at 50% 95%,color-mix(in srgb,var(--tone) 42%,#18090c),#100c10 95%);
+  color:var(--tone); font-size:2.6rem;
 }
-.reward-art[data-art] { background:radial-gradient(circle at 73% 44%,var(--orb) 0 14%,transparent 15%),linear-gradient(160deg,#080b24,var(--art)); }
-.reward-art[data-art]::before { content:''; position:absolute; inset:0; z-index:-1; background:#0a1028; clip-path:polygon(0 60%,17% 35%,60% 82%,84% 61%,100% 72%,100% 100%,0 100%); }
+.reward-surface, .reward-art {
+  background:repeating-linear-gradient(120deg,transparent 0 18px,#ffffff06 19px 21px),radial-gradient(ellipse at 50% 95%,color-mix(in srgb,var(--tone) 42%,#18090c),#100c10 95%);
+}
+:is(.reward-art,.reward-surface)[data-art] { background:radial-gradient(circle at 73% 44%,var(--orb) 0 14%,transparent 15%),linear-gradient(160deg,#080b24,var(--art)); }
+:is(.reward-art,.reward-surface)[data-art]::before { content:''; position:absolute; inset:0; z-index:-1; background:#0a1028; clip-path:polygon(0 60%,17% 35%,60% 82%,84% 61%,100% 72%,100% 100%,0 100%); }
 .reward-art>i { filter:drop-shadow(0 5px 10px #0007); transform:rotate(-8deg); }
 .reward-art img { width:62%; height:56px; position:absolute; inset:0; margin:auto; object-fit:contain; pointer-events:none; }
 /* La corona ya incluye margen transparente en el archivo. */
@@ -3322,28 +3328,43 @@ button.pilot-tag[aria-pressed=false] { background:#0c0e18; border-color:var(--li
 .driver-people li { padding:.55rem; border-top:1px solid var(--line-2); overflow-wrap:anywhere; }
 .driver-people small { display:block; color:var(--accent-hi); }
 
-/* Placa original del título gratuito. */
-.novato-plate {
-  display:inline-block; position:relative; vertical-align:middle; width:10rem; max-width:100%;
-  aspect-ratio:1516/234; overflow:hidden; border-radius:5% / 34%;
-  background:url('/img/novato.png') center / contain no-repeat;
-  pointer-events:none; align-self:center;
+/* Títulos del pase y del perfil */
+.reward-surface { isolation:isolate; }
+.reward-surface > img { object-fit:contain; }
+app-title-info { display:inline-grid; min-width:0; max-width:100%; vertical-align:middle; }
+.reward-art app-title-info { max-width:95%; margin-top:1.4rem; }
+.title-chip, .title-sheet { --ink:#ff696e; --base:#301217; }
+[data-rank="Raro"] { --ink:#6cd8ff; --base:#102b48; }
+[data-rank="Épico"] { --ink:#d3a6ff; --base:#35195a; }
+[data-rank="Legendario"] { --ink:#ffdd7c; --base:#563308; }
+[data-rank="Mítico"] { --ink:#88ffe1; --base:#202055; }
+.title-chip {
+  display:inline-flex; align-items:center; justify-content:center; gap:.35rem;
+  padding:.38rem .55rem; min-height:2rem; max-width:100%; overflow-wrap:anywhere;
+  border:1px solid color-mix(in srgb,var(--ink) 70%,black); border-radius:.42rem;
+  background:linear-gradient(112deg,var(--base),#090910 75%,var(--base));
+  color:#fff; font:italic 800 .76rem/1.15 var(--font-display); letter-spacing:.035em;
+  text-transform:uppercase; cursor:pointer; box-shadow:inset 0 -2px var(--ink);
 }
-.novato-plate::after {
-  content:""; position:absolute; inset:0;
-  background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.14) 49%,transparent 61%);
-  transform:translateX(-100%);
+.title-chip i { color:var(--ink); font-style:normal; }
+.title-chip[data-rank="Legendario"] { color:#ffe9a7; background:linear-gradient(115deg,#261708,#754810 40%,#402507 56%,#201409); }
+.title-chip[data-rank="Mítico"] {
+  border-color:transparent;
+  background:linear-gradient(110deg,#261344,#0b2233) padding-box,linear-gradient(115deg,#75ffe2,#aea2ff,#ff83c8,#fff099) border-box;
 }
-@media (prefers-reduced-motion:no-preference) {
-  .novato-plate::after { animation:novato-sheen 8s ease-in-out infinite; }
+.title-chip:hover, .title-chip:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+dialog.title-sheet {
+  width:min(22rem,92vw); max-height:88dvh; overflow:auto; margin:auto; padding:1.3rem;
+  border:1px solid var(--ink); border-radius:1rem; text-align:left; text-transform:none;
+  background:linear-gradient(150deg,var(--base),#101017 58%); color:white;
+  font:500 .96rem/1.5 var(--font-display); letter-spacing:normal; white-space:normal;
 }
-@keyframes novato-sheen {
-  0%,78% { transform:translateX(-100%); }
-  100% { transform:translateX(100%); }
+dialog.title-sheet b { color:var(--ink); text-transform:uppercase; font-size:.8rem; letter-spacing:.12em; }
+dialog.title-sheet h3 { margin:.35rem 0; font:italic 800 1.45rem/1.1 var(--font-display); }
+dialog.title-sheet h4 { margin:1rem 0 .25rem; color:var(--ink); }
+dialog.title-sheet p { color:#eeeaf4; margin:.45rem 0; font:inherit; }
+dialog.title-sheet button, .title-option button:not(.title-chip) {
+  padding:.55rem .8rem; border-radius:.45rem; color:white; background:#282838; cursor:pointer;
 }
-.reward-art .novato-plate { width:min(62%, 7rem); }
-.rw__img .novato-plate { width:92%; }
-.bp-detail__media .novato-plate { width:min(88%,25rem); }
-.podium__title .novato-plate,.rank-list__who .novato-plate { width:6.25rem; }
-button.pilot-tag.novato-choice { background:#101014; padding:.35rem; max-width:100%; }
-button.novato-choice[aria-pressed=true] { border-color:#ef4444; color:white; }
+dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink); color:#101017; font-weight:800; }
+.title-option { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
