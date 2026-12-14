@@ -29,13 +29,13 @@ import { UiService } from './services/ui.service';
     <main id="main">
       <app-hero />
       <app-event />
-      <app-about />
       <app-garage ngSkipHydration />
       <app-routes-section />
       <app-pass ngSkipHydration />
       <app-support ngSkipHydration />
       <app-talleres ngSkipHydration />
       <app-rules />
+      <app-about />
       <app-community />
     </main>
     <app-footer />

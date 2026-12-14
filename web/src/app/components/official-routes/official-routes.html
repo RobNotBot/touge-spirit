@@ -1,5 +1,5 @@
 @if (next; as r) {
-  <article class="next-route reveal" aria-labelledby="next-route-title">
+  <article class="next-route" aria-labelledby="next-route-title">
     @if (r.poster; as p) {
       <a class="next-route__poster" [href]="p.base + '-1100.webp'" target="_blank" rel="noopener">
         <img [src]="p.base + '-1100.webp'" [attr.srcset]="p.base + '-640.webp 640w, ' + p.base + '-1100.webp 864w'" sizes="(min-width: 960px) 360px, 80vw" [alt]="p.alt" [width]="p.w" [height]="p.h" loading="lazy" decoding="async">
@@ -29,7 +29,7 @@
 }
 
 @if (done.length) {
-  <section class="done-routes reveal" aria-labelledby="done-routes-title">
+  <section class="done-routes" aria-labelledby="done-routes-title">
     <p class="eyebrow" id="done-routes-title">Rutas hechas · 走った道</p>
     <ol class="done-routes__list">
       @for (r of done; track r.n) {

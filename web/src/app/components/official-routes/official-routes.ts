@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { CONFIG } from '../../config';
-import { RevealDirective } from '../../directives/reveal.directive';
 import { OFFICIAL_ROUTES, type OfficialRoute } from '../../rutas.config';
 import { Icon } from '../icon/icon';
 
@@ -13,7 +12,7 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/M
 /** Próxima ruta oficial (destacada, con cartel) y las que ya hemos hecho. */
 @Component({
   selector: 'app-official-routes',
-  imports: [Icon, RevealDirective],
+  imports: [Icon],
   templateUrl: './official-routes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
