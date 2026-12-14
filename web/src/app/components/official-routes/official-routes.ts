@@ -17,15 +17,36 @@ const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/M
   imports: [Icon, Avatar],
   templateUrl: './official-routes.html',
   styles: [`
-    .done-routes__list { grid-template-columns: repeat(auto-fit,minmax(min(100%,290px),1fr)); align-items:start; gap:1rem; }
-    .done-routes__list > li { display:block; min-width:0; padding:0; border-radius:12px; }
-    .done-routes__list > li.active { border-color:var(--accent-hi); }
-    .route-toggle { display:grid; grid-template-columns:auto 1fr auto; text-align:left; align-items:center; gap:1rem; width:100%; padding:1rem; color:inherit; border-radius:12px; }
-    .route-toggle:hover { background:#ffffff08; }
-    .route-toggle strong { font-size:1.2rem; }
-    .route-toggle small { color:var(--muted); font-size:.8rem; }
-    .route-action { font:700 .8rem var(--font-tech); color:#ff989c; }
-    .attendance { margin:0 1rem; padding:1rem 0; border-top:1px solid var(--line); font-size:.9rem; }
+    .deck-top,.deck-top nav { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
+    .deck-top p { margin:0; }
+    .deck-top nav { font:700 .8rem var(--font-tech); }
+    .deck-top button { border-radius:50%; width:40px; height:40px; border:1px solid var(--line-2); color:white; background:var(--panel); }
+    .deck-top button:disabled { opacity:.32; }
+    .done-routes__list { display:grid; grid-template-columns:100%; justify-items:center; isolation:isolate; overflow:clip; padding:1rem 0; touch-action:pan-y pinch-zoom; user-select:none; }
+    .done-routes__list > li { grid-area:1/1; display:block; min-width:0; padding:0; width:70%; border-radius:16px; background:linear-gradient(125deg,#2c303b,#13151c); border:1px solid #ffffff36; transform:translateX(var(--offset,0%)) scale(.9); transition:transform .32s ease; }
+    .done-routes__list > li[hidden] { display:none; }
+    .done-routes__list > li.front { z-index:2; transform:translateX(calc(var(--offset,0%) + var(--pull))) scale(1); background:repeating-linear-gradient(120deg,transparent 0 25px,#ffffff05 25px 27px),linear-gradient(110deg,#751725,#220f17 75%); border-color:#d94b55; box-shadow:0 6px 16px #0006; }
+    .done-routes__list > li:only-child { width:100%; }
+    .front.first { --offset:-20%; }
+    .front.last { --offset:20%; }
+    .behind-left { --offset:-26%; }
+    .behind-right { --offset:26%; }
+    .behind-right.first { --offset:25%; }
+    .behind-left.last { --offset:-25%; }
+    .route-toggle { display:grid; align-content:center; gap:.45rem; text-align:left; width:100%; height:100%; min-height:9rem; padding:clamp(.65rem,2.4vw,1.6rem); color:inherit; border-radius:inherit; cursor:grab; }
+    .done-routes__list:active > li.front { transition:none; }
+    .route-toggle:active { cursor:grabbing; }
+    .route-toggle:focus-visible { outline:2px solid white; outline-offset:-4px; }
+    .route-toggle > span { pointer-events:none; }
+    .behind-right .route-toggle { text-align:right; }
+    .done-routes__n { color:#ffb1b5; font-size:1.55rem; }
+    .route-toggle strong { font-size:clamp(1.05rem,3vw,2rem); overflow-wrap:anywhere; }
+    .route-toggle small { color:#e4cdd1; font-size:.8rem; }
+    .route-action { font:700 .8rem var(--font-tech); color:#ffb8bb; }
+    li:not(.front) .route-action { visibility:hidden; }
+    @media(max-width:680px) { li:not(.front) .done-routes__name small { visibility:hidden; } li:not(.front) strong { font-size:.75rem; } li:not(.front) .route-toggle { padding-inline:.45rem; } }
+    @media(prefers-reduced-motion:reduce) { .done-routes__list > li { transition:none; } }
+    .attendance { padding:1rem; border:1px solid var(--line); border-radius:14px; background:var(--panel); font-size:.9rem; }
     .attendance a, .attendance button { color:#ffa1a5; text-decoration:underline; }
     .lineup-head { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
     .lineup-head strong { font:700 .85rem var(--font-tech); }
@@ -148,6 +169,51 @@ export class OfficialRoutes {
   protected release(el: HTMLElement) {
     this.drag = null;
     el.classList.remove('dragging');
+  }
+
+  protected readonly front = signal(0);
+  protected readonly pull = signal(0);
+  private swipe?: { id:number; x:number; y:number; width:number };
+  private swiped = false;
+
+  protected deckStart(e: PointerEvent) {
+    if (!e.isPrimary || e.button !== 0) return;
+    this.swiped = false;
+    const target = e.target as HTMLElement;
+    this.swipe = {id:e.pointerId,x:e.clientX,y:e.clientY,width:(e.currentTarget as HTMLElement).clientWidth};
+    target.setPointerCapture(e.pointerId);
+  }
+  protected deckMove(e: PointerEvent) {
+    const s = this.swipe;
+    if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.x;
+    if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - s.y)) return;
+    this.swiped = true;
+    this.pull.set(Math.max(-s.width*.1,Math.min(s.width*.1,dx*.55)));
+  }
+  protected deckCancel() { this.swipe = undefined; this.pull.set(0); }
+  protected deckEnd(e: PointerEvent) {
+    const s = this.swipe;
+    if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.x;
+    this.deckCancel();
+    if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(e.clientY - s.y)) {
+      this.swiped = true;
+      this.shift(dx < 0 ? 1 : -1);
+    }
+  }
+  protected shift(direction:number, focus = false) {
+    const next = this.front() + direction;
+    const route = this.done[next];
+    if (!route) return;
+    this.front.set(next);
+    if (this.selected()) this.selected.set(route);
+    if (focus) document.getElementById('route-card-' + route.n)?.focus({preventScroll:true});
+  }
+  protected pick(e:MouseEvent, index:number) {
+    if (e.detail && this.swiped) return;
+    this.front.set(index);
+    this.toggle(this.done[index]);
   }
 
   protected toggle(route: OfficialRoute) {

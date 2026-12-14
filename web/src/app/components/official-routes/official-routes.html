@@ -30,61 +30,76 @@
 
 @if (done.length) {
   <section class="done-routes" aria-labelledby="done-routes-title">
-    <p class="eyebrow" id="done-routes-title">Rutas realizadas · 走った道</p>
-    <ol class="done-routes__list">
-      @for (r of done; track r.n) {
-        <li [class.active]="selected() === r">
-          <button type="button" class="route-toggle" (click)="toggle(r)"
-            [attr.aria-expanded]="selected() === r" [attr.aria-controls]="'asistencia-' + r.n">
+    <div class="deck-top">
+      <p class="eyebrow" id="done-routes-title">Rutas realizadas · 走った道</p>
+      @if (done.length > 1) {
+        <nav aria-label="Cambiar ruta">
+          <button type="button" aria-label="Ruta anterior" [disabled]="front() === 0" (click)="shift(-1)"><i appIcon="chevron-left"></i></button>
+          <span aria-live="polite">{{ front() + 1 }} / {{ done.length }}</span>
+          <button type="button" aria-label="Ruta siguiente" [disabled]="front() === done.length - 1" (click)="shift(1)"><i appIcon="chevron-right"></i></button>
+        </nav>
+      }
+    </div>
+    <ol class="done-routes__list" (keydown.arrowleft)="shift(-1,true); $event.preventDefault()"
+        (keydown.arrowright)="shift(1,true); $event.preventDefault()"
+        (pointerdown)="deckStart($event)" (pointermove)="deckMove($event)"
+        (pointerup)="deckEnd($event)" (pointercancel)="deckCancel()" (dragstart)="$event.preventDefault()">
+      @for (r of done; track r.n; let i = $index) {
+        <li [class.front]="front() === i" [class.behind-left]="i < front()" [class.behind-right]="i > front()"
+            [hidden]="i < front() - 1 || i > front() + 1"
+            [class.first]="front() === 0 && done.length > 1" [class.last]="front() === done.length - 1 && done.length > 1"
+            [style.--pull]="pull() + 'px'">
+          <button type="button" class="route-toggle" [id]="'route-card-' + r.n" (click)="pick($event,i)"
+            [attr.aria-current]="i === front() ? 'true' : null" [attr.aria-expanded]="selected() === r" aria-controls="route-attendance">
             <span class="done-routes__n">{{ r.n < 10 ? '0' + r.n : r.n }}</span>
             <span class="done-routes__name"><strong>{{ r.title }}</strong>
               @if (r.date) { <small>{{ short(r.date) }}</small> }
             </span>
             <span class="route-action">{{ selected() === r ? 'Cerrar −' : 'Asistentes +' }}</span>
           </button>
-          <div class="attendance" [id]="'asistencia-' + r.n" [hidden]="selected() !== r" aria-live="polite">
-            @if (selected() === r) {
-              @if (pass.status() === 'loading') { Cargando… }
-              @else if (pass.status() !== 'ready') { El registro de asistencia no está disponible en este momento. }
-              @else if (!pass.userId()) { <a href="#perfil">Inicia sesión</a> para ver quién vino y con qué coche. }
-              @else if (state() === 'loading') { Consultando asistencias… }
-              @else if (state() === 'missing') { No hay una actividad vinculada a esta ruta. }
-              @else if (state() === 'error') {
-                No se pudo cargar la lista. <button type="button" (click)="retry.set(retry() + 1)">Reintentar</button>
-              } @else if (roster().length) {
-                <div class="lineup-head">
-                  <strong>{{ partial() ? 'Lista parcial' : 'Asistentes' }} <b>{{ roster().length }}</b></strong>
-                  @if (left() || right()) {
-                    <nav [attr.aria-label]="'Desplazar asistentes de ' + r.title">
-                      <button type="button" aria-label="Asistentes anteriores" [disabled]="!left()" (click)="step(lineup,-1)"><i appIcon="chevron-left"></i></button>
-                      <button type="button" aria-label="Asistentes siguientes" [disabled]="!right()" (click)="step(lineup,1)"><i appIcon="chevron-right"></i></button>
-                    </nav>
-                  }
-                </div>
-                <dl #lineup class="lineup" tabindex="0" [attr.aria-label]="'Asistentes de ' + r.title"
-                  (scroll)="measure(lineup)" (pointerdown)="grab($event,lineup)" (pointermove)="move($event,lineup)"
-                  (pointerup)="coast($event,lineup)" (wheel)="stop()" (dragstart)="$event.preventDefault()"
-                  (lostpointercapture)="release(lineup)" (pointercancel)="release(lineup)"
-                  (keydown.arrowleft)="step(lineup,-1); $event.preventDefault()"
-                  (keydown.arrowright)="step(lineup,1); $event.preventDefault()">
-                  @for (person of cards(); track person.alias) {
-                    <div>
-                      <dt><div><app-avatar [alias]="person.alias" [photo]="person.photo" [frame]="person.frame" /><span aria-hidden="true">#{{ $index < 9 ? '0' : '' }}{{ $index + 1 }}</span></div>{{ person.alias }}</dt>
-                      <dd>
-                        @if (person.garage) { <small>GARAJE</small>{{ person.garage }} }
-                        @else if (person.signup) { <small>INSCRIPCIÓN</small>{{ person.signup }} }
-                        @else { Sin coche vinculado }
-                      </dd>
-                    </div>
-                  }
-                </dl>
-                @if (partial()) { <small>Faltan las asistencias sin inscripción previa.</small> }
-              } @else if (partial()) { La lista completa aún no está disponible. }
-              @else { No hay asistencias visibles para esta ruta. }
-            }
-          </div>
         </li>
       }
     </ol>
+    <div class="attendance" id="route-attendance" [hidden]="!selected()" aria-live="polite">
+      @if (selected(); as r) {
+        @if (pass.status() === 'loading') { Cargando… }
+        @else if (pass.status() !== 'ready') { El registro de asistencia no está disponible en este momento. }
+        @else if (!pass.userId()) { <a href="#perfil">Inicia sesión</a> para ver quién vino y con qué coche. }
+        @else if (state() === 'loading') { Consultando asistencias… }
+        @else if (state() === 'missing') { No hay una actividad vinculada a esta ruta. }
+        @else if (state() === 'error') {
+          No se pudo cargar la lista. <button type="button" (click)="retry.set(retry() + 1)">Reintentar</button>
+        } @else if (roster().length) {
+          <div class="lineup-head">
+            <strong>{{ partial() ? 'Lista parcial' : 'Asistentes' }} <b>{{ roster().length }}</b></strong>
+            @if (left() || right()) {
+              <nav [attr.aria-label]="'Desplazar asistentes de ' + r.title">
+                <button type="button" aria-label="Asistentes anteriores" [disabled]="!left()" (click)="step(lineup,-1)"><i appIcon="chevron-left"></i></button>
+                <button type="button" aria-label="Asistentes siguientes" [disabled]="!right()" (click)="step(lineup,1)"><i appIcon="chevron-right"></i></button>
+              </nav>
+            }
+          </div>
+          <dl #lineup class="lineup" tabindex="0" [attr.aria-label]="'Asistentes de ' + r.title"
+            (scroll)="measure(lineup)" (pointerdown)="grab($event,lineup)" (pointermove)="move($event,lineup)"
+            (pointerup)="coast($event,lineup)" (wheel)="stop()" (dragstart)="$event.preventDefault()"
+            (lostpointercapture)="release(lineup)" (pointercancel)="release(lineup)"
+            (keydown.arrowleft)="step(lineup,-1); $event.preventDefault()"
+            (keydown.arrowright)="step(lineup,1); $event.preventDefault()">
+            @for (person of cards(); track person.alias) {
+              <div>
+                <dt><div><app-avatar [alias]="person.alias" [photo]="person.photo" [frame]="person.frame" /><span aria-hidden="true">#{{ $index < 9 ? '0' : '' }}{{ $index + 1 }}</span></div>{{ person.alias }}</dt>
+                <dd>
+                  @if (person.garage) { <small>GARAJE</small>{{ person.garage }} }
+                  @else if (person.signup) { <small>INSCRIPCIÓN</small>{{ person.signup }} }
+                  @else { Sin coche vinculado }
+                </dd>
+              </div>
+            }
+          </dl>
+          @if (partial()) { <small>Faltan las asistencias sin inscripción previa.</small> }
+        } @else if (partial()) { La lista completa aún no está disponible. }
+        @else { No hay asistencias visibles para esta ruta. }
+      }
+    </div>
   </section>
 }
