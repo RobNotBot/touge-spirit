@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KIND_LABEL, SUPPORTER_COLOR, bannerForFrame } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
@@ -6,6 +6,7 @@ import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 import { PlateTool, type ProcessedPhoto } from '../plate-tool/plate-tool';
 
+interface Pilot { alias: string; avatar: CarPhoto | null; following: boolean; followsMe: boolean }
 const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Mi perfil: foto (por defecto la de mi coche), título, racha, historial, misiones y recompensas. */
@@ -19,6 +20,54 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 })
 export class MyProfile {
   protected readonly pass = inject(PassService);
+  // El panel se activa únicamente si la función de la base de datos está instalada.
+  protected readonly pilots = signal<Pilot[] | null>(null);
+  protected readonly peopleTab = signal<'followers' | 'following' | 'all' | null>(null);
+  protected readonly following = computed(() => this.pilots()?.filter(p => p.following).length ?? 0);
+  protected readonly followers = computed(() => this.pilots()?.filter(p => p.followsMe).length ?? 0);
+  protected readonly searchPilot = signal('');
+  protected readonly followBusy = signal(false);
+  protected readonly followError = signal('');
+  private request = 0;
+  protected readonly shown = computed(() => {
+    const tab = this.peopleTab(), query = this.searchPilot().trim().toLowerCase();
+    return (this.pilots() ?? []).filter(p => (tab === 'all' || (tab === 'following' ? p.following : p.followsMe))
+      && p.alias.toLowerCase().includes(query));
+  });
+  constructor() {
+    effect(() => {
+      const id = this.pass.userId();
+      const visible = this.pass.profile()?.is_public;
+      untracked(() => {
+        this.request++;
+        this.pilots.set(null);
+        this.peopleTab.set(null);
+        if (id && visible) void this.loadPeople();
+      });
+    });
+  }
+  private async loadPeople() {
+    const n = ++this.request;
+    const result = await this.pass.call<{people: Pilot[]}>('ts_people');
+    if (n !== this.request) return;
+    if (result.ok && Array.isArray(result.people)) this.pilots.set(result.people);
+    else if (this.pilots()) this.followError.set('No se pudo actualizar la lista.');
+  }
+  protected openPeople(tab: 'followers' | 'following' | 'all') {
+    this.searchPilot.set('');
+    this.followError.set('');
+    this.peopleTab.update(t => t === tab ? null : tab);
+    if (this.peopleTab()) void this.loadPeople();
+  }
+  protected async follow(p: Pilot) {
+    if (this.followBusy()) return;
+    this.followBusy.set(true);
+    this.followError.set('');
+    const result = await this.pass.call('ts_follow', {p_alias:p.alias, p_follow:!p.following});
+    if (result.ok) await this.loadPeople();
+    else this.followError.set(result.error);
+    this.followBusy.set(false);
+  }
   protected readonly editing = signal(false);
   protected readonly themes = [
     { key: 'night', label: 'Medianoche' },

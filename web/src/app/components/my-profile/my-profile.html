@@ -70,6 +70,28 @@
         </section>
       }
 
+  @if (!editing() && pilots() !== null) {
+    <section class="driver-people" aria-label="Pilotos de la comunidad">
+      <div class="people-links">
+        <button type="button" [attr.aria-expanded]="peopleTab() === 'followers'" (click)="openPeople('followers')"><strong>{{ followers() }}</strong> Seguidores</button>
+        <button type="button" [attr.aria-expanded]="peopleTab() === 'following'" (click)="openPeople('following')"><strong>{{ following() }}</strong> Siguiendo</button>
+        <button type="button" [attr.aria-expanded]="peopleTab() === 'all'" (click)="openPeople('all')"><i appIcon="users"></i> Buscar pilotos</button>
+      </div>
+      @if (peopleTab()) {
+        <input type="search" aria-label="Buscar por apodo" placeholder="Buscar por apodo" [value]="searchPilot()" (input)="searchPilot.set($any($event.target).value)">
+        @if (followError()) { <p role="status">{{ followError() }}</p> }
+        <ul>
+          @for (pilot of shown(); track pilot.alias) {
+            <li>
+              <app-avatar [photo]="pilot.avatar" [alias]="pilot.alias" size="sm" />
+              <span>{{ pilot.alias }} @if (pilot.followsMe) { <small>Te sigue</small> }</span>
+              <button type="button" [disabled]="followBusy()" (click)="follow(pilot)">{{ pilot.following ? 'Dejar de seguir' : 'Seguir' }}</button>
+            </li>
+          } @empty { <li>Sin pilotos en esta lista.</li> }
+        </ul>
+      }
+    </section>
+  }
   <div class="driver-grid" [class.edit-mode]="editing()">
     <aside [hidden]="editing()"><h3>Mi cuenta</h3><ng-content /></aside>
     <div class="driver-panels">

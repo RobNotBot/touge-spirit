@@ -3230,3 +3230,13 @@ button.pilot-tag[aria-pressed=false] { background:#0c0e18; border-color:var(--li
 .driver-spec strong { display:block; margin-top:.7rem; color:#91baff; }
 .driver-spec li { padding:.25rem 0; border-bottom:1px solid var(--line); }
 @media(max-width:570px){ .driver-vehicle { grid-template-columns:1fr; } .driver-photo { aspect-ratio:1.6; } }
+
+.driver-people { background:var(--panel); border:1px solid var(--line); margin-top:1rem; border-radius:14px; padding:.75rem; }
+.people-links,.driver-people li { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center; }
+.driver-people button { min-height:42px; color:var(--text); border-radius:8px; padding:.5rem .75rem; background:#16233d; font-weight:650; }
+.driver-people button:is([aria-expanded=true],:hover) { background:var(--accent); }
+.people-links button:last-child,.driver-people li button { margin-left:auto; }
+.driver-people input { margin:.8rem 0; width:100%; padding:.75rem; border:1px solid var(--line-2); background:var(--bg); color:white; }
+.driver-people ul { max-height:350px; overflow:auto; }
+.driver-people li { padding:.55rem; border-top:1px solid var(--line-2); overflow-wrap:anywhere; }
+.driver-people small { display:block; color:var(--accent-hi); }
