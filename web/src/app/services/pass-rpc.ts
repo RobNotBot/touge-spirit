@@ -28,6 +28,11 @@ export class PassApi {
   }
 
   // ------------------------------------------------------------ Cuenta
+  async readBadge() { return this.t.readBadge?.() ?? null; }
+  async writeBadge(key: string | null) {
+    if (!this.t.writeBadge) throw new Error('Insignia no disponible en modo demo');
+    await this.t.writeBadge(key);
+  }
   async readBanner() { return this.t.readBanner?.() ?? null; }
   async writeBanner(key: string) {
     if (!this.t.writeBanner) throw new Error('Banner no disponible en modo demo');

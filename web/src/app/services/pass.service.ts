@@ -25,6 +25,18 @@ export class PassService {
   readonly demo = signal(false);
   readonly userId = signal<string | null>(null);
   /** Mi perfil completo (nivel, misiones, recompensas…), o null sin sesión. */
+  readonly badge = signal<string | null>(null);
+  async setBadge(key: string | null) {
+    const id = this.userId();
+    if (!id || !this.api) return false;
+    try {
+      await this.api.writeBadge(key);
+      if (id !== this.userId()) return false;
+      this.badge.set(key);
+      return true;
+    } catch { return false; }
+  }
+
   readonly banner = signal<string | null>(null);
   async setBanner(key: string) {
     const id = this.userId();
@@ -126,8 +138,9 @@ export class PassService {
   private async refreshUser() {
     if (!this.api) return;
     const id = this.userId();
-    const [profile, banner] = id ? await Promise.all([this.api.myProfile(), this.api.readBanner().catch(() => null)]) : [null, null];
+    const [profile, banner, badge] = id ? await Promise.all([this.api.myProfile(), this.api.readBanner().catch(() => null), this.api.readBadge().catch(() => null)]) : [null, null, null];
     if (id === this.userId()) {
+      this.badge.set(badge);
       this.banner.set(banner);
       this.profile.set(profile);
     }

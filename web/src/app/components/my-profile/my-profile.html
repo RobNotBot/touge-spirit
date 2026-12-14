@@ -1,5 +1,5 @@
 @if (p(); as me) {
-  <div class="driver-card">
+  <div #topCard class="driver-card">
     <div class="driver-cover" [attr.data-theme]="theme()">
       @if (cover(); as ph) {
         <img [src]="pass.photoUrl(ph.src, 1400)" alt="">
@@ -8,7 +8,9 @@
         <span aria-hidden="true">峠</span>
       }
       <small>TOUGE SPIRIT　 /　 {{ pass.season()?.name }}</small>
-      <button type="button" (click)="customize.focus({preventScroll:true}); customize.scrollIntoView({block:'start'})"><i appIcon="camera"></i> Banner</button>
+      <button type="button" class="edit-driver" [disabled]="busy()" [attr.aria-expanded]="editing()" (click)="toggleEdit()">
+        <i [appIcon]="editing() ? 'circle-check' : 'pen'"></i> {{ editing() ? 'Listo' : 'Editar perfil' }}
+      </button>
     </div>
     <div class="driver-id">
       <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="me.frame" size="lg" />
@@ -16,15 +18,18 @@
         <h2>{{ me.alias }}</h2>
         <div class="me__badges">
           @if (me.title) { <span class="me__title">{{ me.title }}</span> }
+          @if (badge(); as b) { <span class="featured-badge"><i appIcon="medal"></i> {{ b.name }}</span> }
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
           @else if (me.is_organizer) { <span class="tag tag--role">Organizador</span> }
           @if (me.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
           @if (me.supporter.rank; as sr) { <span class="badge-supporter" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
         </div>
+        @if (editing()) {
         <div class="prof__photo-actions">
           <button class="link-btn" type="button" (click)="picking.set(!picking())"><i appIcon="pen"></i>{{ picking() ? 'Cancelar' : 'Cambiar foto' }}</button>
           @if (me.avatar_custom) { <button class="link-btn" type="button" [disabled]="busy()" (click)="resetAvatar()">Usar la de mi coche</button> }
         </div>
+        }
       </div>
       <div class="driver-level"><small>Nivel</small><strong>{{ me.level }}</strong></div>
     </div>
@@ -63,13 +68,13 @@
         </section>
       }
 
-  <div class="driver-grid">
-    <aside><h3>Mi cuenta</h3><ng-content /></aside>
+  <div class="driver-grid" [class.edit-mode]="editing()">
+    <aside [hidden]="editing()"><h3>Mi cuenta</h3><ng-content /></aside>
     <div class="driver-panels">
-      @if (available()) { <p class="pass-msg is-ok">Tienes {{ available() }} {{ available() === 1 ? 'recompensa' : 'recompensas' }} para reclamar en el pase. <a href="#pase">Ir al pase</a></p> }
-
-      <section #customize tabindex="-1" aria-labelledby="prof-inv">
-        <p class="cm__section-title" id="prof-inv">Personalizar perfil</p>
+      @if (editing()) {
+      <section aria-labelledby="prof-inv">
+        <h3 id="prof-inv">Editar perfil</h3>
+        <p class="acct__hint">Los cambios se guardan al elegir cada opción.</p>
         <h4>Banner</h4>
         <div class="driver-choices">
           @for (t of themes; track t.key) {
@@ -81,6 +86,18 @@
             </button>
           }
         </div>
+        @if (bonus().length) {
+          <h4>Banners del pase</h4>
+          <div class="driver-choices bonus-choices">
+            @for (t of bonus(); track t.key) {
+              <button type="button" [attr.data-theme]="t.key" [disabled]="busy() || !t.owned" [attr.aria-pressed]="theme() === t.key" (click)="chooseBanner(t.key)">
+                {{ t.label }}
+                @if (!t.owned) { <small><i appIcon="lock"></i> Nivel {{ t.level }}</small> }
+              </button>
+            }
+          </div>
+          <p class="acct__hint">Reclama el marco de cada nivel en el <a href="#pase">pase de batalla</a> para desbloquear su banner.</p>
+        }
         <h4>Título</h4>
         @if (me.inventory.titles.length) {
           <label class="prof__title-pick">
@@ -101,26 +118,18 @@
         @if (!me.inventory.frames.length) { <p class="acct__hint">Los marcos que reclames en el pase aparecerán aquí.</p> }
         <h4>Insignias</h4>
         @if (me.inventory.badges.length) {
-          <ul class="prof__badges">
-            @for (b of me.inventory.badges; track b.name + b.season) { <li><i appIcon="medal"></i>{{ b.name }}<small>{{ b.season }}</small></li> }
-          </ul>
-        } @else { <p class="acct__hint">Aún no tienes insignias: se consiguen en el pase y en las misiones.</p> }
+          <div class="badge-options">
+            <button type="button" [disabled]="busy()" [attr.aria-pressed]="!badge()" (click)="chooseBadge(null)">Sin insignia</button>
+            @for (b of me.inventory.badges; track badgeKey(b)) {
+              <button type="button" [disabled]="busy()" [attr.aria-pressed]="badgeKey(b) === pass.badge()" (click)="chooseBadge(badgeKey(b))">
+                <i appIcon="medal"></i> {{ b.name }} · {{ b.season }}
+              </button>
+            }
+          </div>
+        } @else { <p class="acct__hint">Aquí podrás elegir una insignia cuando consigas la primera.</p> }
+        <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="toggleEdit(); topCard.scrollIntoView({block:'start'})"><span>Listo</span></button>
       </section>
-
-      <section aria-labelledby="prof-rewards">
-        <p class="cm__section-title" id="prof-rewards">Regalos físicos</p>
-        @if (pending().length || delivered().length) {
-          <ul class="prof__list">
-            @for (r of pending(); track r.from + r.name) { <li><i appIcon="gift"></i>{{ r.name }}<small>{{ r.from }}</small><span class="status-pill status-pill--pendiente">📦 Por recoger</span></li> }
-            @for (r of delivered(); track r.from + r.name) { <li><i appIcon="circle-check"></i>{{ r.name }}<small>{{ r.from }}</small><span class="status-pill status-pill--aprobado">✅ Entregado</span></li> }
-          </ul>
-          @if (pending().length) { <p class="acct__hint">Pídeselos a un administrador en la próxima ruta.</p> }
-        } @else {
-          <p class="acct__hint">Cuando reclames un regalo físico en el pase (chuches, pegatinas, camiseta…) aparecerá aquí hasta que te lo entreguen.
-            @if (!me.premium) { Los del pase premium se consiguen con el pase de temporada premium: <a href="#apoya">cómo conseguirlo</a>. }</p>
-        }
-      </section>
-
+      } @else {
       <section aria-labelledby="prof-history">
         <p class="cm__section-title" id="prof-history">Historial de asistencias</p>
         @if (me.history.length) {
@@ -134,19 +143,13 @@
         }
       </section>
 
-      <section aria-labelledby="prof-missions">
-        <p class="cm__section-title" id="prof-missions">Misiones</p>
-        <ul class="prof__list">
-          @for (m of me.missions; track m.code) {
-            <li [class.is-done]="m.done"><i [appIcon]="m.done ? 'circle-check' : 'flag-checkered'"></i>{{ m.title }}<small>{{ m.progress }}/{{ m.target }}{{ m.state === 'available' ? ' · ¡reclámala en el pase!' : m.state === 'pending' ? ' · 📦 pendiente' : m.state === 'done' ? ' · ✅' : '' }}</small></li>
-          }
-        </ul>
-      </section>
+
 
       <p class="acct__hint">
         Colaborador: {{ me.supporter.rank || 'todavía no' }}@if (me.supporter.total > 0) { · has aportado {{ me.supporter.total }} € }. ¡Gracias!
         <a href="#apoya">Apoya el proyecto</a>
       </p>
+      }
     </div>
   </div>
 }

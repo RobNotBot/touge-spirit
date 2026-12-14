@@ -172,7 +172,7 @@
     </div>
 
     <!-- Pestañas: pase, misiones y todas las recompensas -->
-    <div class="bp-tabs reveal" role="tablist" aria-label="Pase de temporada">
+    <div id="misiones" class="bp-tabs reveal" role="tablist" aria-label="Pase de temporada">
       <button type="button" role="tab" [attr.aria-selected]="tab() === 'pase'" (click)="tab.set('pase')"><i appIcon="crown"></i><span>Pase de temporada</span></button>
       <button type="button" role="tab" [attr.aria-selected]="tab() === 'misiones'" (click)="tab.set('misiones')"><i appIcon="bullseye"></i><span>Misiones</span></button>
       <button type="button" role="tab" [attr.aria-selected]="tab() === 'recompensas'" (click)="tab.set('recompensas')"><i appIcon="gift"></i><span>Recompensas</span></button>
@@ -259,7 +259,7 @@
                     @if (rw) {
                       <li [class.is-premium]="$index === 1">
                         <span class="bp-detail__kind">{{ $index === 1 ? 'Premium' : l.overpass ? 'Título' : 'Gratis' }}</span>
-                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>{{ display(rw.name) }}<small>{{ rewardType[rw.type].label }}@if (rw.photo) { · pide una foto }</small></span>
+                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>{{ display(rw.name) }}<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco') { + banner «{{ bannerForFrame(l.level).label }}» }@if (rw.photo) { · pide una foto }</small></span>
                         @if (pass.profile()) {
                           @if ($index === 1 && !pass.profile()!.premium && rw.state === 'locked') {
                             <span class="rw__chip">⭐ Solo premium</span>
@@ -347,6 +347,13 @@
 
       @case ('recompensas') {
         <div class="bp" role="tabpanel" aria-label="Todas las recompensas">
+          @if (pending().length || delivered().length) {
+            <details class="pass-gifts">
+              <summary>Regalos físicos · {{ pending().length }} por recoger · {{ delivered().length }} entregados</summary>
+              @for (r of pending(); track $index) { <p>{{ r.name }} · {{ r.from }} · Por recoger</p> }
+              @for (r of delivered(); track $index) { <p>{{ r.name }} · {{ r.from }} · Entregado</p> }
+            </details>
+          }
           <div class="bp__legend">
             <span><i appIcon="medal"></i>Gratis</span><span class="is-premium"><i appIcon="star"></i>Premium</span>
             <span class="bp__states">🔒 bloqueada · 🔓 para reclamar · 📦 pendiente de entrega · ✅ reclamada</span>
@@ -365,6 +372,9 @@
                 @if (!l.overpass) {
                   <app-reward-card [reward]="l.premium" [premium]="true" [noPremium]="!pass.profile()?.premium" [mine]="!!pass.profile()" [busy]="busy()"
                                    (claim)="claim('nivel', { level: l.level, track: 'premium' }, l.premium!.name, l.premium!.photo)" />
+                }
+                @if (l.free?.type === 'marco' || l.premium?.type === 'marco') {
+                  <small class="pass-extra">+ Banner «{{ bannerForFrame(l.level).label }}» con el marco</small>
                 }
               </li>
             }

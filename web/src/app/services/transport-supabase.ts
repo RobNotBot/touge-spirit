@@ -21,6 +21,17 @@ export class SupabaseTransport implements Transport {
     return data as T;
   }
 
+  async readBadge() {
+    const { data } = await this.db.auth.getSession();
+    const key = data.session?.user.user_metadata?.['ts_badge'];
+    return typeof key === 'string' ? key : null;
+  }
+
+  async writeBadge(key: string | null) {
+    const { error } = await this.db.auth.updateUser({ data: { ts_badge: key } });
+    SupabaseTransport.fail(error);
+  }
+
   async readBanner() {
     const { data } = await this.db.auth.getSession();
     const key = data.session?.user.user_metadata?.['ts_banner'];

@@ -8,6 +8,8 @@
 /** Cómo se habla con la base de datos, la autenticación y el almacenamiento de fotos. */
 export interface Transport {
   readBanner?(): Promise<string | null>;
+  readBadge?(): Promise<string | null>;
+  writeBadge?(key: string | null): Promise<void>;
   writeBanner?(key: string): Promise<void>;
   rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>;
   currentUser(): Promise<string | null>;

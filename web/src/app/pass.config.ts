@@ -75,3 +75,9 @@ export const SUPPORTER_RANKS = [
   { rank: 'BEATER', amount: 40, tier: 'Oro', color: '#ffc83d' },
 ] as const;
 export const SUPPORTER_COLOR: Record<string, string> = Object.fromEntries(SUPPORTER_RANKS.map((r) => [r.rank, r.color]));
+
+/** El marco reclamado acredita también su banner, incluso en temporadas anteriores. */
+export const bannerForFrame = (level: number) =>
+  level >= 15 ? { key: 'gold', label: 'Cumbre dorada' } :
+  level >= 6 ? { key: 'neon', label: 'Neón' } :
+  { key: 'ice', label: 'Sierra azul' };

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, signal } from '@angular/core';
-import { KIND_LABEL, REWARD_TYPE, SUPPORTER_COLOR, frameClass } from '../../pass.config';
+import { KIND_LABEL, SUPPORTER_COLOR, bannerForFrame } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 import { Avatar } from '../avatar/avatar';
@@ -19,14 +19,45 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 })
 export class MyProfile {
   protected readonly pass = inject(PassService);
+  protected readonly editing = signal(false);
   protected readonly themes = [
     { key: 'night', label: 'Medianoche' },
     { key: 'sunset', label: 'Atardecer' },
     { key: 'jade', label: 'Jade' },
   ];
+  protected readonly bonus = computed(() => {
+    const owned = new Set((this.pass.profile()?.inventory.frames ?? []).map(f => bannerForFrame(f.level).key));
+    const choices = new Map<string, { key: string; label: string; level: number; owned: boolean }>();
+    for (const l of this.pass.profile()?.track ?? []) {
+      if (l.free?.type !== 'marco' && l.premium?.type !== 'marco') continue;
+      const theme = bannerForFrame(l.level);
+      if (!choices.has(theme.key)) choices.set(theme.key, { ...theme, level: l.level, owned: owned.has(theme.key) });
+    }
+    for (const f of this.pass.profile()?.inventory.frames ?? []) {
+      const theme = bannerForFrame(f.level);
+      if (!choices.has(theme.key)) choices.set(theme.key, { ...theme, level: f.level, owned: true });
+    }
+    return [...choices.values()];
+  });
+  protected readonly badge = computed(() => this.pass.profile()?.inventory.badges.find(b => this.badgeKey(b) === this.pass.badge()));
+  protected badgeKey(b: {name: string; season: string}) { return JSON.stringify([b.season, b.name]); }
+  protected async chooseBadge(key: string | null) {
+    this.busy.set(true);
+    const ok = await this.pass.setBadge(key);
+    this.msg.set({ok, text: ok ? 'Insignia actualizada.' : 'No se pudo guardar la insignia.'});
+    this.busy.set(false);
+  }
+
+  protected toggleEdit() {
+    this.editing.update(value => !value);
+    this.picking.set(false);
+    this.file.set(null);
+    this.msg.set(null);
+  }
+
   protected readonly rank = computed(() => this.pass.ranking().findIndex(r => r.is_me) + 1);
   protected readonly cover = computed(() => this.carPhotos().find(ph => 'car:' + ph.src === this.pass.banner()));
-  protected readonly theme = computed(() => this.cover() ? 'car' : this.themes.find(t => t.key === this.pass.banner())?.key ?? 'night');
+  protected readonly theme = computed(() => this.cover() ? 'car' : [...this.themes, ...this.bonus().filter(t => t.owned)].find(t => t.key === this.pass.banner())?.key ?? 'night');
   protected readonly kindLabel = KIND_LABEL;
   protected readonly supporterColor = SUPPORTER_COLOR;
   protected readonly p = this.pass.profile;
@@ -37,22 +68,6 @@ export class MyProfile {
 
   /** Fotos de mis coches para elegir como foto de perfil. */
   protected readonly carPhotos = computed(() => this.pass.myCars().flatMap((c) => c.photos).slice(0, 12));
-  /** Recompensas físicas reclamadas: pendientes de entrega y ya entregadas (del pase y de misiones). */
-  private readonly physical = computed(() => {
-    const p = this.p();
-    if (!p) return [];
-    const levels = p.track.flatMap((l) => [l.free, l.premium].filter((r) => !!r && !REWARD_TYPE[r.type].digital)
-      .map((r) => ({ name: r!.name, from: `Nivel ${l.level}`, state: r!.state })));
-    const missions = p.missions.filter((m) => m.physical || (m.reward_type && !REWARD_TYPE[m.reward_type].digital))
-      .map((m) => ({ name: m.reward || m.title, from: `Misión ${m.title}`, state: m.state }));
-    return [...levels, ...missions];
-  });
-  protected readonly pending = computed(() => this.physical().filter((r) => r.state === 'pending'));
-  protected readonly delivered = computed(() => this.physical().filter((r) => r.state === 'done'));
-  protected readonly available = computed(() => (this.p()?.track ?? []).reduce((n, l) =>
-    n + (l.free?.state === 'available' ? 1 : 0) + (l.premium?.state === 'available' ? 1 : 0), 0));
-  protected readonly frameClass = frameClass;
-
   protected async chooseBanner(key: string) {
     this.busy.set(true);
     const ok = await this.pass.setBanner(key);

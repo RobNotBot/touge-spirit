@@ -3187,3 +3187,9 @@ main.view-profile > :not(app-pass) { display:none !important; }
 .driver-login { margin:5vh auto; max-width:460px; padding:2rem; border-radius:14px; background:var(--panel); border:1px solid var(--line-2); }
 .pass-guide > button { margin-bottom: 1rem; }
 .pass-guide .pass-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 0; }
+
+.club-menu .club-tile[href="#misiones"] { grid-column:1/-1; min-height:48px; flex-direction:row; justify-content:flex-start; align-items:center; gap: .75rem; }
+.pass-extra { color:#aac7ff; font:600 .78rem var(--font-tech); padding:.5rem; }
+.pass-gifts { padding:1rem; margin-bottom:1rem; border:1px solid var(--line-2); background:var(--panel); border-radius:10px; }
+.pass-gifts summary { cursor:pointer; font-weight:700; }
+.pass-gifts p { color:var(--muted); margin-top:.6rem; }

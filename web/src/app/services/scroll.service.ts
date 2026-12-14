@@ -17,6 +17,7 @@ export class ScrollService {
 
   /** true mientras hay un salto en curso (la cabecera no debe esconderse) */
   readonly jumping = signal(false);
+  readonly passTab = signal<'pase' | 'misiones' | 'recompensas'>('pase');
   readonly profilePage = signal(false);
   readonly returnHash = signal('#inicio');
   readonly menuOpen = signal(false);
@@ -24,7 +25,7 @@ export class ScrollService {
   constructor() {
     if (!this.isBrowser) return; // al prerenderizar no hay navegador
     window.addEventListener('hashchange', () => {
-      if (this.profilePage() || location.hash === '#perfil') this.goTo(location.hash || '#inicio', false);
+      if (this.profilePage() || ['#perfil', '#misiones', '#pase'].includes(location.hash)) this.goTo(location.hash || '#inicio', false);
     });
     this.doc.addEventListener('click', (e) => this.onClick(e));
     // Con el menú móvil abierto, la página de debajo no hace scroll
@@ -48,6 +49,8 @@ export class ScrollService {
   goTo(hash: string, push = true): boolean {
     const el = hash.length > 1 ? this.doc.getElementById(decodeURIComponent(hash.slice(1))) : null;
     if (!el) return false;
+    if (hash === '#misiones') this.passTab.set('misiones');
+    if (hash === '#pase') this.passTab.set('pase');
     const profile = hash === '#perfil';
     if (this.profilePage() && !profile && this.doc.getElementById('perfil')?.contains(el)) {
       el.scrollIntoView();

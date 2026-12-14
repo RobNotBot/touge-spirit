@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CONFIG } from '../../config';
-import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon } from '../../pass.config';
+import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon, bannerForFrame } from '../../pass.config';
 import type { CarPhoto, PassLevel, PassRoute, RankRow, Reward, RewardType } from '../../services/pass-api';
 import { type Car, photoUrl, srcset } from '../../models';
 import { GarageService } from '../../services/garage.service';
@@ -59,7 +59,8 @@ export class Pass {
   protected readonly claimFile = signal<File | null>(null);
   protected readonly claimMsg = signal<Msg | null>(null);
   protected readonly rewardType = REWARD_TYPE;
-  protected readonly tab = signal<'pase' | 'misiones' | 'recompensas'>('pase');
+  protected readonly tab = this.scroll.passTab;
+  protected readonly bannerForFrame = bannerForFrame;
   /** Nivel elegido en la tira (null = el que toca: lo que puedo reclamar o el siguiente). */
   protected readonly selected = signal<number | null>(null);
   /** Vista elegida de la galería del nivel (la camiseta: delante, detrás…). */
@@ -107,6 +108,18 @@ export class Pass {
     const f = (d: string) => longFmt.format(new Date(`${d}T12:00:00`));
     return s.ends_on ? `${f(s.starts_on)} – ${f(s.ends_on)}` : `desde el ${f(s.starts_on)}`;
   });
+  /** Recompensas físicas reclamadas: pendientes de entrega y ya entregadas (del pase y de misiones). */
+  private readonly physical = computed(() => {
+    const p = this.pass.profile();
+    if (!p) return [];
+    const levels = p.track.flatMap((l) => [l.free, l.premium].filter((r) => !!r && !REWARD_TYPE[r.type].digital)
+      .map((r) => ({ name: r!.name, from: `Nivel ${l.level}`, state: r!.state })));
+    const missions = p.missions.filter((m) => m.physical || (m.reward_type && !REWARD_TYPE[m.reward_type].digital))
+      .map((m) => ({ name: m.reward || m.title, from: `Misión ${m.title}`, state: m.state }));
+    return [...levels, ...missions];
+  });
+  protected readonly pending = computed(() => this.physical().filter((r) => r.state === 'pending'));
+  protected readonly delivered = computed(() => this.physical().filter((r) => r.state === 'done'));
   protected readonly missions = computed(() => {
     const mine = this.pass.profile()?.missions;
     return mine ?? (this.pass.info()?.missions ?? []).map((m) => ({ ...m, progress: 0, done: false, physical: false, xp: 0, state: 'locked' as const }));
@@ -209,7 +222,8 @@ export class Pass {
         }
       }, { rootMargin: '800px 0px' });
       io.observe(this.host.nativeElement);
-      if (location.hash === '#pase') void this.pass.start();
+      if (location.hash === '#misiones') this.tab.set('misiones');
+      if (location.hash === '#pase' || location.hash === '#misiones') void this.pass.start();
     });
   }
 
