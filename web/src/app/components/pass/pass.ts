@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, viewChild, untracked } from '@angular/core';
 import { CONFIG } from '../../config';
 import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon } from '../../pass.config';
 import type { CarPhoto, PassLevel, PassRoute, RankRow, Reward, RewardType } from '../../services/pass-api';
@@ -183,7 +183,20 @@ export class Pass {
       || (a.state === 'cerrada' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
   });
 
+  private readonly accountDialog = viewChild<ElementRef<HTMLDialogElement>>('accountDialog');
+
   constructor() {
+    effect(() => {
+      if (this.pass.recovering()) this.ui.accountOpen.set(true);
+    });
+    effect(() => {
+      const dialog = this.accountDialog()?.nativeElement;
+      if (this.ui.accountOpen() && dialog && !dialog.open) {
+        untracked(() => void this.pass.start());
+        dialog.showModal();
+        dialog.scrollTop = 0;
+      }
+    });
     // Al cambiar de nivel, la galería vuelve a la primera vista
     effect(() => {
       this.selLevel();

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { JOIN_LINK } from '../../config';
 import { ScrollService } from '../../services/scroll.service';
+import { UiService } from '../../services/ui.service';
 import { Bell } from '../bell/bell';
 
 const LINKS = [
@@ -25,6 +26,7 @@ const LINKS = [
 })
 export class Nav {
   protected readonly scroll = inject(ScrollService);
+  protected readonly ui = inject(UiService);
   protected readonly links = LINKS;
   protected readonly join = JOIN_LINK;
 
@@ -38,7 +40,7 @@ export class Nav {
 
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   private readonly burger = viewChild.required<ElementRef<HTMLButtonElement>>('burger');
-  private readonly menuFirstLink = viewChild<ElementRef<HTMLAnchorElement>>('firstLink');
+  private readonly menuFirstLink = viewChild<ElementRef<HTMLButtonElement>>('firstLink');
   private lastY = 0;
   private ticking = false;
   private hideTimer?: ReturnType<typeof setTimeout>;

@@ -29,15 +29,6 @@
         </div>
       </div>
 
-      @if (pass.profile(); as p) {
-        <button class="bph__player" type="button" (click)="profileOpen.set(true)" [attr.aria-label]="'Mi perfil: ' + p.alias + ', nivel ' + p.level">
-          <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" />
-          <span class="bph__player-name">{{ p.alias }}</span>
-          <span class="bph__player-lv">Nv. {{ p.level }}</span>
-          <span class="bph__player-bar"><span [style.--w]="pass.level().progress + '%'"></span></span>
-        </button>
-      }
-
       @if (heroCars().length > 1) {
         <button class="bph__nav bph__nav--prev" type="button" aria-label="Coche anterior" (click)="moveSlide(-1)"><i appIcon="chevron-left"></i></button>
         <button class="bph__nav bph__nav--next" type="button" aria-label="Coche siguiente" (click)="moveSlide(1)"><i appIcon="chevron-right"></i></button>
@@ -56,9 +47,12 @@
       }
     </header>
 
-    <!-- Cuenta y cómo funciona -->
-    <div class="pass-top">
-      <aside class="pass-card reveal" aria-labelledby="pass-card-title">
+    <dialog #accountDialog class="acct account-dialog" aria-labelledby="account-title" (close)="ui.accountOpen.set(false)">
+      <div class="pass-card">
+        <header class="account-head">
+          <h2 class="pass-card__title" id="account-title">Mi perfil</h2>
+          <button type="button" class="icon-btn" aria-label="Cerrar perfil" (click)="accountDialog.close()"><i appIcon="xmark"></i></button>
+        </header>
         @switch (pass.status()) {
           @case ('closed') {
             <p class="eyebrow" id="pass-card-title">Tu pase</p>
@@ -124,7 +118,7 @@
 
               <div class="me__actions">
                 <button class="btn btn--primary" type="button" (click)="qrOpen.set(true)"><i appIcon="ticket"></i><span>Mi QR de asistencia</span></button>
-                <button class="btn btn--ghost btn--sm" type="button" (click)="profileOpen.set(true)"><i appIcon="user"></i><span>Mi perfil</span></button>
+                <button class="btn btn--ghost btn--sm" type="button" (click)="profileOpen.set(true)"><i appIcon="user"></i><span>Editar perfil</span></button>
                 <button class="btn btn--ghost btn--sm" type="button" (click)="account.show()"><i appIcon="car-side"></i><span>Mi garaje ({{ pass.myCars().length }})</span></button>
                 @if (pass.isOrganizer()) {
                   <button class="btn btn--ghost btn--sm" type="button" (click)="attOpen.set(true)"><i appIcon="flag-checkered"></i><span>Validar asistencia</span></button>
@@ -190,8 +184,13 @@
             @if (authMsg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
           }
         }
-      </aside>
+      </div>
+    </dialog>
 
+    <div class="pass-guide">
+      @if (!pass.userId()) {
+        <button type="button" class="btn btn--primary btn--sm" (click)="ui.accountOpen.set(true)"><span>Entrar o crear cuenta</span></button>
+      }
       <ol class="pass-steps reveal">
         <li><i appIcon="user"></i><strong>Crea tu cuenta</strong><span>Con tu email y el apodo que saldrá en el ranking.</span></li>
         <li><i appIcon="flag-checkered"></i><strong>Apúntate a las rutas</strong><span>Así el organizador prepara los convoyes y sabe con qué coche vienes.</span></li>

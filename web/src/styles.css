@@ -3135,3 +3135,32 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   }
   .bell__panel li { font-size: 0.9rem; overflow-wrap: anywhere; }
 }
+
+/* Acceso a la cuenta */
+.nav-more, .nav__burger[aria-expanded="false"]::before {
+  color: #fff; font: bold 16px/1 system-ui; letter-spacing: 2px;
+}
+.nav-more { flex: none; width: 44px; height: 44px; border: 1px solid var(--line-2); background: var(--panel); }
+.nav__burger[aria-expanded="false"] span { display: none; }
+.nav__burger[aria-expanded="false"]::before { content: '•••'; }
+#account-menu {
+  position: fixed; inset: var(--nav-h) max(var(--gutter), calc((100vw - var(--container)) / 2 + var(--gutter))) auto auto;
+  margin: 0; padding: 4px; background: var(--panel); border: 1px solid var(--line-2); color: #fff;
+  box-shadow: 0 12px 32px #0008;
+}
+#account-menu button { display: block; padding: 1rem 2rem; color: inherit; font-weight: 700; }
+#account-menu button:hover, .nav-more:hover { color: var(--accent-hi); }
+.mobile-menu { overflow-y: auto; justify-content: safe center; }
+.mobile-profile { text-align: left; color: var(--accent-hi); font: italic 800 clamp(2.1rem, 9vw, 3rem)/1.1 var(--font-display); text-transform: uppercase; padding: .35rem 0; }
+@media (max-width: 960px) { .nav-more, #account-menu { display: none; } }
+@media (min-width: 961px) and (max-width: 1180px) {
+  .nav__inner { gap: .6rem; }
+  .nav__links a { padding-inline: .35rem; letter-spacing: .08em; }
+}
+.account-dialog { width: min(580px, calc(100vw - 1.5rem)); overflow-y: auto; overscroll-behavior: contain; }
+.account-dialog .pass-card { position: static; }
+.account-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.account-head .pass-card__title { margin: 0; }
+body:has(.account-dialog[open]) { overflow: hidden; }
+.pass-guide > button { margin-bottom: 1rem; }
+.pass-guide .pass-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin: 0; }
