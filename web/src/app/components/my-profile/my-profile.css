@@ -148,7 +148,7 @@
 .badge-options button[aria-pressed="true"] { border-color:var(--accent-hi); background:#192747; }
 @media(max-width:480px) { .driver-cover small { max-width:42%; } }
 
-.founder-medal { padding:0; border:0; background:transparent; cursor:zoom-in; border-radius:50%; }
+.founder-medal { padding:0; border:0; background:transparent; cursor:zoom-in; border-radius:6px; }
 .founder-medal img, .founder-option img { display:block; object-fit:contain; filter:drop-shadow(0 1px 5px #7ceeff38); }
 .badge-options .founder-option { display:flex; align-items:center; gap:.65rem; text-align:left; font:italic 800 .95rem var(--font-display); }
 .founder-option small { display:block; margin-top:.15rem; color:#9ceee5; font:700 .72rem var(--font-tech); }

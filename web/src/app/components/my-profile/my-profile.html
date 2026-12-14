@@ -22,10 +22,10 @@
           }
           @if (wearingFounder()) {
             <button type="button" class="founder-medal" aria-label="Ver insignia Fundador 001" aria-haspopup="dialog" (click)="medalDialog.showModal()">
-              <img [src]="founderMedal" alt="" width="48" height="48">
+              <img [src]="founderMedal" alt="" width="70" height="56">
             </button>
             <dialog #medalDialog class="founder-detail" aria-label="Insignia Fundador 001">
-              <img [src]="founderMedal" width="196" height="196" alt="Medalla con el Celica de Ghosty y la corona de fundador">
+              <img [src]="founderMedal" width="250" height="200" alt="Broche con el Celica de Ghosty y la corona de fundador">
               <h3>Fundador · 001</h3>
               <p>Distinción de Ghosty por fundar Touge Spirit en Almería.</p>
               <button type="button" (click)="medalDialog.close()">Cerrar</button>
@@ -159,7 +159,7 @@
             <button type="button" [disabled]="busy()" [attr.aria-pressed]="!badge() && !wearingFounder()" (click)="chooseBadge(null)">Sin insignia</button>
             @if (canWearFounder()) {
               <button type="button" class="founder-option" [disabled]="busy()" [attr.aria-pressed]="wearingFounder()" (click)="chooseBadge(founderKey)">
-                <img [src]="founderMedal" alt="" width="52" height="52">
+                <img [src]="founderMedal" alt="" width="75" height="60">
                 <span>Fundador · 001<small>Mítica · Ghosty</small></span>
               </button>
             }
