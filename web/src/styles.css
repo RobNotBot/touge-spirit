@@ -2871,6 +2871,43 @@ details[open] ul { animation: acc-open 0.45s var(--ease); }
   0% { transform: translate(0, 0) rotate(0); }
   100% { transform: translate(-18vw, 640px) rotate(540deg); }
 }
+/* Nieve de Navidad en la portada del pase y en el carrusel del perfil. */
+.pass--xmas .bph__sakura { display: none; }
+.mini-pass { position: relative; isolation: isolate; overflow: clip; }
+:is(.pass--xmas .bph, .mini-pass)::before,
+:is(.pass--xmas .bph, .mini-pass)::after {
+  content: "";
+  position: absolute;
+  inset: -240px -20px 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    radial-gradient(circle at 13px 22px, #fff 1px, transparent 2px),
+    radial-gradient(circle at 83px 52px, #fffc 1.5px, transparent 2.5px),
+    radial-gradient(circle at 142px 9px, #fffc 1px, transparent 1.7px),
+    radial-gradient(circle at 48px 98px, #fffd 1px, transparent 2px),
+    radial-gradient(circle at 164px 86px, #fff 1px, transparent 2px);
+  background-size: 180px 120px;
+  opacity: .7;
+  animation: pass-flurry 14s linear infinite;
+}
+:is(.pass--xmas .bph, .mini-pass)::after {
+  background-size: 257px 240px;
+  background-position: 55px 34px;
+  opacity: .55;
+  animation-duration: 8s;
+  animation-delay: -3s;
+}
+.driver-panels section.mini-pass::after { z-index: 1; opacity: .35; }
+@keyframes pass-flurry {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(16px, 120px); }
+  100% { transform: translate(0, 240px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.pass--xmas .bph, .mini-pass)::before,
+  :is(.pass--xmas .bph, .mini-pass)::after { animation: none; }
+}
 .bph__brand { display: flex; align-items: center; gap: clamp(0.6rem, 2vw, 1.2rem); max-width: 40rem; }
 .bph__kanji { margin: 0; font-family: var(--font-jp); font-weight: 900; font-size: clamp(4rem, 11vw, 7.5rem); line-height: 0.9; color: var(--xmas-red); text-shadow: 0 0 40px rgba(var(--xmas-red-rgb), 0.6); transform: skewX(-6deg); }
 .bph__jp { margin: 0 0 0.3rem; font-family: var(--font-jp); font-size: 0.72rem; letter-spacing: 0.3em; color: rgba(255, 255, 255, 0.6); }
