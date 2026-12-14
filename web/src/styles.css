@@ -3281,7 +3281,9 @@ main.view-profile > :not(app-pass) { display:none !important; }
 .reward-art[data-art] { background:radial-gradient(circle at 73% 44%,var(--orb) 0 14%,transparent 15%),linear-gradient(160deg,#080b24,var(--art)); }
 .reward-art[data-art]::before { content:''; position:absolute; inset:0; z-index:-1; background:#0a1028; clip-path:polygon(0 60%,17% 35%,60% 82%,84% 61%,100% 72%,100% 100%,0 100%); }
 .reward-art>i { filter:drop-shadow(0 5px 10px #0007); transform:rotate(-8deg); }
-.reward-art img { width:100%; height:100%; position:absolute; inset:0; object-fit:contain; pointer-events:none; }
+.reward-art img { width:62%; height:56px; position:absolute; inset:0; margin:auto; object-fit:contain; pointer-events:none; }
+/* La corona ya incluye margen transparente en el archivo. */
+.reward-art img.level-five-badge { width:100%; height:100%; }
 .reward-art b,.reward-art span { position:absolute; top:.5rem; border-radius:5px; background:#100b0ddd; padding:.22rem .45rem; font:italic 850 .74rem var(--font-display); color:white; }
 .reward-art b { left:.5rem; } .reward-art span { right:.5rem; color:var(--tone); }
 .reward-copy { padding:.65rem; flex:1; display:grid; align-content:start; gap:.25rem; }
@@ -3339,7 +3341,8 @@ button.pilot-tag[aria-pressed=false] { background:#0c0e18; border-color:var(--li
   0%,78% { transform:translateX(-100%); }
   100% { transform:translateX(100%); }
 }
-.reward-art .novato-plate,.rw__img .novato-plate { width:92%; }
+.reward-art .novato-plate { width:min(62%, 7rem); }
+.rw__img .novato-plate { width:92%; }
 .bp-detail__media .novato-plate { width:min(88%,25rem); }
 .podium__title .novato-plate,.rank-list__who .novato-plate { width:6.25rem; }
 button.pilot-tag.novato-choice { background:#101014; padding:.35rem; max-width:100%; }

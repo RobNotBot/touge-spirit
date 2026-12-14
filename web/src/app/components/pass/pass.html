@@ -18,7 +18,7 @@
           } @else if (c.rw.type === 'marco') {
             <i appIcon="image"></i>
           } @else if (c.rw.image; as im) {
-            <img [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
+            <img [class.level-five-badge]="c.level === 5 && !c.premium && c.rw.type === 'insignia'" [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
           } @else { <i [appIcon]="iconOf(c.rw)"></i> }
           <b>Nv. {{ c.level }}</b>
           @if (!inProfile) {
