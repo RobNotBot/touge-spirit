@@ -20,12 +20,7 @@ const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().
  @if(r.title){<p>{{r.title}}</p>}
  <div class="stats"><b>Nivel {{r.level}}</b><span>{{r.xp}} XP</span><span>{{r.activities}} actividades</span></div>
  }
- @if(cars().length){<app-garage-door>
- @for(c of cars();track c.uid){
- <article>@if(c.photos[0];as photo){<img [src]="pass.photoUrl(photo.src,640)" [alt]="c.model">}
- <b>{{c.brand}} {{c.model}}</b> {{c.year ?? ''}}
- @if(c.mods){<p>{{c.mods}}</p>}</article>
- }</app-garage-door>}
+ @if(cars().length){<app-garage-door [cars]="cars()" [owner]="p.alias" />}
  </section>
  }@else{
  <input autofocus type="search" aria-label="Buscar por alias" placeholder="Buscar por alias…" [value]="query()" (input)="query.set($any($event.target).value)">

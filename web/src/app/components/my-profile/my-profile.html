@@ -160,29 +160,8 @@
       <ng-content select=".mini-pass" />
       <section class="driver-garage">
         <h3>Mi garaje</h3>
-        @if (car(); as c) {
-          <app-garage-door>
-          @if (pass.myCars().length > 1) {
-            <div class="pilot-titles">
-              @for (vehicle of pass.myCars(); track vehicle.id; let idx = $index) {
-                <button class="pilot-tag" type="button" [attr.aria-pressed]="vehicle.id === c.id" (click)="carIndex.set(idx)">{{ vehicle.model }}</button>
-              }
-            </div>
-          }
-          <div class="driver-vehicle">
-            <div class="driver-photo">
-              @if (c.photos[0]; as ph) { <img [src]="pass.photoUrl(ph.src,1400)" [alt]="c.brand + ' ' + c.model"> }
-              @else { <i appIcon="car-side"></i> }
-            </div>
-            <div class="driver-spec">
-              <h4>{{ c.brand }} {{ c.model }}</h4>
-              <small>{{ c.year }} @if (c.cv) { · {{ c.cv }} CV }</small>
-              @if (c.engine) { <p>{{ c.engine }}</p> }
-              <strong>Modificaciones</strong>
-              <ul>@for (mod of mods(); track $index) { <li>{{ mod }}</li> } @empty { <li>De serie</li> }</ul>
-            </div>
-          </div>
-        </app-garage-door>
+        @if (pass.myCars().length) {
+          <app-garage-door [cars]="pass.myCars()" />
         } @else { <p class="acct__hint">Añade o reclama un coche desde «Mi garaje» para verlo aquí.</p> }
       </section>
       <section aria-labelledby="prof-history">

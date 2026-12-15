@@ -208,9 +208,9 @@ export class MyProfile {
     this.busy.set(false);
     this.msg.set({ok, text: ok ? 'Títulos actualizados.' : 'No se pudieron guardar todos los cambios.'});
   }
-  protected readonly carIndex = signal(0);
-  protected readonly car = computed(() => this.pass.myCars()[this.carIndex()] ?? this.pass.myCars()[0]);
-  protected readonly mods = computed(() => (this.car()?.mods ?? '').split(/\r?\n/).map(v => v.trim()).filter(Boolean));
+
+
+
 
   protected setFrame(key: string | null) {
     void this.save({ frame: key }, key ? 'Marco puesto.' : 'Marco quitado.');
