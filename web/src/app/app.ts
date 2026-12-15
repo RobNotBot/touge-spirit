@@ -1,3 +1,5 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { Dealer } from './components/dealer/dealer';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { About } from './components/about/about';
 import { CarModal } from './components/car-modal/car-modal';
@@ -20,14 +22,16 @@ import { UiService } from './services/ui.service';
 /** Página única de Touge Spirit: cada sección es un componente. */
 @Component({
   selector: 'app-root',
-  imports: [Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
+  imports: [Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
-    <app-nav />
+    <app-nav (openDealer)="dealer.open()" />
+    <app-dealer #dealer />
     <main id="main" [class.view-profile]="scroll.profilePage()">
       <app-hero />
       <app-garage ngSkipHydration />
+      @if(!scroll.profilePage()){<ng-container [ngTemplateOutlet]="dealer.teaser() ?? null" />}
       <app-routes-section />
       <app-pass ngSkipHydration />
       <app-support ngSkipHydration />

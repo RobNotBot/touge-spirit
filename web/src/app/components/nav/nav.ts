@@ -1,5 +1,5 @@
 import { Mesas } from '../mesas/mesas';
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { output, ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { JOIN_LINK } from '../../config';
 import { ScrollService } from '../../services/scroll.service';
 import { Icon } from '../icon/icon';
@@ -26,6 +26,7 @@ const LINKS = [
   },
 })
 export class Nav {
+  readonly openDealer = output<void>();
   protected readonly scroll = inject(ScrollService);
   protected readonly links = LINKS;
   protected readonly menuLinks = [

@@ -1,0 +1,82 @@
+<ng-template #teaser>
+ <div class="showroom" (mouseenter)="paused.set(true)" (mouseleave)="paused.set(false)">
+  <button class="intro" (click)="open()"><small>峠　 TOUGE SPIRIT　 /　 COMPRAVENTA</small><strong>DEALER</strong>Vehículos y piezas　 ↗</button>
+  @if(featuredAd();as a){
+   <button class="spot" (click)="open(a)"><img [src]="pass.photoUrl(a.photos[0],640)" alt=""><span><small>ÚLTIMOS ANUNCIOS</small>{{a.brand}} {{a.model}}<b>{{fmt.format(+a.price)}} €</b></span></button>
+   @if(featured().length>1){<button class="next" aria-label="Siguiente anuncio" (click)="next()">›</button>}
+  }
+ </div>
+</ng-template>
+<dialog #box aria-label="DEALER" (cancel)="$event.preventDefault(); close()">
+ <div class="door" aria-hidden="true"><strong>DEALER</strong></div>
+ <div class="wrap">
+ <div class="bar">
+ @if(category()||mine()||selected()){<button [disabled]="busy()" (click)="back()">← Volver</button>}
+ <strong>DEALER</strong><button [disabled]="busy()" (click)="close()" aria-label="Cerrar">✕</button>
+ </div>
+ @if(error()){<p role="alert">{{error()}} <button (click)="editing()?error.set(''):reload()">{{editing()?'Entendido':'Reintentar'}}</button></p>}
+ @if(busy()){<small role="status">Procesando…</small>}
+ @let a=selected();
+ @let parts=category()==='Piezas';
+ @if(editing()){
+ <h2>{{a?'Editar':'Publicar'}} · {{category()}}</h2>
+ <form #form (submit)="$event.preventDefault();save(form)">
+ <fieldset [disabled]="busy()">
+ <label class="wide">Fotos · {{photos().length}}/8 · Toca una para elegir la portada<input type="file" accept="image/*" multiple (change)="add(files)" #files></label>
+ <div class="wide strip">@for(pic of photos();track pic){<div><button type="button" (click)="cover(pic)"><img [src]="pass.photoUrl(pic,640)" alt="Elegir portada"></button><button type="button" (click)="remove(pic)">Quitar</button></div>}</div>
+ <label>{{parts?'Pieza':'Marca'}}<input name="brand" required maxlength="65" [value]="a?.brand||''" [placeholder]="parts?'Llantas':'Toyota'"></label>
+ <label>{{parts?'Marca de la pieza':'Modelo y versión'}}<input name="model" required maxlength="65" [value]="a?.model||''" [placeholder]="parts?'JR o genérica':'Celica T23'"></label>
+ <label>Precio (€)<input name="price" type="number" min="1" max="99999999" required [value]="a?.price||''"></label>
+ <label>Localidad<input name="city" required maxlength="65" [value]="a?.city||''"></label>
+ @if(parts){
+ <label>Compatible con<input name="fuel" required maxlength="65" placeholder="Modelo o universal" [value]="a?.fuel||''"></label>
+ <label>Estado<select name="gear" [value]="a?.gear||'Usada'"><option>Nueva</option><option>Usada</option><option>Reacondicionada</option></select></label>
+ }@else{
+ <label>Año<input type="number" name="year" required min="1886" [max]="year" [value]="a?.year||''"></label>
+ <label>Kilómetros<input type="number" name="km" min="0" max="9999999" required [value]="a?.km||''"></label>
+ <label>Potencia (CV)<input type="number" name="power" min="1" max="9999" [value]="a?.power||''"></label>
+ <label>Cambio<select name="gear" [value]="a?.gear||'Manual'"><option>Manual</option><option>Automático</option><option>Otro</option></select></label>
+ <label>Combustible<select name="fuel" [value]="a?.fuel||'Gasolina'"><option>Gasolina</option><option>Diésel</option><option>Híbrido</option><option>Eléctrico</option><option>GLP</option><option>Otro</option></select></label>
+ }
+ <label>Vendedor<select name="kind" [value]="a?.kind||'Particular'"><option>Particular</option><option>Profesional</option></select></label>
+ <label>Empresa (opcional)<input name="business" maxlength="70" [value]="a?.business||''"></label>
+ <label>WhatsApp o Instagram<input name="contact" required maxlength="65" placeholder="6XX XXX XXX o &#64;usuario" [value]="a?.contact||''"></label>
+ <label class="wide">Descripción<textarea name="description" rows="4" maxlength="2000" [value]="a?.description||''"></textarea></label>
+ <span class="wide">Tu alias, contacto y fotos serán públicos. Oculta matrículas y datos privados antes de subir fotos.</span>
+ <button class="primary wide">{{a?'Guardar cambios':'Publicar anuncio'}}</button>
+ </fieldset></form>
+ }@else if(a){
+ <div class="detail">
+ <div><img class="heroimg" [src]="pass.photoUrl(a.photos[index()],1400)" [alt]="a.brand+' '+a.model">
+ <div class="strip">@for(pic of a.photos;track $index){<button (click)="index.set($index)" [class.on]="index()===$index"><img [src]="pass.photoUrl(pic,640)" [alt]="'Foto '+($index+1)"></button>}</div></div>
+ <article><small>{{a.category}}　/　{{a.city}}</small><h2>{{a.brand}} {{a.model}}</h2><b>{{fmt.format(+a.price)}} €</b>
+ <p>@if(a.category==='Piezas'){Compatible con {{a.fuel}} · {{a.gear}}}@else{ {{a.year}} · {{fmt.format(+a.km)}} km · {{a.fuel}} · {{a.gear}} @if(a.power){· {{a.power}} CV} }</p>
+ <p>{{a.description}}</p><p>{{a.business||a.alias}} · {{a.kind}}</p>
+ @if(a.mine){
+ <div class="actions"><button [disabled]="busy()" (click)="edit()">Editar</button>
+ @if(a.state==='active'){<button [disabled]="busy()" (click)="change('sold')">Marcar vendido</button><button [disabled]="busy()" (click)="change('hidden')">Retirar</button>}
+ @else{<button [disabled]="busy()" (click)="change('active')">Volver a publicar</button>}</div>
+ }@else{<a class="primary" [href]="link(a.contact)" target="_blank" rel="noopener noreferrer">Contactar por {{a.contact.startsWith('@')?'Instagram':'WhatsApp'}} ↗</a>}
+ </article></div>
+ }@else{
+ <div class="actions">
+ @for(c of ['Vehículos','Piezas'];track c){<button [class.on]="!mine()&&category()===c" (click)="choose(c)">{{c}}</button>}
+ @if(pass.profile()){<button [class.on]="mine()" (click)="reset(true)">Mis anuncios</button>
+ @if(category()&&!mine()){<button class="primary" [disabled]="busy()" (click)="edit()">+ {{parts?'Vender pieza':'Vender vehículo'}}</button>}}
+ @else{<a href="#perfil" (click)="close()">Entra en tu perfil para vender ↗</a>}
+ </div>
+ @if(!category()&&!mine()){<h2>Últimos anuncios</h2>}@else{
+ <div class="filters"><input type="search" aria-label="Buscar" placeholder="Marca, modelo, localidad…" [value]="search()" (input)="search.set($any($event.target).value)">
+ <input type="number" aria-label="Precio máximo" placeholder="Máx. €" min="0" [value]="max()" (input)="max.set($any($event.target).value)">
+ <select aria-label="Ordenar" [value]="sort()" (change)="sort.set($any($event.target).value)"><option value="">Más recientes</option><option value="price">Menor precio</option>@if(!parts&&!mine()){<option value="km">Menos km</option>}</select></div>}
+ <div class="cards">
+ @for(item of list();track item.id){<button class="card" (click)="show(item)">
+ <img loading="lazy" [src]="pass.photoUrl(item.photos[0],640)" [alt]="item.brand+' '+item.model">
+ <span><small>{{item.category}} · {{item.business||item.kind}} @if(item.state!=='active'){ · {{item.state==='sold'?'Vendido':'Retirado'}}}</small>
+ <b>{{fmt.format(+item.price)}} €</b>{{item.brand}} {{item.model}}
+ <small>@if(item.category==='Vehículos'){ {{item.year}} · {{fmt.format(+item.km)}} km · }{{item.fuel}} · {{item.gear}}</small>{{item.city}}</span></button>}
+ @empty{ @if(!busy()&&!error()){<p>{{search()||max()?'No hay coincidencias.':'Todavía no hay anuncios aquí. Elige Vehículos o Piezas para publicar.'}}</p>} }
+ </div>
+ }
+ </div>
+</dialog>

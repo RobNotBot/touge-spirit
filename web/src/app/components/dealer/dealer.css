@@ -1,0 +1,47 @@
+dialog,.showroom{color:#f4f7ff;background:#090e18;color-scheme:dark;font:500 16px/1.5 system-ui;overflow-wrap:anywhere}
+dialog{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overscroll-behavior:contain;background:radial-gradient(ellipse at 70% 0,#142b54,transparent 55%),#080d16}
+dialog::backdrop{background:#070910}
+.wrap,.showroom{width:min(1140px,93%);margin:auto;padding:24px 0 95px}
+button,input,textarea,select,.primary{font:inherit;color:inherit;min-width:0;padding:11px 15px;border:1px solid #ffffff25;border-radius:10px;background:#141e30}
+button,.primary{cursor:pointer;font-weight:700;transition:.22s}
+button:hover,.on,.primary{background:#2457e2;border-color:#79a5ff}
+button:disabled{opacity:.55}
+.showroom,.bar,.actions,.strip,.filters,.spot{display:flex;align-items:center;gap:12px}
+.showroom{margin:40px auto;padding:clamp(16px,4vw,48px);background:repeating-linear-gradient(#ffffff05 0 2px,transparent 2px 21px),linear-gradient(115deg,#182339,#080d19 50%,#16358a);border-block:2px solid #386bff;border-radius:16px;position:relative}
+.intro,.spot{flex:1;background:transparent;text-align:left;border:none}
+.intro strong,.door strong{display:block;font:italic 1000 clamp(42px,7vw,90px)/1.15 system-ui;letter-spacing:-.06em}
+.spot{background:#070c19;border:1px solid #ffffff29;padding:0;overflow:hidden;padding-right:10px}
+.spot img{width:45%;height:152px;object-fit:cover}
+.next{font-size:26px}
+.bar{justify-content:space-between;margin-bottom:32px}
+.bar strong,h2{font:italic 950 clamp(24px,4vw,42px)/1.1 system-ui;letter-spacing:-.04em;margin:16px 0}
+.actions,.filters{flex-wrap:wrap;margin:20px 0}
+.actions a{color:#bdceff}
+.filters input:first-child{flex:3 1 270px}
+.filters>*{flex:1 1 116px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,308px),1fr));gap:20px}
+.card{overflow:hidden;padding:0;text-align:left;background:#101827;border-radius:16px}
+.card img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.card span{display:block;padding:18px}
+small{display:block;color:#bbcbed;font-size:12px;letter-spacing:.07em;margin:6px 0;text-transform:uppercase}
+b{display:block;font-size:26px;font-weight:900;color:#96caff}
+.card:hover b{color:white}
+.detail{display:grid;grid-template-columns:1.55fr 1fr;gap:28px}
+.detail>*{min-width:0}
+.heroimg{width:100%;max-height:65dvh;object-fit:contain;background:#030609;border-radius:14px}
+.strip{overflow:auto;padding:10px 0}
+.strip button{display:block;padding:5px;flex-shrink:0}
+.strip img{width:78px;height:60px;object-fit:cover}
+p{white-space:pre-line;margin:20px 0}
+.primary{display:inline-block;text-decoration:none}
+fieldset{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0;max-width:760px;margin:auto;padding:0;border:0}
+label{min-width:0;font-size:14px;color:#cad7ee}
+label>*{display:block;width:100%;box-sizing:border-box;margin-top:6px;font-size:16px;color:white}
+.wide{grid-column:1/-1}
+[role=alert]{position:sticky;top:8px;background:#671e2c;padding:12px;z-index:2}
+.door{position:fixed;inset:0;z-index:5;pointer-events:none;display:grid;place-items:center;background:linear-gradient(90deg,#02050ac9,transparent 35% 65%,#02050ac9),repeating-linear-gradient(#39475a,#202a3a 6px,#111827 39px,#050914 41px,#050914 45px);border-bottom:5px solid #75aeff;box-shadow:0 10px 45px #236bff;animation:lift 1.25s .25s cubic-bezier(.64,.02,.23,1) both}
+.door strong{background:#0b1221;padding:8px 36px;border:2px solid #637797;transform:skewX(-9deg)}
+.door:after{content:'';position:absolute;bottom:0;inset-inline:0;height:14px;background:repeating-linear-gradient(120deg,#090e19 0 20px,#3868ed 20px 40px)}
+@keyframes lift{to{transform:translateY(-120%);visibility:hidden}}
+@media(max-width:720px){.detail{grid-template-columns:1fr}.showroom{flex-wrap:wrap}.intro{flex-basis:100%}.spot img{height:124px;width:38%}.spot b{font-size:20px}.actions{gap:6px}.actions button,.bar button{padding:10px;font-size:14px}.filters{gap:6px}.filters input:first-child{flex-basis:100%}fieldset{gap:10px}}
+@media(prefers-reduced-motion:reduce){.door{display:none}}
