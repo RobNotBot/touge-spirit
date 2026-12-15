@@ -80,6 +80,7 @@ export const SUPPORTER_COLOR: Record<string, string> = Object.fromEntries(SUPPOR
 
 /** El marco reclamado acredita también su banner, incluso en temporadas anteriores. */
 export const bannerForFrame = (level: number) =>
+  level === 3 ? null :
   level >= 15 ? { key: 'gold', label: 'Cumbre dorada' } :
   level >= 6 ? { key: 'neon', label: 'Neón' } :
   { key: 'ice', label: 'Sierra azul' };
