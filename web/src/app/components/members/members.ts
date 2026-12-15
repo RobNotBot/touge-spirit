@@ -1,3 +1,4 @@
+import { GarageDoor } from '../garage-door/garage-door';
 import {Component,ElementRef,computed,inject,signal,viewChild} from '@angular/core';
 import {PassService} from '../../services/pass.service';
 import type {RankRow} from '../../services/pass-api';
@@ -7,7 +8,7 @@ type Person=Pick<RankRow,'alias'|'avatar'>;
 const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 
 @Component({
- selector:'app-members',imports:[Avatar],
+ selector:'app-members',imports:[Avatar,GarageDoor],
  template:`<dialog #panel aria-label="Miembros de Touge Spirit" (close)="reset()">
  <header><strong>MIEMBROS</strong><button type="button" aria-label="Cerrar" (click)="panel.close()">×</button></header>
  @if(selected();as p){
@@ -19,12 +20,12 @@ const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().
  @if(r.title){<p>{{r.title}}</p>}
  <div class="stats"><b>Nivel {{r.level}}</b><span>{{r.xp}} XP</span><span>{{r.activities}} actividades</span></div>
  }
- @for(c of pass.publicCars();track c.uid){
- @if(c.owner===p.alias){
+ @if(cars().length){<app-garage-door>
+ @for(c of cars();track c.uid){
  <article>@if(c.photos[0];as photo){<img [src]="pass.photoUrl(photo.src,640)" [alt]="c.model">}
  <b>{{c.brand}} {{c.model}}</b> {{c.year ?? ''}}
  @if(c.mods){<p>{{c.mods}}</p>}</article>
- }}
+ }</app-garage-door>}
  </section>
  }@else{
  <input autofocus type="search" aria-label="Buscar por alias" placeholder="Buscar por alias…" [value]="query()" (input)="query.set($any($event.target).value)">
@@ -66,6 +67,7 @@ export class Members {
  loading=signal(false);
  private seq=0;
  ranks=computed(()=>new Map(this.pass.ranking().filter(r=>!r.is_me).map(r=>[r.alias,r] as const)));
+ cars=computed(()=>this.pass.publicCars().filter(c=>c.owner===this.selected()?.alias));
  rank=computed(()=>this.ranks().get(this.selected()?.alias??''));
  results=computed(()=>{
    const q=fold(this.query());

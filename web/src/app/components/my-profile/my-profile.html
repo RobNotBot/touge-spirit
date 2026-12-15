@@ -161,6 +161,7 @@
       <section class="driver-garage">
         <h3>Mi garaje</h3>
         @if (car(); as c) {
+          <app-garage-door>
           @if (pass.myCars().length > 1) {
             <div class="pilot-titles">
               @for (vehicle of pass.myCars(); track vehicle.id; let idx = $index) {
@@ -181,6 +182,7 @@
               <ul>@for (mod of mods(); track $index) { <li>{{ mod }}</li> } @empty { <li>De serie</li> }</ul>
             </div>
           </div>
+        </app-garage-door>
         } @else { <p class="acct__hint">Añade o reclama un coche desde «Mi garaje» para verlo aquí.</p> }
       </section>
       <section aria-labelledby="prof-history">

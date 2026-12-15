@@ -1,3 +1,4 @@
+import { GarageDoor } from '../garage-door/garage-door';
 import { PinCase } from '../pin-case/pin-case';
 import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -14,7 +15,7 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 /** Mi perfil: foto (por defecto la de mi coche), título, racha, historial, misiones y recompensas. */
 @Component({
   selector: 'app-my-profile',
-  imports: [PinCase, TitleInfo, Icon, Avatar, PlateTool],
+  imports: [GarageDoor, PinCase, TitleInfo, Icon, Avatar, PlateTool],
   templateUrl: './my-profile.html',
   styleUrl: './my-profile.css',
   encapsulation: ViewEncapsulation.None,
