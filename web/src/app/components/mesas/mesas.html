@@ -11,6 +11,17 @@
   @if(demo()){<p>PRUEBA LOCAL · Datos de ejemplo. No se envían ni guardan pedidos.</p>}
   @if(notice()){<button class="notice" role="status" (click)="notice.set('')">{{notice()}}　×</button>}
   <div class="meta">{{r.people.length}} personas · {{r.closed ? 'Cerrada · '+when(r.closed) : 'Abierta'}} {{r.host?' · Eres responsable':''}}</div>
+  @if(qr();as q){
+    <details class="invite" [open]="r.host">
+      <summary>QR de la mesa</summary>
+      <svg [attr.viewBox]="q.view" shape-rendering="crispEdges" role="img" aria-label="Escanea para ver esta mesa">
+        <rect width="100%" height="100%" fill="white"/><path [attr.d]="q.path" fill="black"/>
+      </svg>
+      <p>Escanea, inicia sesión y pulsa «Unirme».</p>
+      <button (click)="copy()">{{copied()?'Enlace copiado':'Copiar enlace'}}</button>
+      <span>{{url()}}</span>
+    </details>
+  }
   <section class="seats" aria-label="Sitios de la mesa">
     @for(person of r.people;track person.pos){
       <button [disabled]="!!r.closed || busy()" [class.mine]="person.me" [attr.aria-pressed]="choice()===person.pos" (click)="move(person.pos)">
@@ -51,17 +62,21 @@
   }
   @if(!r.closed && r.host && !demo()){<button [disabled]="busy() || pending().length>0" (click)="closeRoom()">Cerrar y archivar mesa</button>}
 } @else {
+  @if(invite()){
+    <p>Invitación a la mesa · <button (click)="invite.set('');back()">Ver todas</button></p>
+  } @else {
   <nav><button [attr.aria-pressed]="!past()" (click)="past.set(false)">Abiertas</button>
     <button [attr.aria-pressed]="past()" (click)="past.set(true)">Historial</button></nav>
   @if(!past() && allowed()){
     <form (submit)="$event.preventDefault();run('create',{label:label.value})"><input required maxlength="50" #label placeholder="Bar o nombre de mesa" aria-label="Nombre de mesa"><button class="primary" [disabled]="busy()">Abrir mesa</button></form>
+  }
   }
   @for(t of list();track t.code){
     <article><div><small>{{when(t.opened)}} · {{t.total}} personas</small><b>{{t.label}}</b><span>Responsable · {{t.manager}}</span>
       @if(t.closed){<span>Cierre · {{when(t.closed)}}</span>}</div>
       @if(!t.closed || t.joined){<button [disabled]="busy()" (click)="run(t.joined?'read':'join',{},t.code)">{{t.closed?'Consultar':t.joined?'Entrar':'Unirme'}}</button>}
     </article>
-  } @empty { @if(ready()){<p>{{past()?'Todavía no hay mesas archivadas.':'No hay mesas abiertas.'}}</p>} }
+  } @empty { @if(ready()){<p>{{invite()?'Esta mesa ya está cerrada o el enlace no es válido.':past()?'Todavía no hay mesas archivadas.':'No hay mesas abiertas.'}}</p>} }
   @if(!ready() && error()){<button (click)="preview()">Probar con una mesa de ejemplo</button>}
   @if(busy()&&!ready()){<p>Cargando mesas…</p>}
 }

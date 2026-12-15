@@ -1,4 +1,5 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal, viewChild, ElementRef, OnDestroy} from '@angular/core';
+import {encode} from "uqr";
+import {afterNextRender, effect, untracked, ChangeDetectionStrategy, Component, computed, inject, signal, viewChild, ElementRef, OnDestroy} from '@angular/core';
 import {PassService} from '../../services/pass.service';
 
 type Person={pos:number;name:string;me:boolean;owner:boolean};
@@ -65,7 +66,46 @@ export class Mesas implements OnDestroy {
   private revision=0;
   private polling=false;
   private ticket='';
+  protected invite=signal('');
+  protected copied=signal(false);
+  protected url=computed(()=>{
+    const r=this.room();
+    return r && !r.closed && !this.demo() ? location.origin+'/?mesa='+r.code+'#perfil' : '';
+  });
+  protected qr=computed(()=>{
+    const link=this.url();
+    if(!link)return null;
+    const {data}=encode(link,{ecc:'M',border:4});
+    const path=data.map((row,y)=>row.map((on,x)=>on?'M'+x+' '+y+'h1v1h-1z':'').join('')).join('');
+    return {path,view:'0 0 '+data.length+' '+data.length};
+  });
+  private pendingInvite=signal('');
+  constructor(){
+    afterNextRender(()=>{
+      const url=new URL(location.href);
+      const code=url.searchParams.get('mesa') ?? sessionStorage.getItem('ts_invite');
+      if(!code || !/^[A-F0-9]{10}$/.test(code))return;
+      sessionStorage.setItem('ts_invite',code);
+      url.searchParams.delete('mesa');
+      history.replaceState(history.state,'',url);
+      this.pendingInvite.set(code);
+    });
+    effect(()=>{
+      const code=this.pendingInvite();
+      if(code && this.pass.profile())untracked(()=>{
+        sessionStorage.removeItem('ts_invite');
+        this.pendingInvite.set('');
+        this.invite.set(code);
+        this.open();
+      });
+    });
+  }
+  protected async copy(){
+    try{await navigator.clipboard.writeText(this.url());this.copied.set(true)}
+    catch{this.notice.set('Selecciona el enlace debajo del QR para copiarlo.')}
+  }
   open(){
+    if(this.box().nativeElement.open)return;
     this.back(false);
     this.past.set(false);
     this.box().nativeElement.showModal();
@@ -76,9 +116,9 @@ export class Mesas implements OnDestroy {
     },4500);
   }
   ngOnDestroy(){clearInterval(this.timer)}
-  protected stop(){this.ngOnDestroy();this.back(false)}
+  protected stop(){this.ngOnDestroy();this.invite.set("");this.back(false)}
   protected back(refresh=true){
-    this.demo.set(false);this.revision++;this.room.set(null);this.tables.set([]);this.allowed.set(false);this.ready.set(false);
+    this.copied.set(false);this.demo.set(false);this.revision++;this.room.set(null);this.tables.set([]);this.allowed.set(false);this.ready.set(false);
     this.basket.set({});this.choice.set(0);this.notice.set('');this.error.set('');this.busy.set(false);this.ticket='';
     if(refresh) void this.run('list');
   }
@@ -118,10 +158,11 @@ export class Mesas implements OnDestroy {
     if(user!==this.pass.userId()){this.box().nativeElement.close();return}
     if(!res.ok){this.error.set(op==='list'?'No se ha podido cargar el servicio de mesas.':res.error);return}
     this.error.set('');this.ready.set(true);
-    if(op==='list'){this.allowed.set(res.allowed);this.tables.set(res.tables);return}
+    if(op==='list'){this.allowed.set(res.allowed);const code=this.invite();
+      this.tables.set(res.tables.filter(t=>!code || (t.code===code&&!t.closed)));return}
     if(op==='close'){this.past.set(true);this.back();return}
     const previous=this.room();
-    this.room.set(res);
+    this.invite.set("");this.room.set(res);
     if(op==='order'){this.basket.set({});this.ticket='';this.notice.set('Pedido enviado al responsable.')}
     if(op==='sent')this.notice.set('Ronda pedida al camarero.');
     if(previous && res.host){
