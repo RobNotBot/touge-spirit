@@ -1,0 +1,48 @@
+:host { display:inline-flex; vertical-align:middle; max-width:100%; }
+button { display:grid; place-items:center; background:none; border:none; padding:0; color:inherit; cursor:pointer; }
+button:focus-visible { outline:2px solid #bee2ff; outline-offset:2px; }
+.mini { width:88px; min-height:44px; max-width:100%; }
+:host(.compact) .mini { width:56px; min-height:34px; }
+.silver {
+  --art:url('/img/insignias/fundador-001.webp');
+  display:block; width:100%; aspect-ratio:2; pointer-events:none;
+  background:var(--art) center/contain no-repeat;
+  filter:drop-shadow(0 3px 4px #0007);
+}
+.silver::after {
+  content:""; display:block; height:100%;
+  mask:var(--art) center/contain no-repeat;
+  -webkit-mask:var(--art) center/contain no-repeat;
+  background:linear-gradient(110deg, transparent 37%, #fff5 46%, #fffffff5 50%, #fff4 53%, transparent 62%) 100% center / 250% 100% no-repeat;
+  animation:founder-glint 5s ease-in-out infinite;
+}
+@keyframes founder-glint {
+  0%,65% { background-position:100% center; }
+  100% { background-position:0% center; }
+}
+dialog {
+  margin:auto; padding:0; width:min(92vw,480px); max-height:90dvh;
+  background:radial-gradient(ellipse at 50% 42%,#273142,#0c1019 70%);
+  color:#f5f7fa; border:1px solid #ffffff36; border-radius:20px;
+  box-shadow:0 24px 80px #0009; text-align:center; white-space:normal;
+  text-transform:none; letter-spacing:normal; font:400 15px/1.5 var(--font-display,sans-serif);
+}
+dialog::backdrop { background:#03060cdb; }
+.panel { padding:32px 22px 24px; }
+.dismiss { position:absolute; top:6px; right:6px; width:44px; height:44px; font-size:26px; }
+.number { color:#b3c5db; font-size:11px; letter-spacing:.14em; }
+h3 { margin:4px 0 0; font-size:30px; font-style:italic; text-transform:uppercase; }
+.stage { width:100%; padding:24px 6%; touch-action:none; user-select:none; cursor:grab; }
+.stage .silver { transform:perspective(680px) rotateY(var(--angle,0deg)); transition:transform .38s ease-out; }
+.stage.active { cursor:grabbing; }
+.active .silver { transition:transform 55ms linear; }
+.active .silver::after {
+  animation:none;
+  background:linear-gradient(105deg,transparent calc(var(--light) - 21%),#fff6 calc(var(--light) - 6%),white var(--light),#fff5 calc(var(--light) + 4%),transparent calc(var(--light) + 18%));
+}
+.hint { color:#b5cbe4; font-size:13px; }
+.panel p { font-size:15px; color:#d5dce5; margin:18px auto 0; max-width:36ch; }
+@media (prefers-reduced-motion:reduce) {
+  .silver::after { animation:none; }
+  .stage .silver { transform:none; transition:none; }
+}

@@ -1,3 +1,4 @@
+import { FounderBadge } from '../founder-badge/founder-badge';
 import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KIND_LABEL, SUPPORTER_COLOR, bannerForFrame } from '../../pass.config';
@@ -13,7 +14,7 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 /** Mi perfil: foto (por defecto la de mi coche), título, racha, historial, misiones y recompensas. */
 @Component({
   selector: 'app-my-profile',
-  imports: [TitleInfo, Icon, Avatar, PlateTool],
+  imports: [FounderBadge, TitleInfo, Icon, Avatar, PlateTool],
   templateUrl: './my-profile.html',
   styleUrl: './my-profile.css',
   encapsulation: ViewEncapsulation.None,

@@ -17,6 +17,7 @@
       <div>
         <h2>{{ me.alias }}</h2>
         <div class="me__badges">
+          @if (me.title === "Fundador" || me.inventory.titles.includes("Fundador") || (me.is_admin && me.alias.toLowerCase() === "ghosty")) { <app-founder-badge /> }
           @for (t of equipped(); track t) {
             <app-title-info [name]="t" />
           }

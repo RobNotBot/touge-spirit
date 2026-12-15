@@ -26,7 +26,7 @@
       <div class="cm__info">
         <p class="cm__brand"><span class="tag" [class]="'tag--' + c.origin">{{ originLabel[c.origin] }}</span>{{ c.brand }}</p>
         <h2 class="cm__title" id="car-modal-title">{{ c.model || c.brand }}</h2>
-        <p class="cm__owner">{{ c.owner }}@if (c.alias) { <small>· {{ c.alias }}</small>}@if (c.role) { <span class="role-pill">{{ c.role }}</span>}</p>
+        <p class="cm__owner">{{ c.owner }}@if (c.alias) { <small>· {{ c.alias }}</small>}@if (c.role) { <span class="role-pill">{{ c.role }}</span>} @if (c.id === "toyota-celica-t23-ghosty") { <app-founder-badge /> }</p>
 
         <div class="cm-tabs" role="tablist" aria-label="Secciones de la ficha" (keydown)="onTabKey($event)">
           @for (t of tabs; track t.id) {

@@ -1,3 +1,4 @@
+import { FounderBadge } from '../founder-badge/founder-badge';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Icon, type IconName } from '../icon/icon';
 import { Car, ORIGIN_LABEL, cvText, dateFmt, parseDay, photoUrl } from '../../models';
@@ -15,7 +16,7 @@ const STOCK_TEXT = /^(stock|de serie|ninguna|nada|naita)\.?$/i;
 /** Ficha de un coche del garaje. Enlace directo: #coche/<id>. */
 @Component({
   selector: 'app-car-modal',
-  imports: [Icon],
+  imports: [FounderBadge, Icon],
   templateUrl: './car-modal.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:hashchange)': 'fromHash()' },

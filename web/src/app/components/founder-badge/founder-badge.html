@@ -1,0 +1,20 @@
+<button class="mini" type="button" aria-label="Ver insignia de Fundador" aria-haspopup="dialog" (click)="detail.showModal()">
+  <span class="silver"></span>
+</button>
+<dialog #detail aria-label="Insignia de Fundador" (close)="reset(stage)" (keydown)="$event.stopPropagation()"
+        (click)="onBackdrop($event, detail)">
+  <div class="panel">
+    <button class="dismiss" type="button" aria-label="Cerrar insignia" (click)="detail.close()">×</button>
+    <div class="number">TOUGE SPIRIT　 /　 Nº 001</div>
+    <h3>Fundador</h3>
+    <button type="button" class="stage" #stage aria-label="Inclinar insignia con las flechas izquierda y derecha"
+      (pointerdown)="start($event)" (pointermove)="move($event)"
+      (lostpointercapture)="reset(stage)" (pointercancel)="reset(stage)"
+      (keydown.arrowleft)="tilt(stage, .2)" (keydown.arrowright)="tilt(stage, .8)"
+      (keyup.arrowleft)="reset(stage)" (keyup.arrowright)="reset(stage)" (blur)="reset(stage)">
+      <span class="silver"></span>
+    </button>
+    <div class="hint">↔　Desliza sobre la insignia</div>
+    <p>Insignia exclusiva de <b>Ghosty</b>, fundador de Touge Spirit. El dragón de plata abraza a Fantasma, su Toyota Celica T23.</p>
+  </div>
+</dialog>
