@@ -27,7 +27,7 @@
                   <i appIcon="image"></i>
                 } @else if (pinFor(c.rw.name); as pin) {
                   <app-founder-badge class="reward-pin" [pin]="pin" />
-                } @else if (c.rw.image; as im) {
+                } @else if (c.rw.name.trim().toLowerCase() === 'ambientador') { <app-air-freshener [movable]="inProfile" /> } @else if (c.rw.image; as im) {
                   <img [class.level-five-badge]="c.level === 5 && !c.premium && c.rw.type === 'insignia'" [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
                 } @else { <i [appIcon]="iconOf(c.rw)"></i> }
                 @if (!inProfile && c.rw.type !== 'titulo' && !pinFor(c.rw.name)) {
@@ -366,7 +366,7 @@
                   <video class="pass-film luna-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4"></video>
                 } @else if (pinFor(headline(l)?.name); as pin) {
                   <app-founder-badge class="reward-pin" style="--pin-size:112px" [pin]="pin" />
-                } @else if (mediaSrc(l); as src) {
+                } @else if (headline(l)?.name?.trim()?.toLowerCase() === 'ambientador') { <app-air-freshener [large]="true" [movable]="true" /> } @else if (mediaSrc(l); as src) {
                   <img [src]="pass.photoUrl(src, 1400)" [attr.alt]="display(headline(l)?.name)" loading="lazy">
                 } @else {
                   <i [appIcon]="iconOf(headline(l))"></i>

@@ -1,3 +1,4 @@
+import { AirFreshener } from '../air-freshener/air-freshener';
 import { FounderBadge } from '../founder-badge/founder-badge';
 import type { SeasonPin } from '../founder-badge/season-pins';
 import { TitleInfo } from '../title-info/title-info';
@@ -10,11 +11,11 @@ import { Icon } from '../icon/icon';
 /** Recompensa del pase: imagen (o icono de su tipo), nombre, estado y botón de reclamar. */
 @Component({
   selector: 'app-reward-card',
-  imports: [TitleInfo, Icon, FounderBadge],
+  imports: [AirFreshener, TitleInfo, Icon, FounderBadge],
   template: `
     @if (reward(); as r) {
       <span class="rw__img reward-surface" [class.is-premium]="premium()" [class.is-ready]="claimable() && !noPremium()" [class.is-done]="r.state === 'done'">
-        @if (moon()) { <video class="pass-film luna-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4"></video> } @else if (r.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (r.type === 'marco' && r.name === 'Marco Trazo Polar') { <div class="polar-sample" aria-hidden="true"></div> } @else if (pin(); as medal) { <app-founder-badge class="reward-pin" [pin]="medal" /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
+        @if (moon()) { <video class="pass-film luna-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4"></video> } @else if (r.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (r.type === 'marco' && r.name === 'Marco Trazo Polar') { <div class="polar-sample" aria-hidden="true"></div> } @else if (pin(); as medal) { <app-founder-badge class="reward-pin" [pin]="medal" /> } @else if (r.name.trim().toLowerCase() === 'ambientador') { <app-air-freshener /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
         <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
       </span>
       <span class="rw__name">{{ moon() ? 'Puerto de Luna' : (pin()?.name ?? name()) }}</span>

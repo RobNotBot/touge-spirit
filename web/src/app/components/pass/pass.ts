@@ -1,3 +1,4 @@
+import { AirFreshener } from '../air-freshener/air-freshener';
 import { seasonPin } from '../founder-badge/season-pins';
 import { PinCase } from '../pin-case/pin-case';
 import { FounderBadge } from '../founder-badge/founder-badge';
@@ -37,7 +38,7 @@ const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-di
 @Component({
   selector: 'app-pass',
   styles: ['.pin-level{justify-self:start;background:#ffffff0b;border:1px solid #ffffff40;color:white;border-radius:6px;padding:6px 9px;font:700 12px var(--font-display);cursor:pointer}.pin-level:hover,.pin-level[aria-expanded=true]{border-color:var(--tone)}'],
-  imports: [PinCase, FounderBadge, TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
+  imports: [AirFreshener, PinCase, FounderBadge, TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
