@@ -24,16 +24,21 @@ dialog::backdrop {background:#03060cd9; backdrop-filter:blur(5px)}
 .inside {
   --depth:clamp(148px,31dvh,210px);
   position:relative; display:grid; grid-template-columns:minmax(0,1fr);
-  padding:calc(var(--depth) * .78 + 22px) 14px 28px;
-  perspective:1100px; perspective-origin:50% calc(var(--depth) * .78 + 22px);
+  padding:calc(var(--depth) * .78 + 22px) 8% 28px;
+  perspective:1550px; perspective-origin:50% calc(var(--depth) * .78 + 22px);
 }
 .lid,.tray {grid-area:1/1; box-sizing:border-box; height:var(--depth)}
 .lid {
   position:relative; z-index:2; pointer-events:none; border-width:9px;
-  transform-origin:50% 0; transform:rotateX(-140deg);
+  transform-origin:50% 0; transform:rotateX(130deg);
   box-shadow:0 0 0 1px #636367,inset 0 0 0 1px #000;
-  background:#10111555;
+  background:transparent;
 }
+.cabinet[open] {animation:none; transition:none}
+.lid .glass,.frame .glass {background:linear-gradient(120deg,#eef8ff05 12%,#eef8ff26 28%,transparent 29% 42%,#c9e6ff10 43% 46%,transparent 47%)}
+.preview-pins {position:absolute; inset:3px; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:2px; color:#d5e0ff; font-size:12px}
+.preview-pins img,.preview-pins .icon {width:12px; height:12px; object-fit:contain}
+.preview-pins img:only-child {width:19px; height:19px}
 .lid .lock {width:28px; bottom:-16px; height:14px}
 .lid::before,.lid::after {
   content:""; position:absolute; top:-11px; left:12%; height:5px; width:12%; border-radius:2px;
@@ -54,6 +59,6 @@ dialog h3 {font:italic 850 1.5rem var(--font-display); margin:6px 0}
 .pilot-dialog .shelf {margin-top:16px}
 .inspection img,.inspection .icon {display:block; margin:20px auto; width:min(55vw,200px); height:min(55vw,200px); object-fit:contain}
 @media(prefers-reduced-motion:no-preference) {
-  .cabinet[open] .lid {animation:lift-case .78s cubic-bezier(.42,0,.2,1) .12s both}
-  @keyframes lift-case {from {transform:rotateX(0deg)} to {transform:rotateX(-140deg)}}
+  .cabinet[open] .lid {animation:lift-case .78s cubic-bezier(.42,0,.2,1) .28s both}
+  @keyframes lift-case {from {transform:rotateX(0deg)} to {transform:rotateX(130deg)}}
 }

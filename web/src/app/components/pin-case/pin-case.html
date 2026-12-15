@@ -23,7 +23,16 @@
     }
     <button class="box" type="button" aria-label="Abrir estuche" title="Abrir estuche" aria-haspopup="dialog"
       (click)="error.set(''); cabinet.showModal()">
-      <span class="frame"><span class="glass"></span><span class="lock"></span></span>
+      <span class="frame" aria-hidden="true">
+        <span class="preview-pins">
+          @for (pin of pins().slice(0,8); track $index) {
+            @if (pin.dragon) { <img src="/img/insignias/dragon-fundador.webp" alt=""> }
+            @else if (pin.image) { <img [src]="pin.image" alt=""> }
+            @else { <i appIcon="medal"></i> }
+          }
+        </span>
+        <span class="glass"></span><span class="lock"></span>
+      </span>
     </button>
   </div>
 </ng-template>
