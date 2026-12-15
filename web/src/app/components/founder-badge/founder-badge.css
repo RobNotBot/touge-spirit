@@ -1,9 +1,8 @@
 :host { display:inline-flex; vertical-align:middle; max-width:100%; }
 button { display:grid; place-items:center; background:none; border:none; padding:0; color:inherit; cursor:pointer; }
 button:focus-visible { outline:2px solid #bee2ff; outline-offset:2px; }
-.mini { width:88px; min-height:44px; max-width:100%; }
-:host-context(app-my-profile) .mini { width:52px; }
-:host(.compact) .mini { width:56px; min-height:34px; }
+.mini { width:44px; height:44px; max-width:100%; }
+.mini .silver { width:32px; height:16px; max-width:100%; }
 .silver {
   --art:url('/img/insignias/fundador-001.webp');
   display:block; width:100%; aspect-ratio:2; pointer-events:none;
