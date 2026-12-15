@@ -90,7 +90,23 @@ export class MyProfile {
     }
     return [...choices.values()];
   });
-  protected readonly badge = computed(() => this.pass.profile()?.inventory.badges.find(b => this.badgeKey(b) === this.pass.badge()));
+  protected readonly medals = computed(() => {
+    const me = this.pass.profile();
+    if (!me) return [];
+    const images = new Map<string, string>();
+    for (const level of me.track) {
+      for (const reward of [level.free, level.premium]) {
+        if (reward?.type === 'insignia' && reward.image?.src) {
+          images.set(reward.name, this.pass.photoUrl(reward.image.src, 640));
+        }
+      }
+    }
+    return me.inventory.badges.map(b => ({
+      ...b, key: this.badgeKey(b),
+      image: b.season === this.pass.season()?.name ? images.get(b.name) : undefined,
+    })).sort((a, b) => Number(b.key === this.pass.badge()) - Number(a.key === this.pass.badge()));
+  });
+  protected readonly badge = computed(() => this.medals().find(b => b.key === this.pass.badge()));
   protected badgeKey(b: {name: string; season: string}) { return JSON.stringify([b.season, b.name]); }
   protected async chooseBadge(key: string | null) {
     this.busy.set(true);

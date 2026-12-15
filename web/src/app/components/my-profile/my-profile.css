@@ -92,7 +92,10 @@
 .driver-id { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:clamp(.85rem,2vw,1.8rem); padding:1.3rem var(--pad); position:relative; }
 .driver-id .avatar { width:clamp(85px,14vw,155px); height:auto; aspect-ratio:1; margin-top:-4rem; font-size:2rem; background:#12192e; }
 .driver-id h2 { font:italic 900 clamp(1.7rem,4vw,3rem)/1.08 var(--font-display); text-transform:uppercase; overflow-wrap:anywhere; }
-.driver-id .me__badges { margin:.45rem 0; }
+.driver-name,.driver-titles { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .65rem; }
+.driver-name h2 { min-width:0; }
+.driver-titles { margin-top:.5rem; }
+.driver-titles app-title-info { max-width:100%; }
 .driver-id .me__title { color:#a1c9ff; font-weight:700; }
 .driver-level { text-align:center; font:italic 800 .85rem var(--font-tech); text-transform:uppercase; letter-spacing:.12em; color:#9fc1ff; }
 .driver-level strong { display:block; font:italic 900 clamp(2.5rem,5vw,4rem)/1 var(--font-display); color:white; text-shadow:3px 3px var(--accent); }
@@ -142,8 +145,49 @@
 .driver-choices.bonus-choices button { min-height:86px; }
 .driver-choices.bonus-choices button:disabled { cursor:not-allowed; opacity:.82; }
 .bonus-choices small { display:block; margin-top:.25rem; font:600 .78rem var(--font-tech); }
-.featured-badge, .badge-options .icon { color:#ffcd64; }
+.badge-options .icon { color:#ffcd64; }
 .badge-options { display:flex; flex-wrap:wrap; gap:.6rem; }
 .badge-options button { background:var(--bg); border:1px solid var(--line-2); border-radius:8px; padding:.75rem; color:white; }
 .badge-options button[aria-pressed="true"] { border-color:var(--accent-hi); background:#192747; }
 @media(max-width:480px) { .driver-cover small { max-width:42%; } }
+
+.medal-case {
+  margin:0 var(--pad) 1rem; border:1px solid #39465e; border-radius:12px;
+  background:linear-gradient(112deg,#1c263a,#111723 60%,#192234);
+  box-shadow:inset 0 1px #ffffff12,0 4px 10px #0002;
+}
+.medal-case summary {
+  display:flex; align-items:center; gap:.65rem; min-height:50px; padding:6px 15px 6px 10px;
+  font:italic 800 .92rem var(--font-display); color:#f3f6ff; text-transform:uppercase;
+  letter-spacing:.045em; list-style:none; cursor:pointer; border-radius:11px;
+}
+.medal-case summary::-webkit-details-marker { display:none; }
+.medal-case summary:focus-visible { outline:2px solid #8bc0ff; }
+.medal-case .case-seal,.medal-case .case-art { display:grid; place-items:center; color:#bcd3fa; }
+.case-seal { width:34px; height:34px; border-radius:9px; background:#080f1c; box-shadow:inset 0 2px 5px #0009,0 1px #ffffff26; }
+.case-seal img,.case-art img { width:24px; height:24px; object-fit:contain; }
+.case-count { margin-left:auto; background:#304571; color:#deebff; border-radius:6px; padding:.15rem .48rem; font:700 .8rem var(--font-tech); }
+.case-arrow { width:8px; height:8px; border:solid #a6bfe6; border-width:0 2px 2px 0; transform:rotate(45deg); margin:-4px 2px 0 3px; }
+.medal-case[open] .case-arrow { transform:rotate(225deg); margin-top:4px; }
+.medal-case .case-tray {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr)); gap:8px; list-style:none;
+  margin:0; padding:10px; border-radius:0 0 11px 11px; border-top:1px solid #35435c;
+  background:repeating-linear-gradient(130deg,#ffffff03 0 1px,transparent 1px 5px),#090e18;
+  box-shadow:inset 0 5px 12px #0007;
+}
+.case-tray li {
+  display:flex; flex-direction:column; align-items:center; text-align:center; min-width:0; padding:6px 6px 12px;
+  background:radial-gradient(ellipse at 50% 0%,#263349,#111723 82%);
+  border:1px solid #2c394e; border-radius:9px; overflow-wrap:anywhere;
+}
+.case-tray .case-selected { border-color:#78a4ff; }
+.case-art { height:44px; font-size:1.35rem; }
+.case-tray strong { font:700 .85rem/1.2 var(--font-display); }
+.case-tray small,.case-empty { color:#aabedb; font:.74rem var(--font-tech); margin-top:.25rem; }
+.case-tray .case-star { color:#99caff; }
+.medal-case .case-empty { margin:0; padding:0 1rem 1rem; }
+@media(prefers-reduced-motion:no-preference) {
+  .case-arrow { transition:transform .2s ease; }
+  .medal-case[open] .case-tray { animation:open-medals .22s ease-out; }
+  @keyframes open-medals { from { opacity:0; transform:translateY(-5px); } }
+}

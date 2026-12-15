@@ -15,18 +15,18 @@
     <div class="driver-id">
       <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="me.frame" size="lg" />
       <div>
-        <h2>{{ me.alias }}</h2>
-        <div class="me__badges">
-          @if (me.title === "Fundador" || me.inventory.titles.includes("Fundador") || (me.is_admin && me.alias.toLowerCase() === "ghosty")) { <app-founder-badge /> }
-          @for (t of equipped(); track t) {
-            <app-title-info [name]="t" />
-          }
-          @if (badge(); as b) { <span class="featured-badge"><i appIcon="medal"></i> {{ b.name }}</span> }
+        <div class="driver-name">
+          <h2>{{ me.alias }}</h2>
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
           @else if (me.is_organizer) { <span class="tag tag--role">Organizador</span> }
           @if (me.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
           @if (me.supporter.rank; as sr) { <span class="badge-supporter" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
         </div>
+        @if (equipped().length) {
+          <div class="driver-titles" role="group" aria-label="Títulos">
+            @for (t of equipped(); track t) { <app-title-info [name]="t" /> }
+          </div>
+        }
         @if (editing()) {
         <div class="prof__photo-actions">
           <button class="link-btn" type="button" (click)="picking.set(!picking())"><i appIcon="pen"></i>{{ picking() ? 'Cancelar' : 'Cambiar foto' }}</button>
@@ -36,6 +36,43 @@
       </div>
       <div class="driver-level"><small>Nivel</small><strong>{{ me.level }}</strong></div>
     </div>
+    @let founder = me.title === 'Fundador' || me.inventory.titles.includes('Fundador') || (me.is_admin && me.alias.toLowerCase() === 'ghosty');
+    @let total = me.inventory.badges.length + (founder ? 1 : 0);
+    <details class="medal-case">
+      <summary>
+        <span class="case-seal" aria-hidden="true">
+          @if (badge()?.image; as art) { <img [src]="art" alt=""> }
+          @else if (founder && !badge()) { <img src="/img/insignias/dragon-fundador.webp" alt=""> }
+          @else { <i appIcon="medal"></i> }
+        </span>
+        <span>Mis insignias</span>
+        <span class="case-count">{{ total }}</span>
+        <span class="case-arrow" aria-hidden="true"></span>
+      </summary>
+      @if (total) {
+        <ul class="case-tray">
+          @if (founder) {
+            <li class="case-founder">
+              <app-founder-badge />
+              <strong>Fundador</strong><small>Nº 001</small>
+            </li>
+          }
+          @for (b of medals(); track b.key) {
+            <li [class.case-selected]="b.key === pass.badge()">
+              <span class="case-art">
+                @if (b.image) { <img [src]="b.image" alt="" loading="lazy"> }
+                @else { <i appIcon="medal"></i> }
+              </span>
+              <strong>{{ b.name }}</strong>
+              <small>{{ b.season }}</small>
+              @if (b.key === pass.badge()) { <small class="case-star">Destacada</small> }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="case-empty">Aquí verás las insignias que consigas en el pase y las misiones.</p>
+      }
+    </details>
     <div class="driver-progress">
       <div><strong>{{ me.xp }} XP</strong>
         <span>@if (me.season_over) { Temporada terminada } @else if (pass.level().nextAt) { {{ pass.level().missing }} XP para el nivel {{ me.level + 1 }} } @else { Pase completado }</span>
@@ -144,17 +181,17 @@
             }
           </ul>
         @if (!me.inventory.frames.length) { <p class="acct__hint">Los marcos que reclames en el pase aparecerán aquí.</p> }
-        <h4>Insignias</h4>
+        <h4>Insignia destacada del estuche</h4>
         @if (me.inventory.badges.length) {
           <div class="badge-options">
-            <button type="button" [disabled]="busy()" [attr.aria-pressed]="!badge()" (click)="chooseBadge(null)">Sin insignia</button>
+            <button type="button" [disabled]="busy()" [attr.aria-pressed]="!badge()" (click)="chooseBadge(null)">Automática</button>
             @for (b of me.inventory.badges; track badgeKey(b)) {
               <button type="button" [disabled]="busy()" [attr.aria-pressed]="badgeKey(b) === pass.badge()" (click)="chooseBadge(badgeKey(b))">
                 <i appIcon="medal"></i> {{ b.name }} · {{ b.season }}
               </button>
             }
           </div>
-        } @else { <p class="acct__hint">Aquí podrás elegir una insignia cuando consigas la primera.</p> }
+        } @else { <p class="acct__hint">Cuando consigas insignias del pase, podrás elegir cuál destacar.</p> }
         <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="toggleEdit(); topCard.scrollIntoView({block:'start'})"><span>Listo</span></button>
       </section>
       } @else {
