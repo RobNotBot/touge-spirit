@@ -107,3 +107,6 @@ dialog[data-level="5"] .stage::after {display:none}
 
 .piece[data-level="0"] {--art:url('/img/insignias/veterano.webp');--tile:center/contain no-repeat}
 dialog[data-level="0"] {--power:.52;--step:20deg;--speed:21s}
+
+.piece[data-level="-1"] {--art:url('/img/insignias/lider.webp');--tile:center/contain no-repeat}
+dialog[data-level="-1"] {--power:.7;--step:15deg;--speed:17s}
