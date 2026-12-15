@@ -1,4 +1,11 @@
 <dialog #box aria-label="Mesas" (close)="stop()">
+<dialog #editor class="price-editor" aria-label="Editar precio">
+<form (submit)="$event.preventDefault();savePrice(editor,unit.value)">
+<small>PRECIO POR UNIDAD</small><h2>{{editing()}}</h2>
+<label><input #unit required type="number" step=".01" min="0" max="9999.99" inputmode="decimal" aria-label="Precio en euros"> €</label>
+<p>Se actualizarán todas las unidades de esta mesa y se guardará el precio para la próxima visita.</p>
+<nav><button type="button" (click)="editor.close()">Cancelar</button><button class="primary" [disabled]="busy()">Guardar</button></nav>
+</form></dialog>
 <header>
   @if(room()){<button (click)="back()" aria-label="Volver a mesas">←</button>}
   <div><small>TOUGE SPIRIT　/　峠</small><h2>{{room()?.label || 'Mesas'}}</h2></div>
@@ -35,26 +42,26 @@
     <p>{{choice()?'Toca el otro sitio para intercambiarlos.':r.host?'Toca dos sitios para intercambiarlos.':'Toca tu sitio y el de otra persona para cambiaros.'}}</p>
     @if(r.host){
       <h3>Para el camarero</h3>
-      @for(pair of totals(); track pair[0]){<div class="line"><b>{{pair[0]}}</b><strong>× {{pair[1]}}</strong></div>}
+      @for(pair of totals(); track pair[0]){<div class="line"><b>{{pair[0]}}</b><strong>× {{pair[1]}}</strong><button class="edit-cost" (click)="startPrice(pair[0],editor,unit)">{{price(r,pair[0])==null?'Poner precio':money(price(r,pair[0])!)+' · Editar'}}</button></div>}
       @empty {<p>Sin pedidos pendientes.</p>}
       @for(o of pending();track o.ticket){<p>{{who(o)}} · {{summary(o)}}</p>}
       @if(pending().length){<button class="primary" [disabled]="busy()" (click)="sent()">Ya se lo he pedido al camarero</button>}
       @if(!demo() && products().length && !pending().length){
 <details class="pay"><summary>Pedir la cuenta · Revisar precios</summary>
 <form class="prices" #billForm (submit)="$event.preventDefault();bill(billForm)">
-<p>Precio por unidad. Comprueba los precios guardados.</p>
-@for(row of products();track row[0];let i=$index){
-<label>{{row[1]}} × {{row[0]}}<input required type="number" step=".01" min="0" max="9999.99" inputmode="decimal" [name]="'p'+i" [value]="price(r,row[0])!=null?price(r,row[0])!/100:''"> €</label>}
+@for(row of products();track row[0]){
+<div class="line"><b>{{row[1]}} × {{row[0]}}</b><button type="button" (click)="startPrice(row[0],editor,unit)">{{price(r,row[0])==null?'Poner precio':money(price(r,row[0])!)+' · Editar'}}</button></div>}
+@if(missing().length){<p>Falta el precio de {{missing().join(', ')}}.</p>}
 <label>Tu Bizum<input type="tel" name="phone" placeholder="Opcional" pattern="[67][0-9]{8}" maxlength="9"></label>
 <p>Visible para los que deben pagar. Déjalo vacío para cobrar solo en efectivo.</p>
-<button class="primary" [disabled]="busy()">Pasar a cobro</button></form></details>}
+<button class="primary" [disabled]="busy() || missing().length>0">Pasar a cobro</button></form></details>}
 <h3>Añadir a la carta</h3>
       <form class="add-item" (submit)="$event.preventDefault();run('menu',{name:productInput(option.value),price:cost.value?cents(cost.value):null});option.value='';cost.value=''">
         <input required maxlength="60" #option placeholder="Ej. Café con leche" aria-label="Opción para todos"><input #cost type="number" step=".01" min="0" max="9999.99" inputmode="decimal" placeholder="€" aria-label="Precio opcional"><button [disabled]="busy()">Añadir</button>
       </form>
     }
     <h3>Tu pedido</h3>
-    <div class="options">@for(item of r.menu;track item){<button (click)="add(item)">+ {{item}} @if(price(r,item)!=null){ · {{money(price(r,item)!)}} }</button>}</div>
+    <div class="options" [class.host-list]="r.host">@for(item of dishes();track item){<div class="dish"><button (click)="add(item)">+ {{item}} @if(price(r,item)!=null){ · {{money(price(r,item)!)}} }</button>@if(r.host){<button class="edit-cost" [attr.aria-label]="'Editar precio de '+item" (click)="startPrice(item,editor,unit)">{{price(r,item)==null?'Poner precio':'Editar precio'}}</button>}</div>}</div>
     <form (submit)="$event.preventDefault();add(free.value);free.value=''">
       <input #free required maxlength="60" placeholder="Escribe lo que quieres" aria-label="Consumición"><button [disabled]="busy()">Añadir</button>
     </form>

@@ -41,3 +41,11 @@ progress{width:100%;accent-color:#69e8c1}
 [data-state=review]{border-left-color:#ffbe61}
 .proof{position:fixed;inset:0;background:#030914f5;z-index:10;overflow:auto;padding:16px}
 .proof button{position:sticky;top:0}.proof img{display:block;width:100%;max-width:720px;margin:10px auto}
+
+.price-editor{padding:22px;width:min(92vw,390px)}
+.price-editor form{display:block}
+.price-editor label{display:flex;gap:12px;align-items:center;font-size:24px;margin-top:18px}
+.price-editor input{width:100%;font-size:24px;font-weight:800}
+.host-list .dish{display:flex;gap:6px;align-items:stretch;width:100%}
+.host-list .dish button:first-child{flex:1;text-align:left;border-radius:12px}
+.options .edit-cost,.edit-cost{color:#b4daff;border:1px solid #4068ac;background:#162844;font-size:13px;border-radius:12px;flex-shrink:0}

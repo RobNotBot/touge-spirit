@@ -52,10 +52,32 @@ export class Mesas implements OnDestroy {
   protected selectedBar=signal('');
   protected cents(v:string){return Math.round(Number(v)*100)}
   protected money(n:number){return (n/100).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}
-  protected price(r:Room,k:string){return (r.prices??r.suggested)?.[k]}
+  protected price(r:Room,k:string){const prices=r.prices??r.suggested;return prices && Object.hasOwn(prices,k)?prices[k]:undefined}
+  protected dishes=computed(()=>{
+    const r=this.room();
+    return [...new Set([...(r?.menu??[]),...(r?.host?this.products().map(([k])=>k):[])])];
+  });
+  protected editing=signal('');
+  protected missing=computed(()=>this.products().filter(([k])=>this.price(this.room()!,k)==null).map(([k])=>k));
+  protected startPrice(k:string,dialog:HTMLDialogElement,input:HTMLInputElement){
+    this.editing.set(k);
+    const v=this.price(this.room()!,k);
+    input.value=v==null?'':(v/100).toFixed(2);
+    dialog.showModal();input.focus();input.select();
+  }
+  protected savePrice(dialog:HTMLDialogElement,value:string){
+    const name=this.editing();
+    dialog.close();
+    if(this.demo()){
+      this.room.update(r=>r?{...r,suggested:{...r.suggested,[name]:this.cents(value)}}:null);
+      return;
+    }
+    void this.run('price',{name,price:this.cents(value)});
+  }
   protected bill(form:HTMLFormElement){
     const data=new FormData(form);
-    const prices=Object.fromEntries(this.products().map(([k],i)=>[k,Math.round(Number(data.get('p'+i))*100)]));
+    if(this.missing().length)return;
+    const prices=Object.fromEntries(this.products().map(([k])=>[k,this.price(this.room()!,k)]));
     if(confirm('¿Pasar a cobro? Se pausarán los pedidos y guardaremos estos precios para el bar.'))
       void this.run('bill',{phone:data.get('phone'),prices,count:this.room()?.orders.length});
   }
@@ -212,6 +234,7 @@ export class Mesas implements OnDestroy {
     if(op==='proof'){this.proof.set(res.image?'data:image/jpeg;base64,'+res.image:'');return}
     if(op==='submit')this.paying.set(false);
     if(op==='confirm'||op==='reject')this.proof.set('');
+    if(op==='price')this.notice.set('Precio actualizado · '+payload['name']+' · '+this.money(Number(payload['price'])));
     const previous=this.room();
     if(res.host && res.dues?.some(d=>d.status==='review' && !previous?.dues?.some(p=>p.ref===d.ref&&p.status==='review')))this.notice.set('Nuevo pago pendiente de revisión');
     this.invite.set("");this.room.set(res);
