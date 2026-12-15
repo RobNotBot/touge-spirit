@@ -3525,6 +3525,11 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
   .avatar.frame--polar::before,.avatar.frame--polar::after,.polar-sample::before,.polar-sample::after { animation:none; }
 }
 
-.pass-film { display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none; }
-.pass-film.luna-t1 { object-position:82% center; }
+.pass-film { display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;pointer-events:none; }
+:is(.reward-art,.reward-surface):has(> .pass-film.navidad-t1) { --film-bg:url('/img/recompensas/navidad-t1.webp'); }
+:is(.reward-art,.reward-surface):has(> .pass-film.luna-t1) { --film-bg:url('/img/recompensas/luna-t1.webp'); }
+:is(.reward-art,.reward-surface):has(> .pass-film)::before {
+  content:""; position:absolute; inset:-18px; z-index:0; pointer-events:none;
+  background:var(--film-bg) center/cover; clip-path:none; filter:blur(12px) brightness(.65);
+}
 .bp-detail__media.reward-surface.film-detail { width:100%;height:auto;min-height:0;aspect-ratio:16/9;align-self:center; }
