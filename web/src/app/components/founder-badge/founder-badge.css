@@ -2,18 +2,28 @@
 button { display:grid; place-items:center; background:none; border:none; padding:0; color:inherit; cursor:pointer; }
 button:focus-visible { outline:2px solid #bee2ff; outline-offset:2px; }
 .mini { width:88px; min-height:44px; max-width:100%; }
+:host-context(app-my-profile) .mini { width:52px; }
 :host(.compact) .mini { width:56px; min-height:34px; }
 .silver {
   --art:url('/img/insignias/fundador-001.webp');
   display:block; width:100%; aspect-ratio:2; pointer-events:none;
-  background:var(--art) center/contain no-repeat;
-  filter:drop-shadow(0 3px 4px #0007);
+  position:relative;
+  filter:drop-shadow(0 2px 3px #0008);
+}
+.silver::before {
+  content:""; position:absolute; inset:0;
+  background:var(--art) center/contain no-repeat, linear-gradient(168deg,#edf0f4 20%,#d2dbe6 42%,#a7b3c3 50%,#f0f3f7 62%,#d7dfe9 90%);
+  background-blend-mode:luminosity;
+  -webkit-mask:var(--art) center/contain no-repeat;
+  mask:var(--art) center/contain no-repeat;
+  filter:contrast(1.2) brightness(1.065);
 }
 .silver::after {
+  position:relative;
   content:""; display:block; height:100%;
   mask:var(--art) center/contain no-repeat;
   -webkit-mask:var(--art) center/contain no-repeat;
-  background:linear-gradient(110deg, transparent 37%, #fff5 46%, #fffffff5 50%, #fff4 53%, transparent 62%) 100% center / 250% 100% no-repeat;
+  background:linear-gradient(110deg, transparent 37%, #dfedff80 46%, white 49%, #ffffff96 51%, #edf6ff45 54%, transparent 62%) 100% center / 250% 100% no-repeat;
   animation:founder-glint 5s ease-in-out infinite;
 }
 @keyframes founder-glint {
