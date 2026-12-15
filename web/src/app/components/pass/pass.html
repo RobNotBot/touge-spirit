@@ -413,7 +413,7 @@
                   }
                 </span>
                 @if (m.reward) {
-                  <span class="mission__reward"><i [appIcon]="iconOf({ name: m.reward, type: m.reward_type || 'insignia' })"></i>@if (m.reward_type === 'titulo') { <app-title-info [name]="m.reward" /> } @else { {{ m.reward }} }@if (m.needs_photo) { (con foto) }</span>
+                  <span class="mission__reward">@if (pinFor(m.reward); as medal) { <app-founder-badge style="--pin-size:42px" [pin]="medal" /> {{ medal.name }} } @else { <i [appIcon]="iconOf({ name: m.reward, type: m.reward_type || 'insignia' })"></i>@if (m.reward_type === 'titulo') { <app-title-info [name]="m.reward" /> } @else { {{ m.reward }} } }@if (m.needs_photo) { (con foto) }</span>
                 }
                 @if (pass.profile()) {
                   @switch (m.state) {

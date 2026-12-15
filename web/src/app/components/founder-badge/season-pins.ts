@@ -4,9 +4,11 @@ export const pins = [
   {level:15, name:'Dulce Navidad', rank:'Épica', color:'#d3a6ff', description:'Un bastón de caramelo por cada curva compartida. Ya solo quedan cinco niveles para completar el pase.'},
   {level:20, name:'Temporada 1', rank:'Legendaria', color:'#ffdd7c', description:'La montaña dorada conmemora el final del primer pase de Touge Spirit. A partir de aquí empieza el sobrepase.'}
 ];
+const veteran = {level:0, name:'Veterano del Touge', rank:'Épica', color:'#d3a6ff', description:'Diez actividades en una temporada. Estos galones reconocen tu constancia y los kilómetros compartidos con el club.'};
 export type SeasonPin = typeof pins[number];
 
 export function seasonPin(name?: string | null, season?: string) {
+  if (/^insignia veterano$/i.test(name?.trim() ?? '')) return veteran;
   if (!/^temporada\s*1$/i.test(season?.trim() ?? '')) return;
   const match = name?.trim().match(/^insignia\s+lvl\.?\s*(5|10|15|20)$/i);
   return match ? pins.find(p => p.level === Number(match[1])) : undefined;

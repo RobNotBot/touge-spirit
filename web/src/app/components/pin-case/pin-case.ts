@@ -88,7 +88,7 @@ export class PinCase {
     }
     return pins;
   });
-  protected readonly hasWinterPins = computed(() => this.pins().some(p => (seasonPin(p.name,p.season)?.level ?? 99) < 20));
+  protected readonly hasWinterPins = computed(() => this.pins().some(p => [5,10,15].includes(seasonPin(p.name,p.season)?.level ?? 99)));
   protected readonly hasGoldPin = computed(() => this.pins().some(p => seasonPin(p.name,p.season)?.level === 20));
   protected readonly featured = computed(() => {
     const key = this.collection()?.selected;

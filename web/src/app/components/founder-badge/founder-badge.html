@@ -8,7 +8,7 @@
   <div class="panel">
     <button class="dismiss" type="button" aria-label="Cerrar insignia" (click)="detail.close()">×</button>
     @if (pin(); as p) {
-      <div class="number">TEMPORADA 1 · NIVEL {{ p.level }} · {{ p.rank }}</div>
+      <div class="number">@if (p.level === 0) { Misión Veterano } @else { TEMPORADA 1 · NIVEL {{ p.level }} } · {{ p.rank }}</div>
       <h3>{{ p.name }}</h3>
     } @else {
     <div class="number">TOUGE SPIRIT　 /　 Nº 001</div>
