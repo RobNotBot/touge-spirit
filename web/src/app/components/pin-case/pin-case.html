@@ -29,8 +29,15 @@
     </button>
   </div>
 </ng-template>
+<ng-template #action let-pin>
+  @if (!visitor()) {
+    <button type="button" class="choose" [disabled]="saving()" [attr.aria-pressed]="featured()?.key === pin.key"
+      (click)="choose(pin)">{{ featured()?.key === pin.key ? 'Guardar en caja' : 'Mostrar en perfil' }}</button>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+  }
+</ng-template>
 <ng-template #art let-pin>
-  @if (pin.dragon) { <app-founder-badge /> }
+  @if (pin.dragon) { <app-founder-badge><ng-container *ngTemplateOutlet="action; context: {$implicit: pin}" /></app-founder-badge> }
   @else {
     <button type="button" class="pin" [attr.aria-label]="'Ampliar ' + pin.name" aria-haspopup="dialog"
       (click)="inspecting.set(pin); inspection.showModal()">
@@ -51,16 +58,9 @@
       @for (pin of pins(); track $index) {
         <div class="slot">
           <ng-container *ngTemplateOutlet="art; context: {$implicit: pin}" />
-          <strong>{{ pin.name }}</strong>
-          <small>{{ pin.season }}</small>
-          @if (!visitor()) {
-            <button type="button" class="choose" [disabled]="saving()" [attr.aria-pressed]="featured()?.key === pin.key"
-              (click)="choose(pin)">{{ featured()?.key === pin.key ? 'Guardar en caja' : 'Mostrar en perfil' }}</button>
-          }
         </div>
       } @empty { <p>El estuche está vacío.</p> }
     </div>
-    @if (error()) { <p role="alert">{{ error() }}</p> }
   </div>
 </dialog>
 <dialog #inspection class="inspection" aria-label="Detalle" (click)="$event.target === inspection && inspection.close()">
@@ -69,5 +69,6 @@
     <small>{{ item.season }}</small><h3>{{ item.name }}</h3>
     @if (item.image) { <img [src]="item.image" [alt]="item.name"> }
     @else { <i appIcon="medal"></i> }
+    <ng-container *ngTemplateOutlet="action; context: {$implicit: item}" />
   }
 </dialog>

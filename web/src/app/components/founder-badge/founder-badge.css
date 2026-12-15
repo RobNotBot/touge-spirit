@@ -2,7 +2,7 @@
 button { display:grid; place-items:center; background:none; border:none; padding:0; color:inherit; cursor:pointer; }
 button:focus-visible { outline:2px solid #bee2ff; outline-offset:2px; }
 .mini { width:44px; height:44px; max-width:100%; }
-.mini .silver { width:24px; height:24px; max-width:100%; }
+.mini .silver { width:var(--pin-size,24px); height:var(--pin-size,24px); max-width:100%; }
 .silver {
   --art:url('/img/insignias/dragon-fundador.webp');
   display:block; width:100%; aspect-ratio:1; pointer-events:none;

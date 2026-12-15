@@ -1,6 +1,5 @@
 <button class="mini" type="button" aria-label="Ver insignia de Fundador" aria-haspopup="dialog" (click)="detail.showModal()">
   <span class="silver"></span>
-  <ng-content />
 </button>
 <dialog #detail aria-label="Insignia de Fundador" (close)="reset(stage)" (keydown)="$event.stopPropagation()"
         (click)="onBackdrop($event, detail)">
@@ -17,5 +16,6 @@
     </button>
     <div class="hint">↔　Desliza sobre la insignia</div>
     <p>El dragón de plata es la insignia exclusiva de <b>Ghosty</b>, fundador de Touge Spirit.</p>
+    <ng-content />
   </div>
 </dialog>
