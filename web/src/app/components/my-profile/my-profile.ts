@@ -90,6 +90,10 @@ export class MyProfile {
       if (!theme) continue;
       if (!choices.has(theme.key)) choices.set(theme.key, { ...theme, level: f.level, owned: true });
     }
+    const moon = this.pass.profile()?.inventory.frames.some(f => f.key === '1:6:free') ?? false;
+    if (moon || (this.pass.season()?.id === 1 && this.pass.profile()?.track.some(l => l.level === 6 && l.free?.type === 'marco'))) {
+      choices.set('luna-t1', {key:'luna-t1',label:'Puerto de Luna',level:6,owned:moon});
+    }
     const christmas = this.pass.profile()?.inventory.banners?.includes('1:4:free') ?? false;
     if (christmas || this.pass.profile()?.track.some(l => l.level === 4 && l.free?.type === 'banner')) {
       choices.set('navidad-t1', {key:'navidad-t1',label:'Un Minecraft navideño',level:4,owned:christmas});

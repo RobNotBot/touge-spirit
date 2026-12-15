@@ -1,7 +1,9 @@
 @if (p(); as me) {
   <div #topCard class="driver-card">
     <div class="driver-cover" [attr.data-theme]="theme()">
-      @if (theme() === 'navidad-t1') {
+      @if (theme() === 'luna-t1') {
+        <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4" style="position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none"></video>
+      } @else if (theme() === 'navidad-t1') {
         <video aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4" style="position:absolute;inset:0;object-position:50% 32%;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none"></video>
       } @else if (cover(); as ph) {
         <img [src]="pass.photoUrl(ph.src, 1400)" alt="">
@@ -120,6 +122,7 @@
             @for (t of bonus(); track t.key) {
               <button type="button" [attr.data-theme]="t.key" [disabled]="busy() || !t.owned" [attr.aria-pressed]="theme() === t.key" (click)="chooseBanner(t.key)">
                 {{ t.label }}
+                @if (t.key === 'luna-t1') { <small style="color:#dbbcff">◆ Épico</small> }
                 @if (t.key === 'navidad-t1') { <small style="color:#96d6ff">» Raro</small> }
                 @if (!t.owned) { <small><i appIcon="lock"></i> Nivel {{ t.level }}</small> }
               </button>

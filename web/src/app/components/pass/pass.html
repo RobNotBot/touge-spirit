@@ -21,6 +21,8 @@
                   <app-title-info [name]="c.rw.name" />
                 } @else if (c.rw.type === 'marco' && c.level === 3) {
                   <div class="polar-sample" aria-hidden="true"></div>
+                } @else if (c.rw.type === 'marco' && c.level === 6 && season().id === 1) {
+                  <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4" style="display:block;width:100%;height:100%;object-fit:contain;pointer-events:none"></video>
                 } @else if (c.rw.type === 'marco') {
                   <i appIcon="image"></i>
                 } @else if (pinFor(c.rw.name); as pin) {
@@ -50,7 +52,8 @@
                       (click)="selectReward(c.level,c.premium)">{{ selected() === c.level && selectedPremium() === c.premium ? 'Cerrar nivel' : 'Ver nivel' }}</button>
                   }
                 }
-                @if (c.rw.type === 'marco' && bannerForFrame(c.level); as banner) { <em>+ Banner {{ banner.label }}</em> }
+                @if (c.rw.type === 'marco' && bannerForFrame(c.level); as banner) { <em>+ Banner {{ banner.label }}</em>
+                @if (c.level === 6 && season().id === 1) { <small style="color:#ceacff">◆ Puerto de Luna · Épico</small> } }
               </div>
               @if (c.ready) {
                 <button type="button" class="rail-claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:c.level,track:c.premium ? 'premium' : 'free'},c.rw.name,c.rw.photo)">Reclamar</button>
@@ -88,6 +91,13 @@
 
 </ng-template>
 <ng-template #bannerCard let-level>
+  @if (level === 6 && season().id === 1) {
+    <div style="background:#0b1124;border:1px solid #8061b0;border-radius:10px;padding:8px;display:grid;gap:4px">
+      <strong style="color:#ceacff">◆ Puerto de Luna · Banner épico</strong>
+      <small>Dos coches bajan el puerto. Entre los pinos, la nieve se enciende al paso de los faros.</small>
+      <small>Incluido con el marco</small>
+    </div>
+  }
   @if (bannerForFrame(level); as banner) {
   <div class="pass-banner" [attr.data-art]="banner.key">
     <strong>Banner · {{ banner.label }}</strong>
@@ -326,7 +336,7 @@
                     @if (rw) {
                       <li [class.is-premium]="$index === 1">
                         <span class="bp-detail__kind">{{ $index === 1 ? 'Premium' : l.overpass ? 'Título' : 'Gratis' }}</span>
-                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>@if (rw.type === 'titulo') { <app-title-info [name]="rw.name" /> } @else { {{ display(rw.name) }} }<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco' && bannerForFrame(l.level); as banner) { + banner «{{ banner.label }}» }@if (rw.photo) { · pide una foto }</small></span>
+                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>@if (rw.type === 'titulo') { <app-title-info [name]="rw.name" /> } @else { {{ display(rw.name) }} }<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco' && bannerForFrame(l.level); as banner) { + banner «{{ banner.label }}» @if (l.level === 6 && season().id === 1) { + «Puerto de Luna» } }@if (rw.photo) { · pide una foto }</small></span>
                         @if (pass.profile()) {
                           @if ($index === 1 && !pass.profile()!.premium && rw.state === 'locked') {
                             <span class="rw__chip">⭐ Solo premium</span>
@@ -355,6 +365,8 @@
                   <app-title-info [name]="headline(l)?.name ?? ''" />
                 } @else if (headline(l)?.type === 'marco' && l.level === 3) {
                   <div class="polar-sample" aria-hidden="true"></div>
+                } @else if (headline(l)?.type === 'marco' && l.level === 6 && season().id === 1) {
+                  <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4" style="display:block;width:100%;height:100%;object-fit:contain;pointer-events:none"></video>
                 } @else if (pinFor(headline(l)?.name); as pin) {
                   <app-founder-badge class="reward-pin" style="--pin-size:112px" [pin]="pin" />
                 } @else if (mediaSrc(l); as src) {
