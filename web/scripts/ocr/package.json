@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "dependencies": {
+    "@tesseract.js-data/spa": "1.0.0",
+    "tesseract.js": "7.0.0"
+  }
+}

@@ -11,8 +11,8 @@
   @if(demo()){<p>PRUEBA LOCAL · Datos de ejemplo. No se envían ni guardan pedidos.</p>}
   @if(notice()){<button class="notice" role="status" (click)="notice.set('')">{{notice()}}　×</button>}
   <div class="meta">{{r.people.length}} personas · {{r.closed ? 'Cerrada · '+when(r.closed) : 'Abierta'}} {{r.host?' · Eres responsable':''}}</div>
-  @if(qr();as q){
-    <details class="invite" [open]="r.host">
+  @if(!r.prices && qr();as q){
+    <details class="invite" >
       <summary>QR de la mesa</summary>
       <svg [attr.viewBox]="q.view" shape-rendering="crispEdges" role="img" aria-label="Escanea para ver esta mesa">
         <rect width="100%" height="100%" fill="white"/><path [attr.d]="q.path" fill="black"/>
@@ -24,14 +24,14 @@
   }
   <section class="seats" aria-label="Sitios de la mesa">
     @for(person of r.people;track person.pos){
-      <button [disabled]="!!r.closed || busy()" [class.mine]="person.me" [attr.aria-pressed]="choice()===person.pos" (click)="move(person.pos)">
-        <small>{{person.pos}} {{person.owner?' · RESPONSABLE':''}}</small>
+      <button [disabled]="!!r.closed || !!r.prices || busy()" [class.mine]="person.me" [attr.aria-pressed]="choice()===person.pos" (click)="move(person.pos)">
+        <i class="avatar">{{person.name.slice(0,2)}}</i><small>{{person.pos}} {{person.owner?' · RESPONSABLE':''}}</small>
         <b>{{person.name}}{{person.me?' (tú)':''}}</b>
-        @if(last(person.pos);as o){<span>{{summary(o)}}</span>}
+        @if(last(person.pos);as o){<span>{{summary(o)}}</span>} @else {<span>Sin pedido</span>}
       </button>
     }
   </section>
-  @if(!r.closed){
+  @if(!r.closed && !r.prices){
     <p>{{choice()?'Toca el otro sitio para intercambiarlos.':r.host?'Toca dos sitios para intercambiarlos.':'Toca tu sitio y el de otra persona para cambiaros.'}}</p>
     @if(r.host){
       <h3>Para el camarero</h3>
@@ -39,13 +39,22 @@
       @empty {<p>Sin pedidos pendientes.</p>}
       @for(o of pending();track o.ticket){<p>{{who(o)}} · {{summary(o)}}</p>}
       @if(pending().length){<button class="primary" [disabled]="busy()" (click)="sent()">Ya se lo he pedido al camarero</button>}
-      <h3>Añadir a la carta</h3>
-      <form (submit)="$event.preventDefault();run('menu',{name:productInput(option.value)});option.value=''">
-        <input required maxlength="60" #option placeholder="Ej. Café con leche" aria-label="Opción para todos"><button [disabled]="busy()">Añadir</button>
+      @if(!demo() && products().length && !pending().length){
+<details class="pay"><summary>Pedir la cuenta · Revisar precios</summary>
+<form class="prices" #billForm (submit)="$event.preventDefault();bill(billForm)">
+<p>Precio por unidad. Comprueba los precios guardados.</p>
+@for(row of products();track row[0];let i=$index){
+<label>{{row[1]}} × {{row[0]}}<input required type="number" step=".01" min="0" max="9999.99" inputmode="decimal" [name]="'p'+i" [value]="price(r,row[0])!=null?price(r,row[0])!/100:''"> €</label>}
+<label>Tu Bizum<input type="tel" name="phone" placeholder="Opcional" pattern="[67][0-9]{8}" maxlength="9"></label>
+<p>Visible para los que deben pagar. Déjalo vacío para cobrar solo en efectivo.</p>
+<button class="primary" [disabled]="busy()">Pasar a cobro</button></form></details>}
+<h3>Añadir a la carta</h3>
+      <form class="add-item" (submit)="$event.preventDefault();run('menu',{name:productInput(option.value),price:cost.value?cents(cost.value):null});option.value='';cost.value=''">
+        <input required maxlength="60" #option placeholder="Ej. Café con leche" aria-label="Opción para todos"><input #cost type="number" step=".01" min="0" max="9999.99" inputmode="decimal" placeholder="€" aria-label="Precio opcional"><button [disabled]="busy()">Añadir</button>
       </form>
     }
     <h3>Tu pedido</h3>
-    <div class="options">@for(item of r.menu;track item){<button (click)="add(item)">+ {{item}}</button>}</div>
+    <div class="options">@for(item of r.menu;track item){<button (click)="add(item)">+ {{item}} @if(price(r,item)!=null){ · {{money(price(r,item)!)}} }</button>}</div>
     <form (submit)="$event.preventDefault();add(free.value);free.value=''">
       <input #free required maxlength="60" placeholder="Escribe lo que quieres" aria-label="Consumición"><button [disabled]="busy()">Añadir</button>
     </form>
@@ -54,13 +63,44 @@
     }
     @if(lines().length){<button class="primary" [disabled]="busy()" (click)="order()">Pedir</button>}
   }
-  <h3>{{r.host?'Registro de la mesa':'Mis pedidos'}}</h3>
+  @if(r.prices){
+<section class="pay">
+@if(r.host){
+<small>CUENTA DE LA MESA</small><h2>{{money(total())}}</h2>
+<p>Por recibir · {{money(left())}}</p><progress [value]="total()-left()" [max]="total()||1"></progress>
+@if(!r.closed){<button (click)="run('reopen')" [disabled]="busy()">Corregir antes del primer pago</button>}}
+@if(myDue();as d){
+<h3>Tu parte · {{money(d.cents)}}</h3>
+@for(o of r.orders;track o.ticket){@if(o.pos===d.pos){<p>{{summary(o)}}</p>}}
+@if(d.status==='pending'){
+<button class="primary" (click)="paying.set(!paying())">{{paying()?'Ocultar opciones':'Pagar '+money(d.cents)}}</button>
+@if(paying()){
+@if(r.phone){
+<h3>Bizum · {{r.phone}}</h3><p>Envía {{money(d.cents)}} desde tu banco con el concepto</p><code>{{d.ref}}</code>
+<p>Oculta los datos innecesarios. Solo el responsable podrá ver la captura. Se elimina al revisarla o tras 7 días en la siguiente limpieza horaria.</p>
+<label class="upload">{{scanning()?'Leyendo captura…':'Enviar justificante'}}<input type="file" accept="image/png,image/jpeg,image/webp" #file [disabled]="busy()||scanning()" (change)="upload(file,d)"></label>}
+<button [disabled]="busy()||scanning()" (click)="review(d,'submit')">Ya entregué el efectivo</button>}
+} @else {<b>{{d.status==='paid'?'Pago confirmado':d.status==='own'?'Tu parte como responsable':'Pendiente de confirmación'}}</b>}}
+@if(r.host){
+@for(d of r.dues;track d.ref){
+<article class="due" [attr.data-state]="d.status"><div><b>{{r.people[d.pos-1]?.name}} · {{money(d.cents)}}</b>
+<small>{{d.status==='paid'?'Confirmado':d.status==='own'?'Tu parte':d.status==='review'?'Revisar':'Pendiente'}} {{d.method==='bizum'?' · Bizum':d.method==='cash'?' · Efectivo':''}}</small>
+@if(d.status==='review' && d.method==='bizum'){
+<p>{{d.ref}} · Lectura orientativa · {{d.flags}}</p>
+<button (click)="review(d,'proof')" [disabled]="busy()">Ver captura</button>}
+@if(d.status==='review'||d.status==='pending'){
+<button [disabled]="busy()" (click)="review(d,'confirm')">{{d.method==='bizum'?'Confirmar ingreso':'Confirmar efectivo'}}</button>
+@if(d.status==='review'){<button [disabled]="busy()" (click)="review(d,'reject')">Rechazar</button>}}
+</div></article>}
+@if(proof()){<div class="proof"><button (click)="proof.set('')">Cerrar captura ×</button><img [src]="proof()" alt="Justificante privado"></div>}}
+</section>}
+<h3>{{r.host?'Registro de la mesa':'Mis pedidos'}}</h3>
   @for(o of r.orders;track o.ticket){
     @if(r.host || r.people[o.pos-1]?.me){
       <div class="entry"><small>{{when(o.at)}} · {{o.sent?'Pedido al camarero':'Sin confirmar'}}</small><b>{{who(o)}} · {{summary(o)}}</b></div>
     }
   }
-  @if(!r.closed && r.host && !demo()){<button [disabled]="busy() || pending().length>0" (click)="closeRoom()">Cerrar y archivar mesa</button>}
+  @if(!r.closed && r.host && !demo()){<button [disabled]="busy() || pending().length>0 || left()>0" (click)="closeRoom()">Cerrar y archivar mesa</button>}
 } @else {
   @if(invite()){
     <p>Invitación a la mesa · <button (click)="invite.set('');back()">Ver todas</button></p>
@@ -68,13 +108,14 @@
   <nav><button [attr.aria-pressed]="!past()" (click)="past.set(false)">Abiertas</button>
     <button [attr.aria-pressed]="past()" (click)="past.set(true)">Historial</button></nav>
   @if(!past() && allowed()){
-    <form (submit)="$event.preventDefault();run('create',{label:label.value})"><input required maxlength="50" #label placeholder="Bar o nombre de mesa" aria-label="Nombre de mesa"><button class="primary" [disabled]="busy()">Abrir mesa</button></form>
+<h3>Crear mesa en…</h3><select #bar aria-label="Bares guardados" (change)="selectedBar.set(bar.value)"><option value="">Nuevo bar</option>@for(name of bars();track name){<option [value]="name">{{name}}</option>}</select>
+    <form (submit)="$event.preventDefault();run('create',{label:label.value})"><input required maxlength="50" #label [value]="selectedBar()" placeholder="Bar o nombre de mesa" aria-label="Nombre de mesa"><button class="primary" [disabled]="busy()">Abrir mesa</button></form>
   }
   }
   @for(t of list();track t.code){
     <article><div><small>{{when(t.opened)}} · {{t.total}} personas</small><b>{{t.label}}</b><span>Responsable · {{t.manager}}</span>
       @if(t.closed){<span>Cierre · {{when(t.closed)}}</span>}</div>
-      @if(!t.closed || t.joined){<button [disabled]="busy()" (click)="run(t.joined?'read':'join',{},t.code)">{{t.closed?'Consultar':t.joined?'Entrar':'Unirme'}}</button>}
+      @if(t.billing&&!t.closed){<small>En cobro</small>}@if((!t.closed && !t.billing) || t.joined){<button [disabled]="busy()" (click)="run(t.joined?'read':'join',{},t.code)">{{t.closed?'Consultar':t.joined?'Entrar':'Unirme'}}</button>}
     </article>
   } @empty { @if(ready()){<p>{{invite()?'Esta mesa ya está cerrada o el enlace no es válido.':past()?'Todavía no hay mesas archivadas.':'No hay mesas abiertas.'}}</p>} }
   @if(!ready() && error()){<button (click)="preview()">Probar con una mesa de ejemplo</button>}

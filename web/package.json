@@ -5,7 +5,7 @@
     "ng": "ng",
     "prestart": "node scripts/fonts.mjs",
     "start": "ng serve",
-    "prebuild": "node scripts/fonts.mjs",
+    "prebuild": "node scripts/fonts.mjs && npm ci --prefix scripts/ocr --ignore-scripts --no-audit && node scripts/prepare-ocr.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
