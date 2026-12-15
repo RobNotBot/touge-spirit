@@ -1,0 +1,68 @@
+<dialog #box aria-label="Mesas" (close)="stop()">
+<header>
+  @if(room()){<button (click)="back()" aria-label="Volver a mesas">←</button>}
+  <div><small>TOUGE SPIRIT　/　峠</small><h2>{{room()?.label || 'Mesas'}}</h2></div>
+  <button aria-label="Cerrar panel" (click)="box.close()">×</button>
+</header>
+@if(error()){<p role="alert">{{error()}} <button (click)="back()">Volver a cargar</button></p>}
+@if(!pass.profile()){
+  <p>Entra en tu cuenta de Touge Spirit para ver las mesas.</p><a href="#perfil" (click)="box.close()">Mi perfil →</a>
+} @else if(room();as r){
+  @if(demo()){<p>PRUEBA LOCAL · Datos de ejemplo. No se envían ni guardan pedidos.</p>}
+  @if(notice()){<button class="notice" role="status" (click)="notice.set('')">{{notice()}}　×</button>}
+  <div class="meta">{{r.people.length}} personas · {{r.closed ? 'Cerrada · '+when(r.closed) : 'Abierta'}} {{r.host?' · Eres responsable':''}}</div>
+  <section class="seats" aria-label="Sitios de la mesa">
+    @for(person of r.people;track person.pos){
+      <button [disabled]="!!r.closed || busy()" [class.mine]="person.me" [attr.aria-pressed]="choice()===person.pos" (click)="move(person.pos)">
+        <small>{{person.pos}} {{person.owner?' · RESPONSABLE':''}}</small>
+        <b>{{person.name}}{{person.me?' (tú)':''}}</b>
+        @if(last(person.pos);as o){<span>{{summary(o)}}</span>}
+      </button>
+    }
+  </section>
+  @if(!r.closed){
+    <p>{{choice()?'Toca el otro sitio para intercambiarlos.':r.host?'Toca dos sitios para intercambiarlos.':'Toca tu sitio y el de otra persona para cambiaros.'}}</p>
+    @if(r.host){
+      <h3>Para el camarero</h3>
+      @for(pair of totals(); track pair[0]){<div class="line"><b>{{pair[0]}}</b><strong>× {{pair[1]}}</strong></div>}
+      @empty {<p>Sin pedidos pendientes.</p>}
+      @for(o of pending();track o.ticket){<p>{{who(o)}} · {{summary(o)}}</p>}
+      @if(pending().length){<button class="primary" [disabled]="busy()" (click)="sent()">Ya se lo he pedido al camarero</button>}
+      <h3>Añadir a la carta</h3>
+      <form (submit)="$event.preventDefault();run('menu',{name:productInput(option.value)});option.value=''">
+        <input required maxlength="60" #option placeholder="Ej. Café con leche" aria-label="Opción para todos"><button [disabled]="busy()">Añadir</button>
+      </form>
+    }
+    <h3>Tu pedido</h3>
+    <div class="options">@for(item of r.menu;track item){<button (click)="add(item)">+ {{item}}</button>}</div>
+    <form (submit)="$event.preventDefault();add(free.value);free.value=''">
+      <input #free required maxlength="60" placeholder="Escribe lo que quieres" aria-label="Consumición"><button [disabled]="busy()">Añadir</button>
+    </form>
+    @for(pair of lines();track pair[0]){
+      <div class="line"><b>{{pair[0]}}</b><button (click)="add(pair[0],-1)">−</button>{{pair[1]}}<button (click)="add(pair[0])">+</button></div>
+    }
+    @if(lines().length){<button class="primary" [disabled]="busy()" (click)="order()">Pedir</button>}
+  }
+  <h3>{{r.host?'Registro de la mesa':'Mis pedidos'}}</h3>
+  @for(o of r.orders;track o.ticket){
+    @if(r.host || r.people[o.pos-1]?.me){
+      <div class="entry"><small>{{when(o.at)}} · {{o.sent?'Pedido al camarero':'Sin confirmar'}}</small><b>{{who(o)}} · {{summary(o)}}</b></div>
+    }
+  }
+  @if(!r.closed && r.host && !demo()){<button [disabled]="busy() || pending().length>0" (click)="closeRoom()">Cerrar y archivar mesa</button>}
+} @else {
+  <nav><button [attr.aria-pressed]="!past()" (click)="past.set(false)">Abiertas</button>
+    <button [attr.aria-pressed]="past()" (click)="past.set(true)">Historial</button></nav>
+  @if(!past() && allowed()){
+    <form (submit)="$event.preventDefault();run('create',{label:label.value})"><input required maxlength="50" #label placeholder="Bar o nombre de mesa" aria-label="Nombre de mesa"><button class="primary" [disabled]="busy()">Abrir mesa</button></form>
+  }
+  @for(t of list();track t.code){
+    <article><div><small>{{when(t.opened)}} · {{t.total}} personas</small><b>{{t.label}}</b><span>Responsable · {{t.manager}}</span>
+      @if(t.closed){<span>Cierre · {{when(t.closed)}}</span>}</div>
+      @if(!t.closed || t.joined){<button [disabled]="busy()" (click)="run(t.joined?'read':'join',{},t.code)">{{t.closed?'Consultar':t.joined?'Entrar':'Unirme'}}</button>}
+    </article>
+  } @empty { @if(ready()){<p>{{past()?'Todavía no hay mesas archivadas.':'No hay mesas abiertas.'}}</p>} }
+  @if(!ready() && error()){<button (click)="preview()">Probar con una mesa de ejemplo</button>}
+  @if(busy()&&!ready()){<p>Cargando mesas…</p>}
+}
+</dialog>

@@ -19,6 +19,7 @@
         <span><small>Touge Spirit</small>Mi perfil</span>
         <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>
       </button>
+      <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); tables.open()"><i appIcon="users"></i><span>Mesas</span></button>
       @for (link of menuLinks; track link.href; let index = $index) {
         <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null"
            (click)="accountMenu.hidePopover()">
@@ -48,7 +49,8 @@
         <span><small>Touge Spirit</small>Mi perfil</span>
         <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>
       </button>
-    @for (link of menuLinks; track link.href; let index = $index) {
+    <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); tables.open()"><i appIcon="users"></i><span>Mesas</span></button>
+      @for (link of menuLinks; track link.href; let index = $index) {
       <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null">
           <i [appIcon]="link.icon"></i><span>{{ link.label }}</span>
         </a>
@@ -57,3 +59,5 @@
   <a class="btn btn--primary" [attr.href]="join.href" [attr.target]="join.target" [attr.rel]="join.rel" (click)="scroll.menuOpen.set(false)"><span>Únete a la comunidad</span></a>
   <p class="mobile-menu__motto">NO RACES. JUST DRIVES.</p>
 </div>
+
+<app-mesas #tables />
