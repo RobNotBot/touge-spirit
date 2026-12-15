@@ -1,0 +1,68 @@
+@if (!visitor()) {
+  <ng-container *ngTemplateOutlet="display" />
+} @else {
+  <dialog #profileDialog class="pilot-dialog" aria-label="Perfil de piloto"
+    (click)="$event.target === profileDialog && profileDialog.close()">
+    <button class="close" type="button" aria-label="Cerrar perfil" (click)="profileDialog.close()">×</button>
+    @if (pilot(); as p) {
+      <app-avatar [photo]="p.avatar" [alias]="p.alias" size="sm" />
+      <h3>{{ p.alias }}</h3>
+      @if (p.level) { <small>Nivel {{ p.level }}</small> }
+      @if (p.title) { <p>{{ p.title }}</p> }
+      @if (loading()) { <p role="status">Cargando colección…</p> }
+      @else if (remote()) { <ng-container *ngTemplateOutlet="display" /> }
+      @else { <p>La colección aún no está disponible.</p> }
+    }
+  </dialog>
+}
+
+<ng-template #display>
+  <div class="shelf">
+    @if (featured(); as pin) {
+      <div class="worn"><ng-container *ngTemplateOutlet="art; context: {$implicit: pin}" /></div>
+    }
+    <button class="box" type="button" aria-label="Abrir estuche" title="Abrir estuche" aria-haspopup="dialog"
+      (click)="error.set(''); cabinet.showModal()">
+      <span class="frame"><span class="glass"></span><span class="lock"></span></span>
+    </button>
+  </div>
+</ng-template>
+<ng-template #art let-pin>
+  @if (pin.dragon) { <app-founder-badge /> }
+  @else {
+    <button type="button" class="pin" [attr.aria-label]="'Ampliar ' + pin.name" aria-haspopup="dialog"
+      (click)="inspecting.set(pin); inspection.showModal()">
+      @if (pin.image) { <img [src]="pin.image" alt=""> }
+      @else { <i appIcon="medal"></i> }
+    </button>
+  }
+</ng-template>
+
+<dialog #cabinet class="cabinet" aria-label="Estuche" (click)="$event.target === cabinet && cabinet.close()">
+  <div class="inside">
+    <button type="button" class="close" aria-label="Cerrar estuche" (click)="cabinet.close()">×</button>
+    <div class="lid" aria-hidden="true"><span class="glass"></span><span class="lock"></span></div>
+    <div class="tray">
+      @for (pin of pins(); track $index) {
+        <div class="slot">
+          <ng-container *ngTemplateOutlet="art; context: {$implicit: pin}" />
+          <strong>{{ pin.name }}</strong>
+          <small>{{ pin.season }}</small>
+          @if (!visitor()) {
+            <button type="button" class="choose" [disabled]="saving()" [attr.aria-pressed]="featured()?.key === pin.key"
+              (click)="choose(pin)">{{ featured()?.key === pin.key ? 'Guardar en caja' : 'Mostrar en perfil' }}</button>
+          }
+        </div>
+      } @empty { <p>El estuche está vacío.</p> }
+    </div>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+  </div>
+</dialog>
+<dialog #inspection class="inspection" aria-label="Detalle" (click)="$event.target === inspection && inspection.close()">
+  <button type="button" class="close" aria-label="Cerrar detalle" (click)="inspection.close()">×</button>
+  @if (inspecting(); as item) {
+    <small>{{ item.season }}</small><h3>{{ item.name }}</h3>
+    @if (item.image) { <img [src]="item.image" [alt]="item.name"> }
+    @else { <i appIcon="medal"></i> }
+  }
+</dialog>

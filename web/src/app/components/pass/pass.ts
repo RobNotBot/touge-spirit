@@ -1,3 +1,4 @@
+import { PinCase } from '../pin-case/pin-case';
 import { FounderBadge } from '../founder-badge/founder-badge';
 import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
@@ -34,7 +35,7 @@ const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-di
  */
 @Component({
   selector: 'app-pass',
-  imports: [FounderBadge, TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
+  imports: [PinCase, FounderBadge, TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

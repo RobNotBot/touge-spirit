@@ -492,7 +492,7 @@
                   <li [class]="'podium__step podium__step--' + r.pos" [class.is-me]="r.is_me">
                     <span class="podium__medal" aria-hidden="true">{{ r.pos === 1 ? '🥇' : r.pos === 2 ? '🥈' : '🥉' }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" [size]="r.pos === 1 ? 'lg' : 'md'" />
-                    <strong class="podium__name">{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
+                    <strong class="podium__name">@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="visitor.visit(r)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
                         @if (r.title === "Fundador") { <app-founder-badge class="compact" /> }
                     <small class="podium__title">@if (r.title) { <app-title-info [name]="r.title" /> } @else { — }</small>
                     <span class="podium__xp"><b>Nv. {{ r.level }}</b> · {{ r.xp }} XP</span>
@@ -509,7 +509,7 @@
                     <span class="rank-list__pos">{{ r.pos }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" size="sm" />
                     <span class="rank-list__who">
-                      <strong>{{ r.alias }}@if (r.is_me) { <small>(tú)</small> }</strong>
+                      <strong>@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="visitor.visit(r)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
                       <small>
                         @if (r.title === "Fundador") { <app-founder-badge class="compact" /> }
                         @if (r.title) { <app-title-info [name]="r.title" /> } @else { — }
@@ -546,3 +546,5 @@
     }
   </div>
 </section>
+
+<app-pin-case #visitor [visitor]="true" />

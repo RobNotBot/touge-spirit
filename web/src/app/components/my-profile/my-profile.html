@@ -36,45 +36,7 @@
       </div>
       <div class="driver-level"><small>Nivel</small><strong>{{ me.level }}</strong></div>
     </div>
-    @let founder = me.title === 'Fundador' || me.inventory.titles.includes('Fundador') || (me.is_admin && me.alias.toLowerCase() === 'ghosty');
-    @let total = me.inventory.badges.length + (founder ? 1 : 0);
-    <section class="medal-case" aria-label="Mis insignias">
-      <h3 class="case-heading">Mis insignias <span>{{ total }}</span></h3>
-      @if (total) {
-        <ul class="case-tray">
-          @if (founder) {
-            <li>
-              <app-founder-badge class="in-case">
-                <span class="case-label">Fundador</span>
-                <span class="case-sub">Nº 001</span>
-              </app-founder-badge>
-            </li>
-          }
-          @for (b of medals(); track b.key) {
-            <li [class.case-selected]="b.key === pass.badge()">
-              <button class="case-item" type="button" aria-haspopup="dialog" (click)="detail.showModal()">
-                @if (b.image) { <img [src]="b.image" alt=""> }
-                @else { <i appIcon="medal"></i> }
-                <span class="case-label">{{ b.name }}</span>
-                <span class="case-sub">{{ b.season }}</span>
-                @if (b.key === pass.badge()) { <span class="case-star">Destacada</span> }
-              </button>
-              <dialog #detail class="case-detail" [attr.aria-label]="b.name" (click)="$event.target === detail && detail.close()">
-                <div>
-                  <button type="button" aria-label="Cerrar insignia" (click)="detail.close()">×</button>
-                  <small>{{ b.season }}</small>
-                  <h3>{{ b.name }}</h3>
-                  @if (b.image) { <img [src]="b.image" [alt]="b.name"> }
-                  @else { <i appIcon="medal"></i> }
-                </div>
-              </dialog>
-            </li>
-          }
-        </ul>
-      } @else {
-        <p class="case-empty">Aquí verás las insignias que consigas en el pase y las misiones.</p>
-      }
-    </section>
+    <app-pin-case />
     <div class="driver-progress">
       <div><strong>{{ me.xp }} XP</strong>
         <span>@if (me.season_over) { Temporada terminada } @else if (pass.level().nextAt) { {{ pass.level().missing }} XP para el nivel {{ me.level + 1 }} } @else { Pase completado }</span>
@@ -124,7 +86,7 @@
           @for (pilot of shown(); track pilot.alias) {
             <li>
               <app-avatar [photo]="pilot.avatar" [alias]="pilot.alias" size="sm" />
-              <span>{{ pilot.alias }} @if (pilot.followsMe) { <small>Te sigue</small> }</span>
+              <span><button type="button" class="ts-visit" (click)="visitor.visit(pilot)" [attr.aria-label]="'Ver perfil de ' + pilot.alias">{{ pilot.alias }}</button> @if (pilot.followsMe) { <small>Te sigue</small> }</span>
               <button type="button" [disabled]="followBusy()" (click)="follow(pilot)">{{ pilot.following ? 'Dejar de seguir' : 'Seguir' }}</button>
             </li>
           } @empty { <li>Sin pilotos en esta lista.</li> }
@@ -183,17 +145,6 @@
             }
           </ul>
         @if (!me.inventory.frames.length) { <p class="acct__hint">Los marcos que reclames en el pase aparecerán aquí.</p> }
-        <h4>Insignia destacada del estuche</h4>
-        @if (me.inventory.badges.length) {
-          <div class="badge-options">
-            <button type="button" [disabled]="busy()" [attr.aria-pressed]="!badge()" (click)="chooseBadge(null)">Automática</button>
-            @for (b of me.inventory.badges; track badgeKey(b)) {
-              <button type="button" [disabled]="busy()" [attr.aria-pressed]="badgeKey(b) === pass.badge()" (click)="chooseBadge(badgeKey(b))">
-                <i appIcon="medal"></i> {{ b.name }} · {{ b.season }}
-              </button>
-            }
-          </div>
-        } @else { <p class="acct__hint">Cuando consigas insignias del pase, podrás elegir cuál destacar.</p> }
         <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="toggleEdit(); topCard.scrollIntoView({block:'start'})"><span>Listo</span></button>
       </section>
       } @else {
@@ -246,3 +197,4 @@
     </div>
   </div>
 }
+<app-pin-case #visitor [visitor]="true" />

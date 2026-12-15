@@ -1,4 +1,4 @@
-import { FounderBadge } from '../founder-badge/founder-badge';
+import { PinCase } from '../pin-case/pin-case';
 import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KIND_LABEL, SUPPORTER_COLOR, bannerForFrame } from '../../pass.config';
@@ -14,7 +14,7 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 /** Mi perfil: foto (por defecto la de mi coche), título, racha, historial, misiones y recompensas. */
 @Component({
   selector: 'app-my-profile',
-  imports: [FounderBadge, TitleInfo, Icon, Avatar, PlateTool],
+  imports: [PinCase, TitleInfo, Icon, Avatar, PlateTool],
   templateUrl: './my-profile.html',
   styleUrl: './my-profile.css',
   encapsulation: ViewEncapsulation.None,
@@ -90,31 +90,6 @@ export class MyProfile {
     }
     return [...choices.values()];
   });
-  protected readonly medals = computed(() => {
-    const me = this.pass.profile();
-    if (!me) return [];
-    const images = new Map<string, string>();
-    for (const level of me.track) {
-      for (const reward of [level.free, level.premium]) {
-        if (reward?.type === 'insignia' && reward.image?.src) {
-          images.set(reward.name, this.pass.photoUrl(reward.image.src, 640));
-        }
-      }
-    }
-    return me.inventory.badges.map(b => ({
-      ...b, key: this.badgeKey(b),
-      image: b.season === this.pass.season()?.name ? images.get(b.name) : undefined,
-    })).sort((a, b) => Number(b.key === this.pass.badge()) - Number(a.key === this.pass.badge()));
-  });
-  protected readonly badge = computed(() => this.medals().find(b => b.key === this.pass.badge()));
-  protected badgeKey(b: {name: string; season: string}) { return JSON.stringify([b.season, b.name]); }
-  protected async chooseBadge(key: string | null) {
-    this.busy.set(true);
-    const ok = await this.pass.setBadge(key);
-    this.msg.set({ok, text: ok ? 'Insignia actualizada.' : 'No se pudo guardar la insignia.'});
-    this.busy.set(false);
-  }
-
   protected toggleEdit() {
     this.editing.update(value => !value);
     this.picking.set(false);
