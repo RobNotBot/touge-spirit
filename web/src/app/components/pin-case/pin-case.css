@@ -10,8 +10,8 @@ button:focus-visible {outline:2px solid #91cdff; outline-offset:3px}
 .box {width:92px; height:56px; perspective:180px; display:grid; place-items:center}
 .frame,.lid {position:relative; border:5px solid #17181b; border-top-color:#37383a; border-bottom-color:#0e0e10; border-radius:3px;
   box-shadow:0 0 0 1px #636367,0 2px 0 #000,0 7px 0 #161619,0 8px 0 #434347,0 12px 9px #000c}
-.frame {display:block; width:84px; height:45px; background:#090a0d; transform:rotateX(35deg) rotateZ(-8deg); transition:transform .26s}
-.box:hover .frame {transform:rotateX(22deg) rotateZ(-4deg) translateY(-3px)}
+.frame {display:block; width:84px; height:45px; background:#090a0d; transform:none; transition:border-color .2s}
+.box:hover .frame {border-color:#44474d}
 .glass {display:block; position:absolute; inset:0; border:1px solid #080808; box-shadow:inset 0 0 5px #000,0 0 0 1px #616165;
   background:linear-gradient(122deg,#ceddee26 6%,#e0efff47 32%,#e6f4ff13 33% 44%,#c3d6e329 45% 48%,#8ca4bb0d 49%),linear-gradient(165deg,#262a30aa,#0203066b)}
 .lock {position:absolute; left:50%; bottom:-12px; transform:translateX(-50%); width:15%; height:10px; border-radius:2px;
@@ -21,11 +21,26 @@ dialog {position:fixed; margin:auto; padding:0; width:min(94vw,490px); max-heigh
   color:#f6f7fc; text-align:center; font:400 15px/1.4 var(--font-display,sans-serif); overflow-wrap:anywhere; white-space:normal}
 dialog::backdrop {background:#03060cd9; backdrop-filter:blur(5px)}
 .close {position:absolute; right:3px; top:0; width:44px; height:44px; font:24px/1 sans-serif; z-index:3; border-radius:50%; color:#fff}
-.inside {position:relative; padding:clamp(100px,21dvh,175px) 14px 26px; perspective:900px}
-.lid {position:absolute; top:clamp(100px,21dvh,175px); left:14px; right:14px; height:clamp(122px,24dvh,205px); border-width:10px;
-  transform-origin:top; transform:rotateX(-134deg); z-index:2; pointer-events:none; background:#16171a55}
+.inside {
+  --depth:clamp(148px,31dvh,210px);
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr);
+  padding:calc(var(--depth) * .78 + 22px) 14px 28px;
+  perspective:1100px; perspective-origin:50% calc(var(--depth) * .78 + 22px);
+}
+.lid,.tray {grid-area:1/1; box-sizing:border-box; height:var(--depth)}
+.lid {
+  position:relative; z-index:2; pointer-events:none; border-width:9px;
+  transform-origin:50% 0; transform:rotateX(-140deg);
+  box-shadow:0 0 0 1px #636367,inset 0 0 0 1px #000;
+  background:#10111555;
+}
 .lid .lock {width:28px; bottom:-16px; height:14px}
-.tray {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr)); gap:12px 4px; padding:18px 6px;
+.lid::before,.lid::after {
+  content:""; position:absolute; top:-11px; left:12%; height:5px; width:12%; border-radius:2px;
+  background:linear-gradient(#555,#ddd,#464646); box-shadow:0 1px 2px #000;
+}
+.lid::after {left:auto;right:12%}
+.tray {display:grid; overflow-y:auto; align-items:center; scrollbar-width:thin; grid-template-columns:repeat(auto-fit,minmax(min(116px,100%),1fr)); gap:12px 4px; padding:18px 6px;
   border:9px solid #1e1e21; border-top-color:#333438; border-bottom-color:#151518; border-radius:4px;
   background:repeating-linear-gradient(130deg,#ffffff03 0 1px,transparent 1px 4px),radial-gradient(ellipse at top,#222226,#09090b 85%);
   box-shadow:inset 0 5px 18px black,0 0 0 1px #575759,0 10px 0 #101012,0 11px 0 #38383c,0 16px 8px #0009}
@@ -39,8 +54,6 @@ dialog h3 {font:italic 850 1.5rem var(--font-display); margin:6px 0}
 .pilot-dialog .shelf {margin-top:16px}
 .inspection img,.inspection .icon {display:block; margin:20px auto; width:min(55vw,200px); height:min(55vw,200px); object-fit:contain}
 @media(prefers-reduced-motion:no-preference) {
-  .cabinet[open] .lid {animation:lift-case .82s cubic-bezier(.25,.72,.24,1) both}
-  .cabinet[open] .slot {animation:reveal-pins .35s .28s both}
-  @keyframes lift-case {from {transform:rotateX(0); background:#101115} to {transform:rotateX(-134deg); background:#16171a55}}
-  @keyframes reveal-pins {from {opacity:0; transform:translateY(4px)}}
+  .cabinet[open] .lid {animation:lift-case .78s cubic-bezier(.42,0,.2,1) .12s both}
+  @keyframes lift-case {from {transform:rotateX(0deg)} to {transform:rotateX(-140deg)}}
 }
