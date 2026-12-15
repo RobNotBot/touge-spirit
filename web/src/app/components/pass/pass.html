@@ -21,10 +21,12 @@
                   <app-title-info [name]="c.rw.name" />
                 } @else if (c.rw.type === 'marco') {
                   <i appIcon="image"></i>
+                } @else if (pinFor(c.rw.name); as pin) {
+                  <app-founder-badge class="reward-pin" [pin]="pin" />
                 } @else if (c.rw.image; as im) {
                   <img [class.level-five-badge]="c.level === 5 && !c.premium && c.rw.type === 'insignia'" [src]="pass.photoUrl(im.src,640)" loading="lazy" draggable="false" alt="">
                 } @else { <i [appIcon]="iconOf(c.rw)"></i> }
-                @if (!inProfile && c.rw.type !== 'titulo') {
+                @if (!inProfile && c.rw.type !== 'titulo' && !pinFor(c.rw.name)) {
                   <button type="button" class="rail-preview" [attr.aria-label]="'Detalles de nivel ' + c.level + (c.premium ? ' premium · ' : ' gratis · ') + display(c.rw.name)"
                     [attr.aria-expanded]="selected() === c.level && selectedPremium() === c.premium" (click)="selectReward(c.level, c.premium)"></button>
                 }
@@ -37,6 +39,14 @@
               <div class="reward-copy">
                 <small>{{ c.premium ? 'Premium' : 'Gratis' }}@if (!inProfile && c.rw.type === 'titulo') { · {{ selected() === c.level && selectedPremium() === c.premium ? 'Cerrar nivel' : 'Ver nivel' }} }</small>
                 <strong>{{ display(c.rw.name) }}</strong>
+                @if (pinFor(c.rw.name); as pin) {
+                  <small [style.color]="pin.color">{{ pin.rank }}</small>
+                  @if (!inProfile) {
+                    <button class="pin-level" type="button" [attr.aria-label]="'Detalles de nivel ' + c.level + ' · ' + pin.name"
+                      [attr.aria-expanded]="selected() === c.level && selectedPremium() === c.premium"
+                      (click)="selectReward(c.level,c.premium)">{{ selected() === c.level && selectedPremium() === c.premium ? 'Cerrar nivel' : 'Ver nivel' }}</button>
+                  }
+                }
                 @if (c.rw.type === 'marco') { <em>+ Banner {{ bannerForFrame(c.level).label }}</em> }
               </div>
               @if (c.ready) {
@@ -334,6 +344,8 @@
                 [attr.data-art]="headline(l)?.type === 'marco' ? bannerForFrame(l.level).key : null">
                 @if (headline(l)?.type === 'titulo') {
                   <app-title-info [name]="headline(l)?.name ?? ''" />
+                } @else if (pinFor(headline(l)?.name); as pin) {
+                  <app-founder-badge class="reward-pin" style="--pin-size:112px" [pin]="pin" />
                 } @else if (mediaSrc(l); as src) {
                   <img [src]="pass.photoUrl(src, 1400)" [attr.alt]="display(headline(l)?.name)" loading="lazy">
                 } @else {
@@ -420,10 +432,10 @@
                   [class.is-milestone]="!l.overpass && l.level % 5 === 0" [class.is-final]="l.level === mainLevels()"
                   [class.is-overpass]="l.overpass" [class.is-reached]="myLevel() >= l.level" [class.is-current]="pass.profile() && myLevel() === l.level">
                 <span class="bp__lv"><small>Nivel</small>{{ l.level }}</span>
-                <app-reward-card [reward]="l.free" [mine]="!!pass.profile()" [busy]="busy()"
+                <app-reward-card [reward]="l.free" [pin]="pinFor(l.free?.name)" [mine]="!!pass.profile()" [busy]="busy()"
                                  (claim)="claim('nivel', { level: l.level, track: 'free' }, l.free!.name, l.free!.photo)" />
                 @if (!l.overpass) {
-                  <app-reward-card [reward]="l.premium" [premium]="true" [noPremium]="!pass.profile()?.premium" [mine]="!!pass.profile()" [busy]="busy()"
+                  <app-reward-card [reward]="l.premium" [pin]="pinFor(l.premium?.name)" [premium]="true" [noPremium]="!pass.profile()?.premium" [mine]="!!pass.profile()" [busy]="busy()"
                                    (claim)="claim('nivel', { level: l.level, track: 'premium' }, l.premium!.name, l.premium!.photo)" />
                 }
                 @if (l.free?.type === 'marco' || l.premium?.type === 'marco') {

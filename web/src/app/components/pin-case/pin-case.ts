@@ -1,3 +1,4 @@
+import { seasonPin } from '../founder-badge/season-pins';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { PassService } from '../../services/pass.service';
@@ -6,7 +7,7 @@ import { FounderBadge } from '../founder-badge/founder-badge';
 import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 
-type Medal = { name: string; season: string };
+type Medal = { name: string; season: string; earned_on?: string };
 type Collection = { founder: boolean; badges: Medal[]; selected: string | null };
 type Pin = Medal & { key: string; image?: string; dragon: boolean };
 type Pilot = { alias: string; avatar: CarPhoto | null; title?: string | null; level?: number };
@@ -19,6 +20,7 @@ type Pilot = { alias: string; avatar: CarPhoto | null; title?: string | null; le
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PinCase {
+  protected readonly seasonPin = seasonPin;
   readonly visitor = input(false);
   private readonly pass = inject(PassService);
   private readonly profileDialog = viewChild.required<ElementRef<HTMLDialogElement>>('profileDialog');
@@ -86,6 +88,8 @@ export class PinCase {
     }
     return pins;
   });
+  protected readonly hasWinterPins = computed(() => this.pins().some(p => (seasonPin(p.name,p.season)?.level ?? 99) < 20));
+  protected readonly hasGoldPin = computed(() => this.pins().some(p => seasonPin(p.name,p.season)?.level === 20));
   protected readonly featured = computed(() => {
     const key = this.collection()?.selected;
     if (key === 'none') return undefined;

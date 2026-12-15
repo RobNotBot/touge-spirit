@@ -1,3 +1,5 @@
+import { FounderBadge } from '../founder-badge/founder-badge';
+import type { SeasonPin } from '../founder-badge/season-pins';
 import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { REWARD_STATE, REWARD_TYPE, rewardIcon } from '../../pass.config';
@@ -8,14 +10,14 @@ import { Icon } from '../icon/icon';
 /** Recompensa del pase: imagen (o icono de su tipo), nombre, estado y botón de reclamar. */
 @Component({
   selector: 'app-reward-card',
-  imports: [TitleInfo, Icon],
+  imports: [TitleInfo, Icon, FounderBadge],
   template: `
     @if (reward(); as r) {
       <span class="rw__img reward-surface" [class.is-premium]="premium()" [class.is-ready]="claimable() && !noPremium()" [class.is-done]="r.state === 'done'">
-        @if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
+        @if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (pin(); as medal) { <app-founder-badge class="reward-pin" [pin]="medal" /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
         <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
       </span>
-      <span class="rw__name">{{ name() }}</span>
+      <span class="rw__name">{{ pin()?.name ?? name() }}</span>
       <span class="rw__type">{{ type().label }}@if (r.photo) { · con foto }</span>
       <span class="visually-hidden">{{ lockedPremium() ? 'Solo premium' : state().label }}</span>
       @if (claimable()) {
@@ -44,6 +46,7 @@ import { Icon } from '../icon/icon';
 export class RewardCard {
   protected readonly pass = inject(PassService);
   readonly reward = input<Reward | null>(null);
+  readonly pin = input<SeasonPin>();
   readonly premium = input(false);
   /** El usuario no tiene el pase premium (para mostrar el candado de premium). */
   readonly noPremium = input(false);

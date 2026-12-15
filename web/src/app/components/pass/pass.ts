@@ -1,3 +1,4 @@
+import { seasonPin } from '../founder-badge/season-pins';
 import { PinCase } from '../pin-case/pin-case';
 import { FounderBadge } from '../founder-badge/founder-badge';
 import { TitleInfo } from '../title-info/title-info';
@@ -35,11 +36,13 @@ const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-di
  */
 @Component({
   selector: 'app-pass',
+  styles: ['.pin-level{justify-self:start;background:#ffffff0b;border:1px solid #ffffff40;color:white;border-radius:6px;padding:6px 9px;font:700 12px var(--font-display);cursor:pointer}.pin-level:hover,.pin-level[aria-expanded=true]{border-color:var(--tone)}'],
   imports: [PinCase, FounderBadge, TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Pass {
+  protected pinFor(name?: string | null) { return seasonPin(name, this.season().name); }
   protected readonly pass = inject(PassService);
   protected readonly account = inject(AccountGarageService);
   protected readonly scroll = inject(ScrollService);
@@ -175,7 +178,9 @@ export class Pass {
   protected readonly season = computed(() => this.pass.season() ?? { ...DEFAULT_SEASON, id: 0 });
   /** El pase con el estado de cada recompensa (el mío) o, sin sesión, el de la temporada. */
   protected readonly track = computed<PassLevel[]>(() =>
-    this.pass.profile()?.track ?? (this.pass.levels().length ? this.pass.levels() : DEFAULT_LEVELS));
+    (this.pass.profile()?.track ?? (this.pass.levels().length ? this.pass.levels() : DEFAULT_LEVELS)).map(l =>
+      l.level === 3 && /^temporada\s*1$/i.test(this.season().name.trim()) && /^insignia de temporada(?: 1)?$/i.test(l.free?.name.trim() ?? '')
+        ? {...l, free:null} : l));
   protected readonly mainLevels = computed(() => this.season().main_levels ?? 20);
   protected readonly seasonShort = computed(() => {
     const s = this.season();
@@ -485,7 +490,7 @@ export class Pass {
   }
   /** «Título: Novato» → «Novato» (entre comillas latinas). */
   protected display(name: string | null | undefined) {
-    return (name ?? '').replace(/^T[ií]tulo:\s*(.*)$/, '«$1»');
+    return this.pinFor(name)?.name ?? (name ?? '').replace(/^T[ií]tulo:\s*(.*)$/, '«$1»');
   }
   /** Imagen grande del detalle: la vista elegida de la galería o la imagen de la recompensa. */
   protected mediaSrc(l: PassLevel) {

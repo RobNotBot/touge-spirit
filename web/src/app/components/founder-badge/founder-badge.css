@@ -59,3 +59,48 @@ h3 { margin:4px 0 0; font-size:30px; font-style:italic; text-transform:uppercase
   .silver::after { animation:none; }
   .stage .silver { transform:none; transition:none; }
 }
+
+.piece {
+  --art:url('/img/insignias/invierno-t1.png');
+  --tile:0% 50% / 300% 100% no-repeat;
+  display:block; width:100%; aspect-ratio:1; pointer-events:none; position:relative;
+  background:var(--art) var(--tile);
+  filter:drop-shadow(0 3px 3px #0009);
+}
+.piece[data-level="10"] {--tile:50% 50% / 300% 100% no-repeat}
+.piece[data-level="15"] {--tile:100% 50% / 300% 100% no-repeat}
+.piece[data-level="20"] {--art:url('/img/insignias/cumbre-t1.png'); --tile:center/contain no-repeat}
+.mini .piece {width:var(--pin-size,24px); max-width:100%}
+:host(.reward-pin) .mini {width:var(--pin-size,62px);height:auto; aspect-ratio:1}
+:host(.reward-pin) .mini .piece {width:100%}
+dialog[data-level] {--power:.22; --step:36deg; --speed:32s; overflow-x:hidden}
+dialog[data-level="10"] {--power:.38;--step:30deg;--speed:26s}
+dialog[data-level="15"] {--power:.52;--step:20deg;--speed:21s}
+dialog[data-level="20"] {--power:.72;--step:15deg;--speed:17s}
+dialog[data-level] .number,.obtained {color:var(--metal);font-weight:700;text-transform:uppercase}
+.obtained {margin-top:14px;font-size:12px;letter-spacing:.08em}
+dialog[data-level] .stage {position:relative; isolation:isolate}
+dialog[data-level] .stage::before,dialog[data-level] .stage::after {
+  content:""; position:absolute; width:min(110%,46dvh); aspect-ratio:1; pointer-events:none;
+  z-index:-1; border-radius:50%; opacity:var(--power);
+  background:radial-gradient(closest-side,var(--metal),transparent);
+}
+dialog[data-level] .stage::after {
+  background:repeating-conic-gradient(transparent 0deg,var(--metal) 1deg,transparent 3deg,transparent var(--step));
+  mask:radial-gradient(closest-side,#000 22%,transparent 99%);
+  animation:rays var(--speed) linear infinite;
+}
+dialog[data-level="5"] .stage::after {display:none}
+@keyframes rays {to{transform:rotate(1turn)}}
+.stage .piece {max-width:min(185px,30dvh);transform:perspective(680px) rotateY(var(--angle,0deg)); transition:transform .32s ease-out}
+.stage .piece::after {
+  content:""; position:absolute; inset:0; mask:var(--art) var(--tile);
+  background:linear-gradient(112deg,transparent 40%,#fff9 50%,transparent 60%) 100% center / 260% 100% no-repeat;
+  animation:founder-glint 4s ease-in-out infinite alternate;
+}
+.active .piece {transition:transform 55ms linear}
+.active .piece::after {animation:none;background:linear-gradient(105deg,transparent calc(var(--light) - 16%),#fffc var(--light),transparent calc(var(--light) + 12%))}
+@media(prefers-reduced-motion:reduce){
+  dialog[data-level] .stage::after,.stage .piece::after {animation:none}
+  .stage .piece {transition:none;transform:none}
+}

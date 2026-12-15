@@ -102,7 +102,7 @@ export type SupporterRank = 'SUPPORTER' | 'BOOSTER' | 'BEATER' | null;
 
 export interface Inventory {
   titles: string[];
-  badges: { name: string; season: string }[];
+  badges: { name: string; season: string; earned_on?: string }[];
   frames: { key: string; name: string; level: number; season: string }[];
 }
 

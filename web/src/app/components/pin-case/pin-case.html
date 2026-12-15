@@ -38,6 +38,9 @@
 </ng-template>
 <ng-template #art let-pin>
   @if (pin.dragon) { <app-founder-badge><ng-container *ngTemplateOutlet="action; context: {$implicit: pin}" /></app-founder-badge> }
+  @else if (seasonPin(pin.name,pin.season); as medal) {
+    <app-founder-badge [pin]="medal" [owned]="true" [earned]="pin.earned_on"><ng-container *ngTemplateOutlet="action; context: {$implicit: pin}" /></app-founder-badge>
+  }
   @else {
     <button type="button" class="pin" [attr.aria-label]="'Ampliar ' + pin.name" aria-haspopup="dialog"
       (click)="inspecting.set(pin); inspection.showModal()">
@@ -54,6 +57,8 @@
     @if (collection()?.founder) {
       <img hidden aria-hidden="true" alt="" src="/img/insignias/dragon-fundador.webp" width="1" height="1">
     }
+    @if (hasWinterPins()) { <img hidden alt="" width="1" height="1" src="/img/insignias/invierno-t1.png"> }
+    @if (hasGoldPin()) { <img hidden alt="" width="1" height="1" src="/img/insignias/cumbre-t1.png"> }
     <div class="tray">
       @for (pin of pins(); track $index) {
         <div class="slot">

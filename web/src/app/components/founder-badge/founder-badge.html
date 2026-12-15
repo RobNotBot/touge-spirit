@@ -1,21 +1,35 @@
-<button class="mini" type="button" aria-label="Ver insignia de Fundador" aria-haspopup="dialog" (click)="detail.showModal()">
-  <span class="silver"></span>
+<button class="mini" type="button" [attr.aria-label]="'Ver insignia de ' + (pin()?.name ?? 'Fundador')" aria-haspopup="dialog" (click)="detail.showModal()">
+  @if (pin(); as p) {
+      <i class="piece" [attr.data-level]="p.level" aria-hidden="true"></i>
+    } @else { <span class="silver"></span> }
 </button>
-<dialog #detail aria-label="Insignia de Fundador" (close)="reset(stage)" (keydown)="$event.stopPropagation()"
+<dialog #detail [attr.aria-label]="'Insignia de ' + (pin()?.name ?? 'Fundador')" [attr.data-level]="pin()?.level" [style.--metal]="pin()?.color" (pointerdown)="$event.stopPropagation()" (close)="reset(stage)" (keydown)="$event.stopPropagation()"
         (click)="onBackdrop($event, detail)">
   <div class="panel">
     <button class="dismiss" type="button" aria-label="Cerrar insignia" (click)="detail.close()">×</button>
+    @if (pin(); as p) {
+      <div class="number">TEMPORADA 1 · NIVEL {{ p.level }} · {{ p.rank }}</div>
+      <h3>{{ p.name }}</h3>
+    } @else {
     <div class="number">TOUGE SPIRIT　 /　 Nº 001</div>
     <h3>Fundador</h3>
+    }
     <button type="button" class="stage" #stage aria-label="Inclinar insignia con las flechas izquierda y derecha"
       (pointerdown)="start($event)" (pointermove)="move($event)"
       (lostpointercapture)="reset(stage)" (pointercancel)="reset(stage)"
       (keydown.arrowleft)="tilt(stage, .2)" (keydown.arrowright)="tilt(stage, .8)"
       (keyup.arrowleft)="reset(stage)" (keyup.arrowright)="reset(stage)" (blur)="reset(stage)">
-      <span class="silver"></span>
+      @if (pin(); as p) {
+      <i class="piece" [attr.data-level]="p.level" aria-hidden="true"></i>
+    } @else { <span class="silver"></span> }
     </button>
     <div class="hint">↔　Desliza sobre la insignia</div>
+    @if (pin(); as p) {
+      <p>{{ p.description }}</p>
+      <div class="obtained">{{ status() }}</div>
+    } @else {
     <p>El dragón de plata es la insignia exclusiva de <b>Ghosty</b>, fundador de Touge Spirit.</p>
+    }
     <ng-content />
   </div>
 </dialog>

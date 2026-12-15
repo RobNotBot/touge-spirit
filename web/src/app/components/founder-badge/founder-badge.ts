@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { PassService } from '../../services/pass.service';
+import { seasonPin, type SeasonPin } from './season-pins';
+import { ChangeDetectionStrategy, Component, computed, input, inject } from '@angular/core';
 
 @Component({
   selector: 'app-founder-badge',
@@ -7,6 +9,19 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FounderBadge {
+  readonly pin = input<SeasonPin>();
+  readonly owned = input(false);
+  readonly earned = input<string>();
+  private readonly pass = inject(PassService);
+  protected readonly status = computed(() => {
+    const pin = this.pin();
+    if (!pin) return '';
+    const medal = this.owned() ? null : this.pass.profile()?.inventory.badges.find(b => seasonPin(b.name,b.season) === pin);
+    const date = this.earned() ?? medal?.earned_on;
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Conseguida el ' + date.split('-').reverse().join('/');
+    return this.owned() || medal ? 'Conseguida · Fecha no disponible' : 'Pase de temporada · ' + (pin.level === 20 ? 'Premium' : 'Gratis');
+  });
+
   private pointer: number | null = null;
   protected onBackdrop(e: MouseEvent, dialog: HTMLDialogElement) {
     if (e.target === dialog) dialog.close();
