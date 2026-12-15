@@ -3499,3 +3499,28 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 .title-prize app-title-info, .title-prize .title-chip { pointer-events:auto; }
 .title-prize .rail-claim { position:relative; z-index:2; }
 .title-level-preview { border:0; border-radius:inherit; }
+
+/* Temporada 1 · Trazo Polar */
+.avatar.frame--polar,.polar-sample {
+  position:relative; border-radius:50%; overflow:visible;
+  box-shadow:0 0 0 1px #0a162a,0 0 0 2px #92d5edb3,0 0 10px #52bdff36;
+}
+.avatar.frame--polar img { border-radius:50%; }
+.avatar--sm.frame--polar { margin:4px; }
+.polar-sample { width:46px; height:46px; margin:auto; background:#06142a80; pointer-events:none; }
+.bp-detail__media .polar-sample { width:100px; height:100px; }
+.avatar.frame--polar::before,.polar-sample::before,
+.avatar.frame--polar::after,.polar-sample::after {
+  content:""; position:absolute; inset:-5px; border-radius:50%; pointer-events:none;
+  background:conic-gradient(from 25deg,transparent 4deg,#62b8ff 67deg,#fff 82deg,transparent 83deg 184deg,#84ceff 242deg,#e9fcff 262deg,transparent 263deg);
+  mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.4px),#000 calc(100% - .5px),transparent);
+  animation:polar-orbit 14s linear infinite;
+}
+.avatar.frame--polar::after,.polar-sample::after {
+  inset:-2px; background:conic-gradient(transparent 62%,#8bcaff 85%,white 94%,transparent 96%);
+  animation:polar-orbit 10s linear infinite reverse;
+}
+@keyframes polar-orbit { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) {
+  .avatar.frame--polar::before,.avatar.frame--polar::after,.polar-sample::before,.polar-sample::after { animation:none; }
+}

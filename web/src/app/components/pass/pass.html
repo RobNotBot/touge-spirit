@@ -19,6 +19,8 @@
               <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level).key : null">
                 @if (c.rw.type === 'titulo') {
                   <app-title-info [name]="c.rw.name" />
+                } @else if (c.rw.type === 'marco' && c.level === 3) {
+                  <div class="polar-sample" aria-hidden="true"></div>
                 } @else if (c.rw.type === 'marco') {
                   <i appIcon="image"></i>
                 } @else if (pinFor(c.rw.name); as pin) {
@@ -344,6 +346,8 @@
                 [attr.data-art]="headline(l)?.type === 'marco' ? bannerForFrame(l.level).key : null">
                 @if (headline(l)?.type === 'titulo') {
                   <app-title-info [name]="headline(l)?.name ?? ''" />
+                } @else if (headline(l)?.type === 'marco' && l.level === 3) {
+                  <div class="polar-sample" aria-hidden="true"></div>
                 } @else if (pinFor(headline(l)?.name); as pin) {
                   <app-founder-badge class="reward-pin" style="--pin-size:112px" [pin]="pin" />
                 } @else if (mediaSrc(l); as src) {

@@ -14,7 +14,7 @@ import { Icon } from '../icon/icon';
   template: `
     @if (reward(); as r) {
       <span class="rw__img reward-surface" [class.is-premium]="premium()" [class.is-ready]="claimable() && !noPremium()" [class.is-done]="r.state === 'done'">
-        @if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (pin(); as medal) { <app-founder-badge class="reward-pin" [pin]="medal" /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
+        @if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (r.type === 'marco' && r.name === 'Marco Trazo Polar') { <div class="polar-sample" aria-hidden="true"></div> } @else if (pin(); as medal) { <app-founder-badge class="reward-pin" [pin]="medal" /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
         <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
       </span>
       <span class="rw__name">{{ pin()?.name ?? name() }}</span>

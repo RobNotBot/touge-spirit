@@ -19,7 +19,7 @@ const SHIRT_T1 = ['espalda', 'delante', 'puesta-espalda', 'puesta-delante', 'dob
 const L = (level: number, free: Reward, premium: Reward | null = null): PassLevel =>
   ({ level, title: `Nivel ${level}`, xp: 100, cum: level * 100, overpass: level > 20, free, premium });
 export const DEFAULT_LEVELS: PassLevel[] = [
-  L(1, R('Bolsita de chuches', 'objeto')), L(2, R('Título: Novato', 'titulo')), L(3, R('Insignia de temporada', 'insignia')),
+  L(1, R('Bolsita de chuches', 'objeto')), L(2, R('Título: Novato', 'titulo')), L(3, R('Marco Trazo Polar', 'marco')),
   L(4, R('Pegatina TS', 'objeto')), L(5, R('Insignia especial', 'insignia'), R('Ambientador', 'objeto')),
   L(6, R('Marco de perfil', 'marco')), L(7, R('Sticker personalizado', 'objeto', true)), L(8, R('Título: Copiloto', 'titulo')),
   L(9, R('Pegatina de temporada', 'objeto')), L(10, R('Pegatina TS', 'objeto'), R('Pegatina premium', 'objeto')),
@@ -65,6 +65,7 @@ export const REWARD_STATE: Record<RewardState, { label: string; emoji: string }>
 export const frameClass = (key: string | null | undefined) => {
   if (!key) return '';
   const level = Number(key.split(':')[1] ?? 0);
+  if (level === 3 && key.split(':')[0] === '1') return 'frame--polar';
   return level >= 15 ? 'frame--gold' : level >= 10 ? 'frame--xmas' : 'frame--silver';
 };
 

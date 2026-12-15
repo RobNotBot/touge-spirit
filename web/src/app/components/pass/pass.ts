@@ -178,9 +178,7 @@ export class Pass {
   protected readonly season = computed(() => this.pass.season() ?? { ...DEFAULT_SEASON, id: 0 });
   /** El pase con el estado de cada recompensa (el mío) o, sin sesión, el de la temporada. */
   protected readonly track = computed<PassLevel[]>(() =>
-    (this.pass.profile()?.track ?? (this.pass.levels().length ? this.pass.levels() : DEFAULT_LEVELS)).map(l =>
-      l.level === 3 && /^temporada\s*1$/i.test(this.season().name.trim()) && /^insignia de temporada(?: 1)?$/i.test(l.free?.name.trim() ?? '')
-        ? {...l, free:null} : l));
+    (this.pass.profile()?.track ?? (this.pass.levels().length ? this.pass.levels() : DEFAULT_LEVELS)));
   protected readonly mainLevels = computed(() => this.season().main_levels ?? 20);
   protected readonly seasonShort = computed(() => {
     const s = this.season();
