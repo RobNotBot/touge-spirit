@@ -77,16 +77,16 @@ export class MyProfile {
     { key: 'jade', label: 'Jade' },
   ];
   protected readonly bonus = computed(() => {
-    const owned = new Set((this.pass.profile()?.inventory.frames ?? []).map(f => bannerForFrame(f.level)?.key));
+    const owned = new Set((this.pass.profile()?.inventory.frames ?? []).map(f => bannerForFrame(f.level, Number(f.key.split(':')[0]))?.key));
     const choices = new Map<string, { key: string; label: string; level: number; owned: boolean }>();
     for (const l of this.pass.profile()?.track ?? []) {
       if (l.free?.type !== 'marco' && l.premium?.type !== 'marco') continue;
-      const theme = bannerForFrame(l.level);
+      const theme = bannerForFrame(l.level, this.pass.season()?.id);
       if (!theme) continue;
       if (!choices.has(theme.key)) choices.set(theme.key, { ...theme, level: l.level, owned: owned.has(theme.key) });
     }
     for (const f of this.pass.profile()?.inventory.frames ?? []) {
-      const theme = bannerForFrame(f.level);
+      const theme = bannerForFrame(f.level, Number(f.key.split(':')[0]));
       if (!theme) continue;
       if (!choices.has(theme.key)) choices.set(theme.key, { ...theme, level: f.level, owned: true });
     }

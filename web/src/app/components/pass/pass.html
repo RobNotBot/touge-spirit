@@ -16,7 +16,7 @@
         <div class="rail-prizes">
           @for (c of l.rewards; track c.premium) {
             <div class="rail-prize" [class.title-prize]="!inProfile && c.rw.type === 'titulo'" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
-              <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level)?.key ?? null : null">
+              <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level, season().id || 1)?.key ?? null : null">
                 @if (c.rw.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (c.rw.type === 'titulo') {
                   <app-title-info [name]="c.rw.name" />
                 } @else if (c.rw.type === 'marco' && c.level === 3) {
@@ -53,7 +53,7 @@
                   }
                 }
                 @if (c.rw.type === 'marco' && c.level === 6 && season().id === 1) { <small style="color:#ceacff">◆ Banner épico</small> }
-                @else if (c.rw.type === 'marco' && bannerForFrame(c.level); as banner) { <em>+ Banner {{ banner.label }}</em> }
+                @else if (c.rw.type === 'marco' && bannerForFrame(c.level, season().id || 1); as banner) { <em>+ Banner {{ banner.label }}</em> }
               </div>
               @if (c.ready) {
                 <button type="button" class="rail-claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:c.level,track:c.premium ? 'premium' : 'free'},c.rw.name,c.rw.photo)">Reclamar</button>
@@ -91,7 +91,7 @@
 
 </ng-template>
 <ng-template #bannerCard let-level>
-  @if (bannerForFrame(level); as banner) {
+  @if (bannerForFrame(level, season().id || 1); as banner) {
   <div class="pass-banner" [attr.data-art]="banner.key">
     <strong>Banner · {{ banner.label }}</strong>
     <small>Incluido con el marco</small>
@@ -333,7 +333,7 @@
                     @if (rw) {
                       <li [class.is-premium]="$index === 1">
                         <span class="bp-detail__kind">{{ $index === 1 ? 'Premium' : l.overpass ? 'Título' : 'Gratis' }}</span>
-                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>@if (rw.type === 'titulo') { <app-title-info [name]="rw.name" /> } @else { {{ display(rw.name) }} }<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco' && bannerForFrame(l.level); as banner) { + banner «{{ banner.label }}» @if (l.level === 6 && season().id === 1) { + «Puerto de Luna» } }@if (rw.photo) { · pide una foto }</small></span>
+                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>@if (rw.type === 'titulo') { <app-title-info [name]="rw.name" /> } @else { {{ display(rw.name) }} }<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco' && bannerForFrame(l.level, season().id || 1); as banner) { + banner «{{ banner.label }}» }@else if (rw.type === 'marco' && l.level === 6 && season().id === 1) { + banner «Puerto de Luna» }@if (rw.photo) { · pide una foto }</small></span>
                         @if (pass.profile()) {
                           @if ($index === 1 && !pass.profile()!.premium && rw.state === 'locked') {
                             <span class="rw__chip">⭐ Solo premium</span>
@@ -357,7 +357,7 @@
               <div class="bp-detail__media reward-surface" [class.film-detail]="headline(l)?.type === 'banner' || (headline(l)?.type === 'marco' && l.level === 6 && season().id === 1)" [class.is-premium]="selectedPremium()"
                 [class.is-ready]="headline(l)?.state === 'available' && (!selectedPremium() || !!pass.profile()?.premium)"
                 [class.is-done]="headline(l)?.state === 'done'"
-                [attr.data-art]="headline(l)?.type === 'marco' ? bannerForFrame(l.level)?.key ?? null : null">
+                [attr.data-art]="headline(l)?.type === 'marco' ? bannerForFrame(l.level, season().id || 1)?.key ?? null : null">
                 @if (headline(l)?.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (headline(l)?.type === 'titulo') {
                   <app-title-info [name]="headline(l)?.name ?? ''" />
                 } @else if (headline(l)?.type === 'marco' && l.level === 3) {
