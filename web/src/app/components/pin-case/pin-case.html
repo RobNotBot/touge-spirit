@@ -22,15 +22,8 @@
       <div class="worn"><ng-container *ngTemplateOutlet="art; context: {$implicit: pin}" /></div>
     }
     <button class="box" type="button" aria-label="Abrir estuche" title="Abrir estuche" aria-haspopup="dialog"
-      (click)="error.set(''); cabinet.showModal()">
+      [attr.aria-busy]="opening()" (click)="openCase(cabinet)">
       <span class="frame" aria-hidden="true">
-        <span class="preview-pins">
-          @for (pin of pins().slice(0,8); track $index) {
-            @if (pin.dragon) { <img src="/img/insignias/dragon-fundador.webp" alt=""> }
-            @else if (pin.image) { <img [src]="pin.image" alt=""> }
-            @else { <i appIcon="medal"></i> }
-          }
-        </span>
         <span class="glass"></span><span class="lock"></span>
       </span>
     </button>
@@ -51,6 +44,9 @@
   <div class="inside">
     <button type="button" class="close" aria-label="Cerrar estuche" (click)="cabinet.close()">×</button>
     <div class="lid" aria-hidden="true"><span class="glass"></span><span class="lock"></span></div>
+    @if (collection()?.founder) {
+      <img hidden aria-hidden="true" alt="" src="/img/insignias/dragon-fundador.webp" width="1" height="1">
+    }
     <div class="tray">
       @for (pin of pins(); track $index) {
         <div class="slot">

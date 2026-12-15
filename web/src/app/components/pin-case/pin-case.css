@@ -34,11 +34,10 @@ dialog::backdrop {background:#03060cd9; backdrop-filter:blur(5px)}
   box-shadow:0 0 0 1px #636367,inset 0 0 0 1px #000;
   background:transparent;
 }
-.cabinet[open] {animation:none; transition:none}
-.lid .glass,.frame .glass {background:linear-gradient(120deg,#eef8ff05 12%,#eef8ff26 28%,transparent 29% 42%,#c9e6ff10 43% 46%,transparent 47%)}
-.preview-pins {position:absolute; inset:3px; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:2px; color:#d5e0ff; font-size:12px}
-.preview-pins img,.preview-pins .icon {width:12px; height:12px; object-fit:contain}
-.preview-pins img:only-child {width:19px; height:19px}
+.cabinet[open],.cabinet[open] .tray,.cabinet[open] .slot,.cabinet[open] .pin img {animation:none; transition:none; opacity:1}
+.cabinet img[hidden] {display:none}
+.box[aria-busy=true] {cursor:progress}
+.lid .glass {background:linear-gradient(120deg,#eef8ff05 12%,#eef8ff26 28%,transparent 29% 42%,#c9e6ff10 43% 46%,transparent 47%)}
 .lid .lock {width:28px; bottom:-16px; height:14px}
 .lid::before,.lid::after {
   content:""; position:absolute; top:-11px; left:12%; height:5px; width:12%; border-radius:2px;

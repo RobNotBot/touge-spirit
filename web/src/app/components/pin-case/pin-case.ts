@@ -29,6 +29,22 @@ export class PinCase {
   protected readonly error = signal('');
   protected readonly inspecting = signal<Pin | null>(null);
   private request = 0;
+  protected readonly opening = signal(false);
+
+  protected async openCase(cabinet: HTMLDialogElement) {
+    if (this.opening() || cabinet.open) return;
+    this.error.set('');
+    this.opening.set(true);
+    try {
+      // Prepare every pin before the first frame of the lid animation.
+      const images = Array.from(cabinet.querySelectorAll('img'));
+      await Promise.allSettled(images.map(image => image.decode()));
+      if (!cabinet.isConnected || (this.visitor() && !this.profileDialog().nativeElement.open)) return;
+      cabinet.showModal();
+    } finally {
+      this.opening.set(false);
+    }
+  }
 
   async visit(pilot: Pilot) {
     const id = ++this.request;
