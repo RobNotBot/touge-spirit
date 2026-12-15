@@ -88,7 +88,11 @@ export class MyProfile {
       const theme = bannerForFrame(f.level);
       if (!choices.has(theme.key)) choices.set(theme.key, { ...theme, level: f.level, owned: true });
     }
-    return [...choices.values()];
+    const christmas = this.pass.profile()?.inventory.banners?.includes('1:4:free') ?? false;
+    if (christmas || this.pass.profile()?.track.some(l => l.level === 4 && l.free?.type === 'banner')) {
+      choices.set('navidad-t1', {key:'navidad-t1',label:'Un Minecraft navideño',level:4,owned:christmas});
+    }
+    return [...choices.values()].sort((a,b)=>a.level-b.level);
   });
   protected toggleEdit() {
     this.editing.update(value => !value);

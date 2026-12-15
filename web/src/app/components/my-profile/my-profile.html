@@ -1,7 +1,9 @@
 @if (p(); as me) {
   <div #topCard class="driver-card">
     <div class="driver-cover" [attr.data-theme]="theme()">
-      @if (cover(); as ph) {
+      @if (theme() === 'navidad-t1') {
+        <video aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4" style="position:absolute;inset:0;object-position:50% 32%;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none"></video>
+      } @else if (cover(); as ph) {
         <img [src]="pass.photoUrl(ph.src, 1400)" alt="">
       } @else {
         <div class="driver-sun"></div><div class="driver-ridge"></div>
@@ -118,11 +120,12 @@
             @for (t of bonus(); track t.key) {
               <button type="button" [attr.data-theme]="t.key" [disabled]="busy() || !t.owned" [attr.aria-pressed]="theme() === t.key" (click)="chooseBanner(t.key)">
                 {{ t.label }}
+                @if (t.key === 'navidad-t1') { <small style="color:#96d6ff">» Raro</small> }
                 @if (!t.owned) { <small><i appIcon="lock"></i> Nivel {{ t.level }}</small> }
               </button>
             }
           </div>
-          <p class="acct__hint">Reclama el marco de cada nivel en el <a href="#pase">pase de batalla</a> para desbloquear su banner.</p>
+          <p class="acct__hint">Reclama el banner o su marco en el <a href="#pase">pase de batalla</a> para usarlo aquí.</p>
         }
         <h4>Títulos · {{ equipped().length }}/5</h4>
         <p class="acct__hint">Pulsa el título para ver su ficha. Solo puedes llevar un nivel de pilotaje. El primero es tu título principal.</p>

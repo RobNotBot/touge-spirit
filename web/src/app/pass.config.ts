@@ -20,7 +20,7 @@ const L = (level: number, free: Reward, premium: Reward | null = null): PassLeve
   ({ level, title: `Nivel ${level}`, xp: 100, cum: level * 100, overpass: level > 20, free, premium });
 export const DEFAULT_LEVELS: PassLevel[] = [
   L(1, R('Bolsita de chuches', 'objeto')), L(2, R('Título: Novato', 'titulo')), L(3, R('Marco Trazo Polar', 'marco')),
-  L(4, R('Pegatina TS', 'objeto')), L(5, R('Insignia especial', 'insignia'), R('Ambientador', 'objeto')),
+  L(4, R('Un Minecraft navideño', 'banner')), L(5, R('Insignia especial', 'insignia'), R('Ambientador', 'objeto')),
   L(6, R('Marco de perfil', 'marco')), L(7, R('Sticker personalizado', 'objeto', true)), L(8, R('Título: Copiloto', 'titulo')),
   L(9, R('Pegatina de temporada', 'objeto')), L(10, R('Pegatina TS', 'objeto'), R('Pegatina premium', 'objeto')),
   L(11, R('Bolsita de chuches', 'objeto')), L(12, R('Insignia de veterano', 'insignia')), L(13, R('Foto aleatoria', 'objeto')),
@@ -41,6 +41,7 @@ export const KIND_LABEL: Record<ActivityKind, string> = {
 export const REWARD_TYPE: Record<RewardType, { label: string; icon: IconName; digital: boolean }> = {
   titulo: { label: 'Título', icon: 'tag', digital: true },
   insignia: { label: 'Insignia', icon: 'medal', digital: true },
+  banner: { label: 'Banner de perfil', icon: 'image', digital: true },
   marco: { label: 'Marco de perfil', icon: 'image', digital: true },
   ventaja: { label: 'Ventaja', icon: 'wrench', digital: false },
   objeto: { label: 'Objeto', icon: 'gift', digital: false },

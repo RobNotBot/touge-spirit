@@ -154,3 +154,6 @@
 
 button.ts-visit, .driver-people button.ts-visit { color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; text-align:inherit; border:0; border-bottom:1px dotted #88a6cc; border-radius:0; background:none; padding:0; cursor:pointer; max-width:100%; overflow-wrap:anywhere; }
 button.ts-visit:hover {color:#b7d7ff}
+
+.driver-cover[data-theme="navidad-t1"]::before,.driver-cover[data-theme="navidad-t1"]::after { display:none; }
+.driver-choices.bonus-choices button[data-theme="navidad-t1"] { background:linear-gradient(#060d2380,#060d23aa),url('/img/recompensas/navidad-t1.webp') center/cover; }

@@ -47,7 +47,7 @@ export interface PassRoute {
   closes: string;
 }
 
-export type RewardType = 'titulo' | 'insignia' | 'marco' | 'ventaja' | 'objeto';
+export type RewardType = 'banner' | 'titulo' | 'insignia' | 'marco' | 'ventaja' | 'objeto';
 /** bloqueada → disponible para reclamar → pendiente de entrega → reclamada (y entregada) */
 export type RewardState = 'locked' | 'available' | 'pending' | 'done';
 
@@ -101,6 +101,7 @@ export interface Mission extends MissionDef {
 export type SupporterRank = 'SUPPORTER' | 'BOOSTER' | 'BEATER' | null;
 
 export interface Inventory {
+  banners?: string[];
   titles: string[];
   badges: { name: string; season: string; earned_on?: string }[];
   frames: { key: string; name: string; level: number; season: string }[];
