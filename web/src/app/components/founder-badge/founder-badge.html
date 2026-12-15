@@ -1,5 +1,6 @@
 <button class="mini" type="button" aria-label="Ver insignia de Fundador" aria-haspopup="dialog" (click)="detail.showModal()">
   <span class="silver"></span>
+  <ng-content />
 </button>
 <dialog #detail aria-label="Insignia de Fundador" (close)="reset(stage)" (keydown)="$event.stopPropagation()"
         (click)="onBackdrop($event, detail)">

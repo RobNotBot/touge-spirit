@@ -6,7 +6,7 @@ button:focus-visible { outline:2px solid #bee2ff; outline-offset:2px; }
 .silver {
   --art:url('/img/insignias/dragon-fundador.webp');
   display:block; width:100%; aspect-ratio:1; pointer-events:none;
-  position:relative;
+  position:relative; isolation:isolate;
   filter:drop-shadow(0 2px 3px #0008);
 }
 .silver::before {
@@ -22,12 +22,15 @@ button:focus-visible { outline:2px solid #bee2ff; outline-offset:2px; }
   content:""; display:block; height:100%;
   mask:var(--art) center/contain no-repeat;
   -webkit-mask:var(--art) center/contain no-repeat;
-  background:linear-gradient(110deg, transparent 37%, #dfedff80 46%, white 49%, #ffffff96 51%, #edf6ff45 54%, transparent 62%) 100% center / 250% 100% no-repeat;
-  animation:founder-glint 5s ease-in-out infinite;
+  --foil:linear-gradient(116deg,#93baff 0%,#95fff4 12%,#f3fcff 21%,#c194ff 29%,#ffa6d7 36%,#ffedaa 42%,#98ffeb 48%,#89caff 55%,#eac2ff 63%,#fff 70%,#84f5ff 78%,#c7a2ff 90%,#ffb0dd);
+  background:linear-gradient(110deg, transparent 41%,#fff6 47%,white 50%,transparent 55%) 60% center / 260% 100% no-repeat,
+             var(--foil) 40% center / 210% 100% no-repeat;
+  mix-blend-mode:multiply;
+  animation:founder-glint 5s ease-in-out infinite alternate;
 }
 @keyframes founder-glint {
-  0%,65% { background-position:100% center; }
-  100% { background-position:0% center; }
+  from { background-position:100% center,0% center; }
+  to { background-position:0% center,100% center; }
 }
 dialog {
   margin:auto; padding:0; width:min(92vw,480px); max-height:90dvh;
@@ -47,7 +50,8 @@ h3 { margin:4px 0 0; font-size:30px; font-style:italic; text-transform:uppercase
 .active .silver { transition:transform 55ms linear; }
 .active .silver::after {
   animation:none;
-  background:linear-gradient(105deg,transparent calc(var(--light) - 21%),#fff6 calc(var(--light) - 6%),white var(--light),#fff5 calc(var(--light) + 4%),transparent calc(var(--light) + 18%));
+  background:linear-gradient(105deg,transparent calc(var(--light) - 16%),white var(--light),transparent calc(var(--light) + 12%)) center/100% 100% no-repeat,
+             var(--foil) var(--light) center / 210% 100% no-repeat;
 }
 .hint { color:#b5cbe4; font-size:13px; }
 .panel p { font-size:15px; color:#d5dce5; margin:18px auto 0; max-width:36ch; }
