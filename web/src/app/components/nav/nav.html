@@ -20,6 +20,7 @@
         <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>
       </button>
       <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); tables.open()"><i appIcon="users"></i><span>Mesas</span></button>
+      <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); members.open()"><i appIcon="users"></i><span>Miembros</span></button>
       <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); openDealer.emit()"><i appIcon="car-side"></i><span>DEALER</span></button>
       @for (link of menuLinks; track link.href; let index = $index) {
         <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null"
@@ -51,6 +52,7 @@
         <b aria-hidden="true">峠</b><i appIcon="arrow-right"></i>
       </button>
     <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); tables.open()"><i appIcon="users"></i><span>Mesas</span></button>
+    <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); members.open()"><i appIcon="users"></i><span>Miembros</span></button>
     <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); openDealer.emit()"><i appIcon="car-side"></i><span>DEALER</span></button>
       @for (link of menuLinks; track link.href; let index = $index) {
       <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null">
@@ -62,4 +64,5 @@
   <p class="mobile-menu__motto">NO RACES. JUST DRIVES.</p>
 </div>
 
+<app-members #members />
 <app-mesas #tables />

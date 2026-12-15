@@ -1,3 +1,4 @@
+import { Members } from '../members/members';
 import { Mesas } from '../mesas/mesas';
 import { output, ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { JOIN_LINK } from '../../config';
@@ -17,7 +18,7 @@ const LINKS = [
 /** Cabecera fija, barra de progreso y menú móvil. */
 @Component({
   selector: 'app-nav',
-  imports: [Bell, Icon, Mesas],
+  imports: [Members, Bell, Icon, Mesas],
   templateUrl: './nav.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
