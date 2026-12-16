@@ -7,6 +7,7 @@ import { GarageService } from './services/garage.service';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 function createGame() {
   return runInInjectionContext(
@@ -85,12 +86,8 @@ it('documenta las cartas estáticas, también sin foto', () => {
   const cars = game.garage.staticCars().filter((c) => c.type === 'coche');
   expect(game.all.map((c) => c.id)).toEqual(cars.map((c) => c.id));
   expect(game.all.filter((c) => !c.source).map((c) => c.name)).toEqual([]);
-  expect(game.all.find((c) => c.name === 'Hyundai i20 N')?.rarity).toBe(
-    'Épica',
-  );
-  expect(
-    game.all.find((c) => c.name === 'Toyota GR Yaris')?.tier,
-  ).toBeGreaterThan(
+  expect(game.all.find((c) => c.name === 'Hyundai i20 N')?.rarity).toBe('Épica');
+  expect(game.all.find((c) => c.name === 'Toyota GR Yaris')?.tier).toBeGreaterThan(
     game.all.find((c) => c.name === 'Toyota Yaris GR Sport')!.tier,
   );
 });
@@ -166,19 +163,10 @@ it('las mejoras anteriores no evitan los desbloqueos', () => {
 });
 it('Stage 2 depende del motor y sustituye automáticamente a Stage 1', () => {
   const game = createGame();
-  const list = deck(
-    game.garage.cars(),
-    new Map(game.all.map((c) => [c.id, 15])),
-  );
+  const list = deck(game.garage.cars(), new Map(game.all.map((c) => [c.id, 15])));
   for (const c of list) {
     expect(c.installed).toEqual(
-      expect.arrayContaining([
-        5,
-        8,
-        11,
-        12,
-        ...(c.engine.turbo ? [6, 7] : [17, 9]),
-      ]),
+      expect.arrayContaining([5, 8, 11, 12, ...(c.engine.turbo ? [6, 7] : [17, 9])]),
     );
     expect(c.installed).not.toContain(1);
     expect(c.installed).not.toContain(2);
@@ -187,18 +175,11 @@ it('Stage 2 depende del motor y sustituye automáticamente a Stage 1', () => {
 });
 it('genera dos clips acotados, sin silencio ni saturación, para distintas mecánicas', () => {
   const game = createGame();
-  for (const model of [
-    'Hyundai i20 N',
-    'Mazda RX7 FD3S',
-    'Nissan 350Z',
-    'BMW 116d',
-  ]) {
+  for (const model of ['Hyundai i20 N', 'Mazda RX7 FD3S', 'Nissan 350Z', 'BMW 116d']) {
     const card = game.all.find((c) => c.name === model)!;
     for (const clip of ['motor', 'pops'] as const) {
       const data = synth(card, clip, 24000);
-      expect(data.every((x) => Number.isFinite(x) && Math.abs(x) < 0.43)).toBe(
-        true,
-      );
+      expect(data.every((x) => Number.isFinite(x) && Math.abs(x) < 0.43)).toBe(true);
       expect(data.some((x) => Math.abs(x) > 0.2)).toBe(true);
       expect(Math.abs(data[data.length - 1])).toBeLessThan(0.001);
     }
@@ -285,15 +266,9 @@ it('las tácticas especiales agotan energía y no se reutilizan', () => {
 });
 it('asocia grabaciones solo a modelos o motores documentados', () => {
   const list = createGame().all;
-  expect(list.find((c) => c.name === 'Honda S2000')!.recording?.name).toBe(
-    'Honda S2000',
-  );
-  expect(
-    list.find((c) => c.name === 'Hyundai i20 N')!.recording,
-  ).toBeUndefined();
-  expect(
-    list.filter((c) => !c.recording && !c.video).map((c) => c.name),
-  ).toEqual([]);
+  expect(list.find((c) => c.name === 'Honda S2000')!.recording?.name).toBe('Honda S2000');
+  expect(list.find((c) => c.name === 'Hyundai i20 N')!.recording).toBeUndefined();
+  expect(list.filter((c) => !c.recording && !c.video).map((c) => c.name)).toEqual([]);
 });
 
 import { Circuit, piece } from './circuit';
@@ -305,9 +280,7 @@ it('reparte 27 cartas en cada estrategia y convierte solo una por turno', () => 
   for (const plan of [0, 1, 2]) {
     const m = match(plan);
     expect(m.me.pool.length + m.me.hand.length).toBe(27);
-    expect([...m.me.hand, ...m.me.pool].filter((c) => c.racer)).toHaveLength(
-      15,
-    );
+    expect([...m.me.hand, ...m.me.pool].filter((c) => c.racer)).toHaveLength(15);
     m.convert(m.me.hand[0]);
     m.convert(m.me.hand[0]);
     m.mulligan();
@@ -398,4 +371,46 @@ it('cerrar el tablero sin acabar no concede premios', () => {
   game.launch();
   game.quit();
   expect(game.wallet().runs).toBe(0);
+});
+
+import { texture } from './table-audio';
+it('genera efectos audibles con margen y duración acotada', () => {
+  for (const key of [
+    'slide',
+    'deal',
+    'place',
+    'fuel',
+    'attack',
+    'block',
+    'hit',
+    'wreck',
+    'turn',
+    'boost',
+    'draft',
+    'tow',
+    'brake',
+    'guard',
+    'cancel',
+    'win',
+    'lose',
+    'tie',
+  ] as const) {
+    const data = texture(key);
+    const peak = data.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    expect(peak).toBeGreaterThan(0.03);
+    expect(peak).toBeLessThan(2);
+    expect(data.length).toBeLessThan(32000);
+  }
+});
+it('activa Overboost solo en el primer ataque de cada salida', () => {
+  const m = match(),
+    a = piece({ ...m.me.hand[0].racer!, name: 'Hyundai i20 N' });
+  m.me.field = [a];
+  m.attackers = [a];
+  m.phase = 'reply';
+  expect(m.power(a)).toBe(a.atk + 2);
+  m.advance();
+  expect(m.ai.life).toBe(18 - a.atk);
+  m.attackers = [a];
+  expect(m.power(a)).toBe(a.atk);
 });
