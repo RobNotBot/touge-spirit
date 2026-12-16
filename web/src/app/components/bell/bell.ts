@@ -1,3 +1,4 @@
+import {seasonPin} from '../founder-badge/season-pins';
 import { computed } from '@angular/core';
 import { ScrollService } from '../../services/scroll.service';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
@@ -27,8 +28,8 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
   `],
   template: `
     @if (pass.userId()) {
-      <button class="bell__btn" [class.has-prizes]="prizes().length>0" type="button" [attr.aria-expanded]="open()" aria-controls="bell-list"
-              [attr.aria-label]="count() ? count() + ' avisos y recompensas pendientes' : 'Avisos'" (click)="toggle()">
+      <button class="bell__btn" [class.has-prizes]="count()>0" type="button" [attr.aria-expanded]="open()" aria-controls="bell-list"
+              [attr.aria-label]="count() ? count() + ' recompensas de nivel pendientes' : 'Avisos'" (click)="toggle()">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v2m-6.5 6.5a6.5 6.5 0 0 1 13 0c0 3.7 1.1 5 2 6.4a.8.8 0 0 1-.7 1.2H4.2a.8.8 0 0 1-.7-1.2c.9-1.4 2-2.7 2-6.4zM10 21q2 2 4 0"/></svg>@if (count()) { <span class="bell__count">{{ count() }}</span> }
       </button>
       @if (open()) {
@@ -41,7 +42,7 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
                 <button type="button" [disabled]="busy()" (click)="change('test')">Probar</button>
                 <button type="button" [disabled]="busy()" (click)="change('remove')">Desactivar</button>
               }@else{
-                <p>Recibe avisos de recompensas y novedades de tu cuenta en este dispositivo.</p>
+                <p>Solo al subir de nivel si hay un premio por reclamar.</p>
                 <button type="button" [disabled]="busy()||!key()" (click)="change('add')">Activar avisos</button>
               }
             }@else{
@@ -54,7 +55,7 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
             <ul class="prizes">
             @for(item of prizes(); track item.key){
               <li><a [href]="item.link" (click)="visit($event,item.link)">
-                <small>{{item.source}}</small><strong>{{item.name}}</strong>
+                <small>{{item.source}}</small><strong>Ya puedes reclamar · {{item.name}}</strong>
                 <span>{{item.link==='#misiones'?'Ir a Misiones':'Ir al pase'}} para reclamar →</span>
               </a></li>
             }
@@ -96,16 +97,22 @@ export class Bell {
       for(const track of ['free','premium'] as const){
         const r=l[track];
         if(r?.state==='available'&&r.name&&(track==='free'||p.premium)){
-          items.push({key:track+l.level,source:'Nivel '+l.level+(track==='premium'?' · Premium':' · Gratis'),name:r.name,link:'#pase'});
+          items.push({key:track+l.level,source:'Nivel '+l.level+(track==='premium'?' · Premium':' · Gratis'),name:this.rewardName(l.level,r.name,r.type),link:'#pase'});
         }
       }
     }
     return items;
   });
+  private rewardName(level:number,name:string,type:string){
+    const season=this.pass.info()?.season;
+    if(season?.id===1&&level===6&&type==='marco')return 'Banner Puerto de Luna';
+    const medal=seasonPin(name,season?.name);
+    return medal?'Insignia '+medal.name:name;
+  }
   protected readonly messages=computed(()=>this.pass.notices().filter(n=>
     !this.prizes().some(i=>i.link==='#misiones'&&(n.text==='¡Misión completada: '+i.source.substring('Misión · '.length)+'!'||
       (i.key==='m:lider'&&n.text==='Ya puedes reclamar la insignia Líder de convoy en Misiones.')))));
-  protected readonly count=computed(()=>this.prizes().length+this.messages().filter(n=>!n.read).length);
+  protected readonly count=computed(()=>this.prizes().filter(i=>i.link==='#pase').length);
   protected visit(event:MouseEvent,link:string){
     event.preventDefault();this.open.set(false);this.scroll.goTo(link);
   }
@@ -154,7 +161,7 @@ export class Bell {
       if(!result.ok)throw Error();
       if(action==='remove')await sub.unsubscribe();
       this.enabled.set(action!=='remove');
-      this.feedback.set(action==='remove'?'Avisos desactivados.':'Prueba solicitada. Comprueba las notificaciones de tu dispositivo.');
+      this.feedback.set(action==='remove'?'Avisos desactivados.':action==='add'?'Recibirás solo avisos de subida de nivel con premio.':'Prueba solicitada. Comprueba las notificaciones de tu dispositivo.');
     }catch{
       if(created)await created.unsubscribe().catch(()=>false);
       this.feedback.set(action==='test'?'Espera 20 segundos y vuelve a probar.':'No se pudo completar el cambio. Revisa los permisos y la conexión.');
