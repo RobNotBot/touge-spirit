@@ -143,7 +143,9 @@ export class PassService {
       await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshPublicCars(), this.refreshWorkshops(), this.refreshSignups()]);
       await Promise.all([this.refreshGarage(), this.refreshNotices()]);
       this.status.set('ready');
-      setInterval(() => void this.refreshNotices(), 120_000);
+      const checkAlerts=()=>{if(!document.hidden&&this.userId())void this.refreshAlerts()};
+      setInterval(checkAlerts,60_000);
+      document.addEventListener('visibilitychange',checkAlerts);
     } catch (e) {
       console.error('[pase]', e);
       this.status.set('error');
@@ -210,9 +212,21 @@ export class PassService {
     if (this.api) this.workshops.set(await this.api.workshops());
   }
 
+  async refreshAlerts() {
+    const id=this.userId(), previous=this.profile();
+    if(!id||!this.api)return;
+    await Promise.allSettled([this.refreshNotices(),this.api.myProfile().then(p=>{
+      if(p&&id===this.userId()&&this.profile()===previous){
+        if(!previous||JSON.stringify([p.missions,p.track,p.premium])!==JSON.stringify([previous.missions,previous.track,previous.premium]))this.profile.set(p);
+      }
+    })]);
+  }
+
   async refreshNotices() {
     if (!this.api) return;
-    this.notices.set(this.userId() ? await this.api.notifications() : []);
+    const id=this.userId();
+    const notices=id?await this.api.notifications():[];
+    if(id===this.userId())this.notices.set(notices);
   }
 
   async readNotices() {
