@@ -18,14 +18,27 @@ const clean = (s: string) => s.trim().replace(/^t[ií]tulo\s*:\s*/i, '');
 
 @Component({
   selector: 'app-title-info',
+  styles: [`
+    :host { grid-template-columns:minmax(0,1fr); min-width:0; max-width:100%; }
+    button.title-chip { min-width:0; box-sizing:border-box; white-space:normal; line-height:1.25; text-align:center; }
+    .title-chip i { flex:none; }
+    .title-chip .label { min-width:0; overflow-wrap:anywhere; text-wrap:balance; }
+    dialog.title-sheet { pointer-events:auto; box-sizing:border-box; overflow-wrap:anywhere; }
+    dialog.title-sheet[open] { display:flex; flex-direction:column; gap:.55rem; }
+    dialog.title-sheet > * { position:static; flex:none; margin:0; }
+    dialog.title-sheet .rarity { color:var(--ink); font:700 .8rem/1.45 var(--font-display); letter-spacing:.12em; text-transform:uppercase; }
+    dialog.title-sheet h3 { line-height:1.2; text-wrap:balance; }
+    dialog.title-sheet h4 { margin-top:.4rem; }
+    dialog.title-sheet button { margin-top:.5rem; }
+  `],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button type="button" class="title-chip" [attr.data-title]="label().toLowerCase()" [attr.data-rank]="info().rank"
       [attr.aria-label]="'Ver título ' + label() + ', ' + info().rank" aria-haspopup="dialog" (click)="card.showModal()">
-      <i aria-hidden="true">{{ info().mark }}</i>{{ label() }}
+      <i aria-hidden="true">{{ info().mark }}</i><em class="label">{{ label() }}</em>
     </button>
     <dialog #card class="title-sheet" [attr.aria-label]="label()" [attr.data-rank]="info().rank">
-      <b>峠 · {{ info().rank }}</b>
+      <div class="rarity">峠 · {{ info().rank }}</div>
       <h3>{{ label() }}</h3>
       <p>{{ info().meaning }}</p>
       <h4>Cómo se consigue</h4>
