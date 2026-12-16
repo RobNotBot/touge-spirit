@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { PassService } from './services/pass.service';
 import { Cards } from './cards';
 import { Dealer } from './components/dealer/dealer';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
@@ -33,7 +34,7 @@ import { UiService } from './services/ui.service';
       <app-hero />
       <app-garage ngSkipHydration />
       <section id="cartas" tabindex="-1" aria-label="Cartas del club">
-        @defer (on viewport) { <app-cards /> }
+        @defer (on viewport) { @for (uid of [session.userId()]; track uid) { <app-cards /> } }
         @placeholder { <div class="container" style="min-height:18rem;padding-block:4rem">Cartas del club</div> }
         @error { <p class="container">No se pudo cargar el juego. Recarga la página para volver a intentarlo.</p> }
       </section>
@@ -55,6 +56,7 @@ import { UiService } from './services/ui.service';
   `,
 })
 export class App {
+  protected readonly session = inject(PassService);
   protected readonly ui = inject(UiService);
   protected readonly account = inject(AccountGarageService);
   // Instancia el servicio de navegación desde el arranque (gestiona los enlaces #seccion)

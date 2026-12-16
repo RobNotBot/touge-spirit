@@ -14,6 +14,7 @@ export interface Photo {
 export type PhotoSize = 640 | 1400;
 
 export interface Car {
+  publicCarId?: string;
   id: string;
   owner: string;
   alias: string;

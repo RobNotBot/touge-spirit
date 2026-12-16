@@ -116,6 +116,7 @@ export class AccountGarageService {
       : cat?.trivia(base) ?? { factory: '', facts: [], tech: [], search: `${p.brand} ${p.model}`, resources: [] };
     const mods = p.mods.split('\n').map((m) => m.trim()).filter(Boolean);
     return {
+      publicCarId: p.uid,
       id: p.claim ?? `u-${p.uid.slice(0, 8)}`,
       owner: p.owner,
       alias: '',

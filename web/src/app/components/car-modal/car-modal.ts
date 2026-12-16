@@ -1,3 +1,4 @@
+import { edition } from '../../edition';
 import { FounderBadge } from '../founder-badge/founder-badge';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Icon, type IconName } from '../icon/icon';
@@ -29,6 +30,7 @@ export class CarModal {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly closeBtn = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
 
+  protected readonly edition = edition;
   protected readonly car = this.garage.selected;
   protected readonly photoIndex = signal(0);
   protected readonly photo = computed(() => this.car()?.photos[this.photoIndex()] ?? null);

@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { PassService } from './services/pass.service';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { it, expect, vi, afterEach } from 'vitest';
 import { Cards, rules } from './cards';
@@ -10,7 +11,13 @@ afterEach(() => {
 function createGame() {
   return runInInjectionContext(
     Injector.create({
-      providers: [{ provide: GarageService, useValue: new GarageService() }],
+      providers: [
+        {
+          provide: PassService,
+          useValue: { userId: () => null, myCars: () => [] },
+        },
+        { provide: GarageService, useValue: new GarageService() },
+      ],
     }),
     () => new Cards(),
   );
@@ -72,4 +79,76 @@ it('descarta enlaces abandonados y respeta los límites del filtro', () => {
   g.toggleBrand(g.cars().find((c) => c.brand !== g.cars()[0].brand)!.brand);
   g.step(1);
   expect(g.selectedId()).toBe(g.cars()[0].id);
+});
+it('documenta las cartas estáticas, también sin foto', () => {
+  const game = createGame();
+  const cars = game.garage.staticCars().filter((c) => c.type === 'coche');
+  expect(game.all.map((c) => c.id)).toEqual(cars.map((c) => c.id));
+  expect(game.all.filter((c) => !c.source).map((c) => c.name)).toEqual([]);
+  expect(game.all.find((c) => c.name === 'Hyundai i20 N')?.rarity).toBe(
+    'Épica',
+  );
+  expect(
+    game.all.find((c) => c.name === 'Toyota GR Yaris')?.tier,
+  ).toBeGreaterThan(
+    game.all.find((c) => c.name === 'Toyota Yaris GR Sport')!.tier,
+  );
+});
+it('incluye una sola vez cada coche aprobado aunque llegue después del álbum', () => {
+  const garage = new GarageService();
+  const game = runInInjectionContext(
+    Injector.create({
+      providers: [
+        { provide: GarageService, useValue: garage },
+        {
+          provide: PassService,
+          useValue: {
+            userId: () => 'A',
+            myCars: () =>
+              ['a', 'b'].map((id) => ({
+                id,
+                isPublished: true,
+                isHidden: false,
+              })),
+          },
+        },
+      ],
+    }),
+    () => new Cards(),
+  );
+  expect(game.collection().length).toBe(7);
+  const base = garage.cars()[0];
+  garage.setAccountCars([
+    { ...base, publicCarId: 'a' },
+    { ...base, id: 'u-b', publicCarId: 'b', photos: [] },
+  ]);
+  expect(
+    game
+      .collection()
+      .filter((c) => game.isMine(c))
+      .map((c) => c.id),
+  ).toEqual([base.id, 'u-b']);
+  expect(game.collection().filter((c) => c.id === base.id)).toHaveLength(1);
+  game.start();
+  expect(game.hand[0].id).toBe(base.id);
+  expect(game.opponents.some((c) => c.id === base.id)).toBe(false);
+});
+it('Stage 1 suma 6 y 4 sin acumular ni cambiar los CV y persiste', () => {
+  const data = new Map();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => data.get(k),
+    setItem: (k: string, v: string) => data.set(k, v),
+  });
+  const game = createGame();
+  const base = game.current()!;
+  game.equip(1);
+  game.equip(1);
+  const after = createGame().current()!;
+  expect(after.id).toBe(base.id);
+  expect(after.cv).toBe(base.cv);
+  expect(after.speed).toBe(base.speed + 4);
+  expect(after.acc).toBe(base.acc + 6);
+  expect(after.grip).toBe(base.grip);
+  game.equip(0);
+  expect(game.current()).toEqual(base);
 });

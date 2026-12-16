@@ -7,27 +7,43 @@ import {
 import { GarageService } from './services/garage.service';
 import { Car, photoUrl } from './models';
 
-const key = 'touge.cards.v1';
-export function deck(cars: Car[]) {
+import { computed } from '@angular/core';
+import { PassService } from './services/pass.service';
+import { edition } from './edition';
+
+export const kits = [
+  { name: 'De serie', acc: 0, speed: 0, grip: 0 },
+  { name: 'Reprogramación Stage 1', acc: 6, speed: 4, grip: 0 },
+  { name: 'Neumáticos deportivos', acc: 2, speed: 0, grip: 8 },
+  { name: 'Cambio corto', acc: 10, speed: 0, grip: 0 },
+  { name: 'Aerodinámica', acc: 0, speed: 7, grip: 3 },
+];
+export function deck(
+  cars: Car[],
+  parts: ReadonlyMap<string, number> = new Map(),
+) {
   return cars
-    .filter((c) => c.type === 'coche' && c.photos.length && c.cv && c.year)
+    .filter((c) => c.type === 'coche')
     .map((c) => {
-      // La edición depende del identificador, no del orden de llegada de las fichas.
-      const roll =
-        Array.from(c.id).reduce(
-          (n, s) => (Math.imul(n, 31) + s.charCodeAt(0)) >>> 0,
-          7,
-        ) % 100;
-      const tier = roll < 5 ? 3 : roll < 20 ? 2 : roll < 50 ? 1 : 0;
+      const kit = kits[parts.get(c.id) ?? 0] ?? kits[0];
+      // Escalas ficticias de arcade. Nunca se escriben en la ficha del vehículo.
+      const power = Math.min(1, Math.sqrt((c.cv || 100) / 500));
+      const modern = Math.min(1, Math.max(0, ((c.year || 2000) - 1980) / 50));
       return {
+        ...edition(c),
         id: c.id,
+        publicCarId: c.publicCarId,
+        owner: c.owner,
         name: c.brand + ' ' + c.model,
-        cv: c.cv!,
-        year: c.year!,
-        image: photoUrl(c.photos[0], 640),
-        tier,
-        rarity: ['Común', 'Rara', 'Épica', 'Legendaria'][tier],
-        color: ['#c9d2e3', '#71caff', '#d197ff', '#ffd26a'][tier],
+        cv: c.cv ?? 0,
+        year: c.year ?? 0,
+        image: c.photos.length
+          ? photoUrl(c.photos[0], 640)
+          : 'img/logo-mark-240.webp',
+        kit,
+        acc: Math.round(20 + 60 * power + 10 * modern) + kit.acc,
+        speed: Math.round(25 + 65 * power) + kit.speed,
+        grip: Math.round(48 + 32 * modern + 10 * power) + kit.grip,
       };
     });
 }
@@ -42,7 +58,10 @@ function shuffle(list: Card[]) {
 }
 export const rules = [
   { title: 'Más potencia', score: (c: Card) => c.cv },
-  { title: 'Más clásico', score: (c: Card) => -c.year },
+  { title: 'Aceleración', score: (c: Card) => c.acc },
+  { title: 'Velocidad', score: (c: Card) => c.speed },
+  { title: 'Agarre', score: (c: Card) => c.grip },
+  { title: 'Más clásico', score: (c: Card) => (c.year ? -c.year : -9999) },
   { title: 'Más moderno', score: (c: Card) => c.year },
 ];
 @Component({
@@ -52,8 +71,57 @@ export const rules = [
   styleUrl: './cards.css',
 })
 export class Cards {
-  readonly all = deck(inject(GarageService).staticCars());
-  readonly collection = signal<Card[]>([]);
+  readonly garage = inject(GarageService);
+  readonly pass = inject(PassService);
+  readonly kits = kits;
+  private readonly key =
+    'touge.cards.v1' + (this.pass.userId() ? '.' + this.pass.userId() : '');
+  private readonly parts = signal(new Map<string, number>());
+  private readonly ids = signal<string[]>([]);
+  readonly stock = computed(() => deck(this.garage.cars()));
+  get all() {
+    return this.stock();
+  }
+  readonly mine = computed(
+    () =>
+      new Set(
+        this.pass
+          .myCars()
+          .filter((c) => c.isPublished && !c.isHidden)
+          .map((c) => c.id),
+      ),
+  );
+  readonly collection = computed(() => {
+    const list = deck(this.garage.cars(), this.parts());
+    const own = list.filter((c) => this.isMine(c));
+    const byId = new Map(list.map((c) => [c.id, c]));
+    const earned = this.ids()
+      .map((id) => byId.get(id))
+      .filter((c): c is Card => !!c && !this.isMine(c));
+    return [...own, ...earned];
+  });
+  isMine(c: Card) {
+    return !!c.publicCarId && this.mine().has(c.publicCarId);
+  }
+  selected = signal('');
+  readonly current = computed(
+    () =>
+      this.collection().find((c) => c.id === this.selected()) ??
+      this.collection()[0],
+  );
+  equip(i: number) {
+    const c = this.current();
+    if (!c || !kits[i] || this.mode() === 'game') return;
+    this.parts.update((old) => new Map(old).set(c.id, i));
+    try {
+      localStorage.setItem(
+        this.key + '.kits',
+        JSON.stringify([...this.parts()]),
+      );
+    } catch {
+      this.local = false;
+    }
+  }
   readonly mode = signal<'home' | 'game' | 'album' | 'end'>('home');
   hand: Card[] = [];
   opponents: Card[] = [];
@@ -65,21 +133,39 @@ export class Cards {
   prize?: Card;
   local = true;
   constructor() {
-    let owned: Card[] = [];
+    let ids: string[] = [];
     try {
-      const ids: unknown = JSON.parse(localStorage.getItem(key) || '[]');
-      if (Array.isArray(ids))
-        owned = this.all.filter((c) => ids.includes(c.id));
+      const data: unknown = JSON.parse(localStorage.getItem(this.key) || '[]');
+      if (Array.isArray(data))
+        ids = [...new Set(data.filter((x) => typeof x === 'string'))];
+      const saved: unknown = JSON.parse(
+        localStorage.getItem(this.key + '.kits') || '[]',
+      );
+      if (Array.isArray(saved))
+        this.parts.set(
+          new Map(
+            saved.filter(
+              (x) =>
+                Array.isArray(x) &&
+                typeof x[0] === 'string' &&
+                Number.isInteger(x[1]) &&
+                kits[x[1]],
+            ),
+          ),
+        );
     } catch {
       this.local = false;
     }
-    const missing = shuffle(this.all.filter((c) => !owned.includes(c)));
-    this.save([...owned, ...missing.slice(0, Math.max(0, 7 - owned.length))]);
+    const available = this.all.filter((c) => ids.includes(c.id)).length;
+    const add = shuffle(
+      this.all.filter((c) => !ids.includes(c.id) && !this.isMine(c)),
+    ).slice(0, Math.max(0, 7 - available));
+    this.save([...ids, ...add.map((c) => c.id)]);
   }
-  save(cards: Card[]) {
-    this.collection.set(cards);
+  save(ids: string[]) {
+    this.ids.set(ids);
     try {
-      localStorage.setItem(key, JSON.stringify(cards.map((c) => c.id)));
+      localStorage.setItem(this.key, JSON.stringify(ids));
     } catch {
       this.local = false;
     }
@@ -88,12 +174,26 @@ export class Cards {
     this.round = this.wins = this.losses = 0;
     this.prize = undefined;
     this.result = '';
-    this.hand = shuffle(this.collection()).slice(0, 7);
+    const first = this.current();
+    if (!first || this.collection().length < 7 || this.all.length < 12) return;
+    this.hand = [
+      first,
+      ...shuffle(this.collection().filter((c) => c.id !== first.id)).slice(
+        0,
+        6,
+      ),
+    ];
     this.opponents = shuffle(
-      this.all.filter((c) => !this.hand.includes(c)),
+      this.all.filter((c) => !this.hand.some((h) => h.id === c.id)),
     ).slice(0, 5);
     this.pickRule();
     this.mode.set('game');
+  }
+  stat(c: Card) {
+    if (this.rule === rules[0]) return c.cv ? c.cv + ' CV' : 'Sin CV';
+    if (this.rule === rules[4] || this.rule === rules[5])
+      return c.year || 'Sin año';
+    return this.rule.score(c) + ' pts';
   }
   pickRule() {
     this.rule = rules[Math.floor(Math.random() * rules.length)];
@@ -119,9 +219,9 @@ export class Cards {
     }
     if (this.wins > this.losses) {
       this.prize = shuffle(
-        this.all.filter((c) => !this.collection().includes(c)),
+        this.all.filter((c) => !this.collection().some((h) => h.id === c.id)),
       )[0];
-      if (this.prize) this.save([this.prize, ...this.collection()]);
+      if (this.prize) this.save([this.prize.id, ...this.ids()]);
     }
     this.mode.set('end');
   }

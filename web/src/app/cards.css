@@ -116,3 +116,72 @@ img {
   font-size: 0.85rem;
   color: #afb9ce;
 }
+.workshop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: clamp(1rem, 3vw, 2rem);
+  padding: clamp(0.8rem, 3vw, 2rem);
+  margin-block: 1.2rem;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--ink) 15%, #080b13),
+    #0a0c12 65%
+  );
+  border: 1px solid var(--ink);
+  border-radius: 1rem;
+}
+.workshop img {
+  margin-bottom: 1rem;
+  aspect-ratio: 4/3;
+}
+.workshop p {
+  margin: 0.65rem 0;
+  font-size: 0.94rem;
+}
+.workshop summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+.workshop a,
+.arena p a {
+  text-decoration: underline;
+}
+.workshop select,
+.part {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #121723;
+  color: white;
+  border: 1px solid #49536b;
+  border-radius: 0.5rem;
+  padding: 0.7rem;
+  margin: 0.45rem 0;
+}
+.workshop label {
+  display: block;
+  margin-block: 0.6rem;
+}
+.part small {
+  display: block;
+}
+button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 17%, #0a0c12);
+  box-shadow: inset 3px 0 var(--ink);
+}
+progress {
+  width: 100%;
+  accent-color: var(--ink);
+  height: 0.55rem;
+  display: block;
+  margin: 0.2rem 0 0.55rem;
+}
+@media (max-width: 680px) {
+  .workshop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workshop img {
+    aspect-ratio: 2;
+  }
+}
