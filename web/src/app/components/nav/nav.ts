@@ -8,11 +8,11 @@ import { Icon } from '../icon/icon';
 import { Bell } from '../bell/bell';
 
 const LINKS = [
-  { href: '#garaje', label: 'El Garaje', icon: 'car-side' as const },
+  { href: '#garaje', label: 'Garaje', icon: 'car-side' as const },
+  { href: '#cartas', label: 'Cartas', icon: 'bullseye' as const },
   { href: '#rutas', label: 'Rutas', icon: 'route' as const },
   { href: '#pase', label: 'Pase', icon: 'crown' as const },
   { href: '#talleres', label: 'Talleres', icon: 'wrench' as const },
-  { href: '#reglamento', label: 'Reglamento', icon: 'book' as const },
   { href: '#comunidad', label: 'Comunidad', icon: 'comments' as const },
 ];
 
@@ -33,6 +33,7 @@ export class Nav {
   protected readonly links = LINKS;
   protected readonly menuLinks = [
     ...LINKS,
+    { href: '#reglamento', label: 'Reglamento', icon: 'book' as const },
     { href: '#misiones', label: 'Misiones', icon: 'bullseye' as const },
     { href: '#apoya', label: 'Apoya el proyecto', icon: 'gift' as const },
     { href: '#nosotros', label: 'Nosotros', icon: 'users' as const },

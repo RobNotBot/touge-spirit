@@ -1,4 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { PassService } from './services/pass.service';
+import { Cards } from './cards';
 import { Dealer } from './components/dealer/dealer';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { About } from './components/about/about';
@@ -22,7 +24,7 @@ import { UiService } from './services/ui.service';
 /** Página única de Touge Spirit: cada sección es un componente. */
 @Component({
   selector: 'app-root',
-  imports: [Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
+  imports: [Cards, Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -31,14 +33,19 @@ import { UiService } from './services/ui.service';
     <main id="main" [class.view-profile]="scroll.profilePage()">
       <app-hero />
       <app-garage ngSkipHydration />
+      <section id="cartas" tabindex="-1" aria-label="Cartas del club">
+        @defer (on viewport) { @for (uid of [session.userId()]; track uid) { <app-cards /> } }
+        @placeholder { <div class="container" style="min-height:18rem;padding-block:4rem">Cartas del club</div> }
+        @error { <p class="container">No se pudo cargar el juego. Recarga la página para volver a intentarlo.</p> }
+      </section>
       @if(!scroll.profilePage()){<ng-container [ngTemplateOutlet]="dealer.teaser() ?? null" />}
       <app-routes-section />
       <app-pass ngSkipHydration />
-      <app-support ngSkipHydration />
       <app-talleres ngSkipHydration />
       <app-rules />
       <app-about />
       <app-community />
+      <app-support ngSkipHydration />
     </main>
     <app-footer [hidden]="scroll.profilePage()" />
     <app-car-modal />
@@ -49,6 +56,7 @@ import { UiService } from './services/ui.service';
   `,
 })
 export class App {
+  protected readonly session = inject(PassService);
   protected readonly ui = inject(UiService);
   protected readonly account = inject(AccountGarageService);
   // Instancia el servicio de navegación desde el arranque (gestiona los enlaces #seccion)

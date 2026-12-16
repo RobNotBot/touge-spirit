@@ -1,0 +1,190 @@
+<div class="container arena">
+  <p class="eyebrow">峠 &nbsp; TOUGE ARCADE &nbsp; / &nbsp; 01</p>
+  <div class="bar">
+    <h2>Duelo <em>de cartas</em></h2>
+    @if(mode()!=='game'){
+    <button (click)="mode.set(mode()==='album'?'home':'album')">
+      {{mode()==='album'?'Volver al juego':'Mi colección'}} ·
+      {{collection().length}}/{{all.length}}
+    </button>
+    }
+  </div>
+  @if(soundError()){<p role="alert">No se pudo reproducir el audio. Comprueba los permisos del navegador y vuelve a intentarlo.</p>}
+  @if(mode()!=='game'){ @if(current(); as c){
+  <div class="workshop" [style.--ink]="c.color">
+    <div>
+      <img [src]="c.image" [alt]="c.name" />
+      <small>{{c.rarity}} · {{isMine(c)?'Tu coche':c.owner}}</small>
+      <h3>{{c.name}}</h3>
+      <p>{{c.cv||'—'}} CV · {{c.year||'—'}}</p>
+      <div class="audio">
+        <small>Sonido simulado · {{c.engine.label}}</small>
+        <div>
+          <button (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
+          <button (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Petardeo'}}</button>
+        </div>
+      </div>
+      <details>
+        <summary>¿Por qué esta rareza?</summary>
+        <p>{{c.reason}}</p>
+        <p>
+          Escala orientativa por referencia, no por matrícula. Menos de 300,
+          legendaria · hasta 2.499, épica · hasta 19.999, rara · desde 20.000,
+          común. Las estimaciones editoriales se indican aparte.
+        </p>
+        @if(c.source){<a
+          [href]="c.source"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Ver fuente ↗</a
+        >}
+      </details>
+    </div>
+    <div>
+      <small>Taller virtual · Primera carta del duelo</small>
+      <label
+        >Elige tu carta
+        <select
+          [value]="c.id"
+          (change)="select($any($event.target).value)"
+        >
+          @for(item of collection();track item.id){
+          <option [value]="item.id">
+            {{isMine(item)?'★ ':''}}{{item.name}} · {{item.owner}}
+          </option>
+          }
+        </select>
+      </label>
+      @for(row of
+      [{label:'Aceleración',v:c.acc,bonus:c.kit.acc},{label:'Velocidad',v:c.speed,bonus:c.kit.speed},{label:'Agarre',v:c.grip,bonus:c.kit.grip}];track
+      row.label){
+      <div class="bar">
+        {{row.label}} <b>{{row.v}} / 100 @if(row.bonus){ (+{{row.bonus}}) }</b>
+      </div>
+      <progress
+        [attr.aria-label]="row.label"
+        [value]="row.v"
+        max="100"
+      ></progress>
+      }
+      <p>Puntos de juego · Máximo 100. Cada pieza sustituye a la del mismo tipo. Puedes combinar piezas de distintos tipos.</p>
+    </div>
+    <div class="bench">
+      <div class="bar"><strong>Preparación · {{c.installed.length}} piezas</strong>
+        <button [disabled]="!c.installed.length" (click)="equip(0)">Volver a serie</button>
+      </div>
+      @if(c.installed.length){
+        <div class="fitted">
+          @for(id of c.installed;track id){
+            <button (click)="remove(id)" [attr.aria-label]="'Quitar '+kits[id].name">{{kits[id].name}} ×</button>
+          }
+        </div>
+      }
+      <div class="categories" role="group" aria-label="Sección del taller">
+        @for(group of groups;track group;let i=$index){
+          <button [attr.aria-pressed]="section()===i" (click)="section.set(i)">{{group}}</button>
+        }
+      </div>
+      @if(section()===0){
+        <p>Stage 2 incluye {{bundle()}}. Sustituye a Stage 1. Si quitas una pieza necesaria también se retira la Stage 2.</p>
+      }
+      <div class="parts">
+        @for(kit of kits;track kit.name;let i=$index){
+          @if(kit.group===section() && compatible(i,c.engine.turbo)){
+            @let fitted=c.installed.includes(i);
+            <button class="part" [attr.aria-pressed]="fitted" (click)="fitted?remove(i):equip(i)">
+              {{fitted?'✓ ':''}}{{kit.name}}
+              <small>@if(kit.acc){ {{kit.acc>0?'+':''}}{{kit.acc}} acel. } @if(kit.speed){ {{kit.speed>0?'+':''}}{{kit.speed}} vel. } @if(kit.grip){ {{kit.grip>0?'+':''}}{{kit.grip}} agarre }</small>
+              @if(i===8){<small>+ piezas del paquete</small>}
+            </button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+
+  @if(!mine().size){
+  <p>
+    Al publicar o reclamar tu coche en <a href="#garaje">El garaje</a>, su carta
+    aparecerá aquí tras la aprobación.
+  </p>
+  } } } @if(!local){
+  <p role="status">
+    No se puede guardar en este navegador. El progreso durará esta sesión.
+  </p>
+  } @if(mode()==='game'){ @let rival=opponents[round];
+  <p>Ronda {{round+1}}/5 · Tú {{wins}} — {{losses}} Rival</p>
+  <div class="rival">
+    <img [src]="rival.image" alt="" />
+    <div>
+      <small>RIVAL · {{rival.rarity}}</small
+      ><br />{{rival.name}}<br />{{rival.owner}} · <b>{{stat(rival)}}</b>
+    </div>
+    <button class="preview" (click)="listen(rival,'motor')">{{playing()===rival.id+':motor'?'■ Parar':'▶ Motor rival'}}</button>
+  </div>
+  <div aria-live="polite">
+    <h3>{{rule.title}}</h3>
+    <p>
+      {{result || 'Elige una carta para superar al rival. Solo puedes usarla una
+      vez.'}}
+    </p>
+  </div>
+  @if(result){<button class="primary" (click)="next()">
+    {{round===4?'Ver resultado':'Siguiente ronda'}} →</button
+  >} } @else if(mode()==='album'){
+  <p>
+    Ediciones de colección · Común, rara, épica y legendaria. La rareza no
+    modifica las cifras del coche.
+  </p>
+  } @else { @if(mode()==='end'){
+  <h3 role="status">
+    {{wins>losses?'Victoria':wins===losses?'Empate':'Derrota'}} · {{wins}} —
+    {{losses}}
+  </h3>
+  @if(prize){
+  <p>¡Nueva carta! {{prize.name}} · {{prize.rarity}}</p>
+  } }
+  <p>
+    Juega cinco rondas contra la máquina. Elige por potencia, año o
+    prestaciones. Gana más rondas que tu rival para desbloquear una carta nueva.
+  </p>
+  <button
+    class="primary"
+    [disabled]="all.length<12 || collection().length<7"
+    (click)="start()"
+  >
+    {{mode()==='end'?'Jugar otra vez':'Empezar duelo'}} →
+  </button>
+  @if(all.length<12 || collection().length<7){
+  <p>Se necesitan al menos 12 coches y 7 cartas disponibles.</p>
+  } @if(collection().length===all.length){
+  <p>¡Colección completa!</p>
+  } } @if(!result){
+  <div class="grid" [class.album]="mode()==='album'">
+    @for(c of
+    (mode()==='game'?hand.slice(0,3):mode()==='album'?collection():collection().slice(0,3));track
+    c.id){
+    <div class="slot"><button
+      class="card"
+      [style.--ink]="c.color"
+      [attr.aria-pressed]="mode()==='game'?null:current()?.id===c.id"
+      (click)="mode()==='game'?play(c):select(c.id)"
+    >
+      <small>{{c.rarity}} @if(isMine(c)){ · Tu coche }</small>
+      <img [src]="c.image" alt="" loading="lazy" />
+      <strong>{{c.name}}</strong>
+      <small>{{c.owner}}</small>
+      @if(mode()==='game'){<span><b>{{stat(c)}}</b></span
+      >} @else {<span><b>{{c.cv||'—'}} CV</b> <b>{{c.year||'—'}}</b></span
+      >}
+    </button>
+    <button class="preview" [attr.aria-label]="(playing()===c.id+':motor'?'Parar ':'Escuchar motor de ')+c.name" (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
+    @if(mode()!=='game'){
+      <button class="preview" [attr.aria-label]="(playing()===c.id+':pops'?'Parar petardeo de ':'Escuchar petardeo de ')+c.name" (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Petardeo'}}</button>
+    }
+    </div>
+    }
+  </div>
+  }
+  <p class="note">Colección guardada en este navegador · Sin puntos del pase</p>
+</div>

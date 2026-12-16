@@ -47,7 +47,10 @@ export class ScrollService {
   }
 
   goTo(hash: string, push = true): boolean {
-    const el = hash.length > 1 ? this.doc.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    let target: string;
+    try { target = decodeURIComponent(hash.slice(1)); }
+    catch { return false; }
+    const el = target ? this.doc.getElementById(target) : null;
     if (!el) return false;
     if (hash === '#misiones') this.passTab.set('misiones');
     if (hash === '#pase') this.passTab.set('pase');

@@ -3,7 +3,7 @@
     <header class="section-head section-head--split reveal">
       <div>
         <p class="section-head__num">ガレージ</p>
-        <h2 id="garage-title" class="section-head__title">The <em>Garage</em></h2>
+        <h2 id="garage-title" class="section-head__title">El <em>garaje</em></h2>
       </div>
       <div class="garage__sync">
         <p><strong>Vehículos de la comunidad</strong><br><span>{{ garageLabel() }}</span></p>
@@ -12,24 +12,6 @@
         }
       </div>
     </header>
-
-    @if (garage.daily().length === 2) {
-      <section class="daily reveal" aria-labelledby="daily-title">
-        <p class="eyebrow" id="daily-title"><span class="dot" aria-hidden="true"></span>Coches del día · 今日の車</p>
-        <div class="daily__grid">
-          @for (car of garage.daily(); track car.id) {
-            <button type="button" class="daily__car" [style.--c]="car.photos[0].color" (click)="openCar(car, $event)">
-              <img [src]="url(car.photos[0], 1400)" [attr.srcset]="srcset(car.photos[0])" sizes="(min-width: 960px) 600px, 100vw" alt="" [width]="car.photos[0].w" [height]="car.photos[0].h" loading="lazy" decoding="async">
-              <span class="daily__info">
-                <span class="daily__brand">{{ car.brand }}@if (car.role) { <span class="tag tag--role">{{ car.role }}</span> }</span>
-                <span class="daily__model">{{ car.model || car.brand }}</span>
-                <span class="daily__owner">{{ car.owner }}@if (cvText(car); as cv) { · {{ cv }} CV }</span>
-              </span>
-            </button>
-          }
-        </div>
-      </section>
-    }
 
     <div class="toolbar reveal" role="search">
       <label class="search">
@@ -60,17 +42,41 @@
       </div>
     </div>
 
+    <details>
+      <summary style="cursor:pointer;padding:.8rem 0;color:var(--accent-hi)">Filtrar por marca · {{ garage.brand() || 'Todas' }}</summary>
     <div class="brand-chips" aria-label="Filtrar por marca">
       @for (b of garage.brands(); track b.name) {
         <button type="button" class="chip" [attr.aria-pressed]="garage.brand() === b.name" (click)="garage.toggleBrand(b.name)">{{ b.name }} <small>{{ b.count }}</small></button>
       }
     </div>
 
+    </details>
+    @if (garage.query() || garage.brand() || garage.origin() !== 'all' || garage.state() !== 'all') {
+      <button class="btn btn--ghost btn--sm" type="button" (click)="garage.resetFilters()">Limpiar filtros</button>
+    }
     <p class="garage__count" aria-live="polite">
       @if (garage.filtered().length) {
         Mostrando <b>{{ garage.visible().length }}</b> de <b>{{ garage.filtered().length }}</b> {{ garage.filtered().length === 1 ? 'vehículo' : 'vehículos' }}
       }
     </p>
+
+    @if (garage.daily().length === 2 && !garage.query() && !garage.brand() && garage.origin() === 'all' && garage.state() === 'all' && garage.sort() === 'recent') {
+      <section class="daily reveal" aria-labelledby="daily-title">
+        <p class="eyebrow" id="daily-title"><span class="dot" aria-hidden="true"></span>Coches del día · 今日の車</p>
+        <div class="daily__grid">
+          @for (car of garage.daily(); track car.id) {
+            <button type="button" class="daily__car" [style.--c]="car.photos[0].color" (click)="openCar(car, $event)">
+              <img [src]="url(car.photos[0], 1400)" [attr.srcset]="srcset(car.photos[0])" sizes="(min-width: 960px) 600px, 100vw" alt="" [width]="car.photos[0].w" [height]="car.photos[0].h" loading="lazy" decoding="async">
+              <span class="daily__info">
+                <span class="daily__brand">{{ car.brand }}@if (car.role) { <span class="tag tag--role">{{ car.role }}</span> }</span>
+                <span class="daily__model">{{ car.model || car.brand }}</span>
+                <span class="daily__owner">{{ car.owner }}@if (cvText(car); as cv) { · {{ cv }} CV }</span>
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+    }
 
     <ul class="garage__grid" #grid>
       @for (car of garage.visible(); track car.id; let i = $index) {

@@ -132,6 +132,7 @@ export class PassService {
       this.api.onAuth((event, id) => {
         if (event === 'recovery') this.recovering.set(true);
         if (id !== this.userId()) {
+          this.myCars.set([]);
           this.userId.set(id);
           // El ranking también cambia: marca "(tú)" y muestra a quien está oculto solo para sí mismo.
           void Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews(), this.refreshWorkshops(), this.refreshSignups()])
@@ -243,7 +244,9 @@ export class PassService {
       this.adminQueue.set([]);
       return;
     }
+    const accountId = this.userId();
     const [mine, queue] = await Promise.all([this.api.myCars(), this.isAdmin() ? this.api.adminQueue() : Promise.resolve([])]);
+    if (accountId !== this.userId()) return;
     this.myCars.set(mine);
     this.adminQueue.set(queue);
   }
