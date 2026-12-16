@@ -31,7 +31,10 @@ assert.equal((await rpc('ts_map_save',rid+",'{\"points\":[[360,-2.43],[36.85,-2.
 await as(member);const plan=(await rpc('ts_map_get',rid)).plan;assert.equal(plan.points[0][0],36.84);
 await as(leader);assert.equal((await rpc('ts_map_ping',"'"+past+"',36.84,-2.43,10")).ok,false);
 assert.equal((await rpc('ts_map_ping',rid+',36.84,-2.43,10')).ok,true);
-await as(member);const positions=(await rpc('ts_map_live',rid)).positions;assert.equal(positions.length,1);assert.equal(positions[0].convoy,'1');assert.equal(positions[0].leader_id,undefined);
+// The previous three-second throttle must not block a normal 1 Hz GPS update.
+await db.exec("reset role; update ts_route_map.positions set updated_at=now()-interval '1 second'");
+await as(leader);assert.equal((await rpc('ts_map_ping',rid+',36.841,-2.431,10')).ok,true);
+await as(member);const positions=(await rpc('ts_map_live',rid)).positions;assert.equal(positions.length,1);assert.equal(positions[0].convoy,'1');assert.equal(positions[0].lat,36.841);assert.equal(positions[0].leader_id,undefined);
 await as(outsider);assert.equal((await rpc('ts_map_live',rid)).ok,false);
 await as(leader);assert.equal((await rpc('ts_map_stop',rid)).ok,true);
 await as(member);assert.equal((await rpc('ts_map_live',rid)).positions.length,0);
