@@ -8,13 +8,13 @@ export function watchAuth(fn:()=>void){failures.add(fn);return ()=>failures.dele
 export async function googleLayer(){
  if(failed)throw Error('Maps authentication');
  if(!loading)loading=(async()=>{
-  const res=await fetch('/maps-config.json',{cache:'no-store',signal:AbortSignal.timeout(4500)});
+  const res=await fetch('/maps-config.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});
   const {key}=await res.json();
   if(!key)throw Error('Maps unavailable');
   const w=window as any;
   await new Promise<void>((resolve,reject)=>{
    const script=document.createElement('script');
-   const timer=setTimeout(()=>reject(Error('Maps timeout')),12000);
+   const timer=setTimeout(()=>reject(Error('Maps timeout')),25000);
    w.tsMapsReady=()=>{clearTimeout(timer);resolve()};
    w.gm_authFailure=()=>{clearTimeout(timer);failed=true;reject(Error('Maps authentication'));for(const fn of failures)fn()};
    script.onerror=()=>{clearTimeout(timer);reject(Error('Maps offline'))};
@@ -23,6 +23,7 @@ export async function googleLayer(){
    document.head.appendChild(script);
   });
   const g=w.google.maps;
+  await Promise.all([g.importLibrary('maps'),g.importLibrary('marker')]);
   if(!g.marker?.AdvancedMarkerElement)throw Error('Maps markers');
   return adapter(g);
  })().catch(e=>{loading=undefined;throw e});
@@ -55,7 +56,7 @@ function adapter(g:any){
  }
  return {
   map(el:HTMLElement){
-   const map=new g.Map(el,{mapId:'DEMO_MAP_ID',center:{lat:36.84,lng:-2.435},zoom:11,gestureHandling:'greedy',streetViewControl:false,fullscreenControl:true,mapTypeControl:true,tilt:0});
+   const map=new g.Map(el,{mapId:'DEMO_MAP_ID',center:{lat:36.84,lng:-2.435},zoom:11,gestureHandling:'greedy',streetViewControl:false,fullscreenControl:true,mapTypeControl:false,mapTypeId:'hybrid',tilt:0});
    const groups=new Set<()=>void>();
    const wrapper={
     map,groups,

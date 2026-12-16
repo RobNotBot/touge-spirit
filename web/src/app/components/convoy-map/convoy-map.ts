@@ -69,7 +69,17 @@ function loadLeaflet(): Promise<any> {
       @if (opened()) {
         @if (pass.status() === 'loading') { <p class="notice">Conectando con el club…</p> }
         @else if (pass.status() !== 'ready') { <p class="notice">No se ha podido conectar con las actividades.</p> }
-        @else if (!pass.userId()) { <p class="notice"><a href="#perfil">Inicia sesión</a> para acceder al mapa de tus actividades.</p> }
+        @else if (!pass.userId()) { <p class="notice"><a href="#perfil">Inicia sesión</a> para ver tus rutas y convoyes.</p>
+          @if(previewEnabled){<div class="map-toolbar" aria-live="polite">
+            @if(googleActive()){
+              <b>Google Maps</b>
+              <button type="button" class="map-btn" [attr.aria-pressed]="satellite()" (click)="changeType(true)">Satélite</button>
+              <button type="button" class="map-btn" [attr.aria-pressed]="!satellite()" (click)="changeType(false)">Calles</button>
+            } @else if(problem()){
+              <span>{{ problem() }}</span>
+              <button type="button" class="map-btn" (click)="retryGoogle()">Reintentar Google Maps</button>
+            }
+          </div><div #preview class="map-canvas" aria-label="Vista previa de Almería"></div>} }
         @else {
           <label class="route-label">Actividad
             <select [value]="selected()" (change)="choose($any($event.target).value)">
@@ -79,9 +89,19 @@ function loadLeaflet(): Promise<any> {
               }
             </select>
           </label>
+          <div class="map-toolbar" aria-live="polite">
+            @if(googleActive()){
+              <b>Google Maps</b>
+              <button type="button" class="map-btn" [attr.aria-pressed]="satellite()" (click)="changeType(true)">Satélite</button>
+              <button type="button" class="map-btn" [attr.aria-pressed]="!satellite()" (click)="changeType(false)">Calles</button>
+            } @else if(problem()){
+              <span>{{ problem() }}</span>
+              <button type="button" class="map-btn" (click)="retryGoogle()">Reintentar Google Maps</button>
+            }
+          </div>
           <div class="map-frame">
               <div #mapElement class="map-canvas" aria-label="Mapa interactivo con el trazado fijo y posiciones de los convoyes"></div>
-              @if(!mapReady()) {<span class="map-loading">Cargando cartografía…</span>}
+              @if(!mapReady()) {<span class="map-loading">{{problem() ? 'Cargando mapa alternativo…' : 'Cargando Google Maps…'}}</span>}
             </div>
           @if (selected()) {
             @if (loaded() && points().length < 2 && !editing()) {<p class="hint">Aún no hay un trazado publicado para esta actividad.</p>}
@@ -147,6 +167,8 @@ function loadLeaflet(): Promise<any> {
     .convoy-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
     .convoy-head .eyebrow{margin:0 0 .4rem}.convoy-head h3{font:italic 800 clamp(1.35rem,3vw,2.1rem)/1.1 var(--font-display)}
     .map-btn{border:1px solid var(--line-2);background:var(--panel-2);border-radius:8px;color:var(--text);padding:.55rem .8rem;font-weight:650;min-height:44px;cursor:pointer;text-align:center}
+    .map-toolbar .map-btn[aria-pressed="true"]{background:#2759d9;color:white;border-color:#759aff}
+    .map-toolbar b:first-child{margin-right:auto}
     .map-btn:disabled{opacity:.42;cursor:default}.primary{background:var(--accent);border-color:var(--accent-hi);color:white}.danger{background:#a52230;border-color:#e54851;color:white}.compact{min-height:36px;font-size:.8rem;padding:.3rem .6rem}
     .route-label{display:grid;gap:.35rem;color:var(--muted);font-size:.85rem}.route-label select{min-width:0;width:100%;border:1px solid var(--line-2);background:var(--bg-2);border-radius:8px;padding:.7rem;color:var(--text)}
     .map-frame{position:relative;isolation:isolate;border-radius:12px;overflow:hidden;border:1px solid var(--line-2);background:#d6d9db}
@@ -188,6 +210,15 @@ export class ConvoyMap implements OnDestroy {
   protected readonly activeDay=computed(()=>this.activities().some(r=>r.id===this.selected() && r.date===today()));
   protected readonly canShare=computed(()=>this.activeDay() && this.pass.signups().some(s=>s.id===this.selected() && s.leader && !!s.convoy));
   private readonly element=viewChild<ElementRef<HTMLDivElement>>('mapElement');
+  protected readonly previewEnabled=typeof location!=='undefined' && new URLSearchParams(location.search).get('vista')==='mapa';
+  private readonly preview=viewChild<ElementRef<HTMLDivElement>>('preview');
+  protected readonly satellite=signal(true);
+  protected readonly problem=signal('');
+  protected retryGoogle(){window.location.reload();}
+  protected changeType(satellite:boolean){
+    this.map?.map?.setMapTypeId(satellite?'hybrid':'roadmap');
+    this.satellite.set(satellite);
+  }
   private map:any;
   private L:any;
   private traceLayer:any;
@@ -211,14 +242,20 @@ export class ConvoyMap implements OnDestroy {
 
   constructor(){
     effect(onCleanup=>{
-      const el=this.element()?.nativeElement;
+      const preview=this.preview()?.nativeElement;
+      const el=this.element()?.nativeElement??preview;
       if(!el)return;
       let active=true, backup=false;
-      const fallback=()=>{
+      this.problem.set('');this.satellite.set(true);
+      const fallback=(error?:unknown)=>{
         if(!active||backup)return;
         backup=true;
+        this.googleActive.set(false);
+        const reason=error instanceof Error && error.message!=='Maps authentication'?'No se pudo cargar Google Maps.':'Google Maps rechazó la conexión.';
+        this.problem.set(reason+(preview?'':' Mapa alternativo · OpenStreetMap'));
         this.map?.remove();this.map=undefined;this.mapReady.set(false);
         el.replaceChildren();
+        if(preview)return;
         void loadLeaflet().then(L=>mount(L,false)).catch(()=>{if(active)this.message.set('No se pudo cargar el mapa. Vuelve a abrirlo.');});
       };
       const unsubscribe=watchAuth(fallback);
@@ -226,7 +263,8 @@ export class ConvoyMap implements OnDestroy {
       const mount=(L:any,google:boolean)=>{
         if(!active||(google&&backup))return;
         this.googleActive.set(google);
-        this.L=L;this.map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(STADIUM,11);
+        this.L=L;this.map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(STADIUM,14);
+        if(preview)return;
         if(!google)L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(this.map);
         this.traceLayer=L.layerGroup().addTo(this.map);
         this.liveLayer=L.layerGroup().addTo(this.map);
