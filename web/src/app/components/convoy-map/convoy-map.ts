@@ -8,6 +8,10 @@ interface Live { convoy: string; lat: number; lng: number; accuracy: number; upd
 
 const STADIUM: Point = [36.8400442, -2.4354344];
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ORTHO_URL = 'https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg';
+const LABEL_URL = 'https://tms-ign-base.idee.es/1.0.0/IGNBaseOrto/{z}/{x}/{-y}.png';
+const IGN_LINK = '<a href="https://www.ign.es/web/politica-datos" target="_blank" rel="noopener">CC BY 4.0 ign.es</a>';
+const CONVOY_COLORS = ['#ffb347','#59c4ff','#4ade80','#c39bff','#f87171','#facc15'];
 const ROUTER = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
 const MAX_POINTS = 10000;
 const MAX_ANCHORS = 50;
@@ -60,109 +64,123 @@ function loadLeaflet(): Promise<any> {
   selector:'app-convoy-map',
   changeDetection:ChangeDetectionStrategy.OnPush,
   template:`
-    <section class="convoy-shell" aria-label="Mapa de rutas y convoyes">
-      <div class="convoy-head">
-        <div><p class="eyebrow"><span class="dot"></span> NAVEGACIÓN · 峠</p><h3>Mapa Touge Spirit</h3></div>
-        <button type="button" class="map-btn primary" (click)="toggle()">{{ opened() ? 'Cerrar mapa' : 'Abrir mapa' }}</button>
-      </div>
-      @if (opened()) {
-        @if (pass.status() === 'loading') { <p class="notice">Conectando con el club…</p> }
-        @else if (pass.status() !== 'ready') { <p class="notice">No se ha podido conectar con las actividades.</p> }
-        @else if (!pass.userId()) { <p class="notice"><a href="#perfil">Inicia sesión</a> para acceder al mapa de tus actividades.</p> }
+    <section class="convoy-entry" aria-label="Mapa de rutas y convoyes">
+      <div class="entry-icon" aria-hidden="true">峠</div>
+      <div class="entry-info"><h3>Mapa Touge Spirit</h3><p>Recorridos y convoys en directo</p></div>
+      <button type="button" class="launch" (click)="toggle()">Abrir mapa <span aria-hidden="true">↗</span></button>
+    </section>
+    @if (opened()) {
+      <dialog #mapDialog class="map-dialog" aria-labelledby="map-title" (cancel)="dismiss($event)">
+        <header class="hud-header">
+          <button type="button" class="icon-btn back" aria-label="Cerrar mapa" (click)="toggle()">←</button>
+          <div class="hud-brand"><h2 id="map-title">TOUGE <i>SPIRIT</i></h2><p>Mapa de rutas</p></div>
+          @if (selected() && activeDay()) {<span class="live-state" [class.active]="live().length || sharing()"><i></i>{{ live().length }} en directo</span>}
+        </header>
+        @if (pass.status() === 'loading') {<div class="empty-state">Conectando con el club…</div>}
+        @else if (pass.status() !== 'ready') {<div class="empty-state">No se ha podido conectar con las actividades.</div>}
+        @else if (!pass.userId()) {<div class="empty-state"><a href="#perfil" (click)="toggle()">Inicia sesión</a> para acceder al mapa de tus actividades.</div>}
         @else {
-          <label class="route-label">Actividad
-            <select [value]="selected()" (change)="choose($any($event.target).value)">
-              <option value="">Selecciona una ruta</option>
-              @for (route of activities(); track route.id) {
-                <option [value]="route.id">{{ route.title }} · {{ route.date }}</option>
-              }
-            </select>
-          </label>
+          <div class="map-stage">
+            <div #mapElement class="map-canvas" aria-label="Mapa interactivo con el trazado fijo y posiciones de los convoyes"></div>
+            @if (!mapReady()) {<span class="map-loading">Cargando cartografía…</span>}
+            <div class="route-pick">
+              <label for="convoy-activity">Ruta oficial</label>
+              <select id="convoy-activity" [value]="selected()" (change)="choose($any($event.target).value)">
+                <option value="">{{ activities().length ? 'Selecciona una ruta' : 'No hay rutas disponibles' }}</option>
+                @for (route of activities(); track route.id) {<option [value]="route.id">{{ route.title }} · {{ route.date }}</option>}
+              </select>
+            </div>
+            <div class="map-tools" aria-label="Controles del mapa">
+              <button type="button" class="tool" [disabled]="!mapReady()" (click)="zoom(1)" aria-label="Acercar">+</button>
+              <button type="button" class="tool" [disabled]="!mapReady()" (click)="zoom(-1)" aria-label="Alejar">−</button>
+              <button type="button" class="tool layers" [disabled]="!mapReady()" (click)="switchMap()" [attr.aria-label]="mapMode()==='hybrid'?'Cambiar a mapa de carreteras':'Cambiar a vista aérea'">{{ mapMode()==='hybrid'?'Mapa':'Aéreo' }}</button>
+              <button type="button" class="tool" [disabled]="!mapReady()" [class.on]="localGps()" [attr.aria-pressed]="localGps()" (click)="toggleLocalGps()" aria-label="Seguir mi posición">⌖</button>
+            </div>
+            @if (mapNotice()) {<p class="map-alert" role="status">{{ mapNotice() }}</p>}
+            @if (editing()) {<span class="edit-indicator">Edición · toca el mapa</span>}
+          </div>
           @if (selected()) {
-            <div class="map-frame">
-              <div #mapElement class="map-canvas" aria-label="Mapa interactivo con el trazado fijo y posiciones de los convoyes"></div>
-              @if(!mapReady()) {<span class="map-loading">Cargando cartografía…</span>}
-            </div>
-            @if (loaded() && points().length < 2 && !editing()) {<p class="hint">Aún no hay un trazado publicado para esta actividad.</p>}
-            <div class="map-toolbar">
-              <span><b>{{ distance().toFixed(1) }}</b> km de trazado</span>
-              <span>{{ source() === 'manual' ? 'Dibujo manual' : source() === 'gpx' ? 'Track GPX' : 'Trazado calculado' }}</span>
-              <button type="button" class="map-btn" [disabled]="!mapReady()" (click)="fit()">Ver recorrido</button>
-              <button type="button" class="map-btn" [disabled]="!mapReady()" [attr.aria-pressed]="localGps()" (click)="toggleLocalGps()">{{ localGps() ? 'Dejar de seguirme' : 'Seguir mi posición' }}</button>
-              @if(points().length > 1) {<button type="button" class="map-btn" (click)="exportGpx()">Descargar GPX</button>}
-            </div>
-            @if (pass.isOrganizer()) {
-              @if (!editing()) {
-                <button type="button" class="map-btn primary" [disabled]="!loaded() || !mapReady()" (click)="edit()">Editar trazado</button>
-              } @else {
-                <div class="editor">
-                  <div class="map-toolbar">
-                    <button class="map-btn" type="button" (click)="addStadium()" [disabled]="anchors().length > 0">Salida del estadio</button>
-                    <button class="map-btn" type="button" (click)="undo()" [disabled]="!anchors().length">Deshacer punto</button>
-                    <button class="map-btn" type="button" (click)="clear()">Vaciar borrador</button>
-                    <label class="map-btn file">Importar GPX<input type="file" accept=".gpx,application/gpx+xml" (change)="importGpx($event)"></label>
-                  </div>
-                  <p class="hint">Toca la carretera en orden para colocar puntos. Arrastra o quita los puntos de paso si es necesario. El dibujo manual une puntos sin comprobar calzada; añade suficientes puntos o calcula por carretera.</p>
-                  <div class="point-list">
-                    @for (p of anchors(); track $index; let i = $index) {
-                      <div><span>{{ i+1 }} · {{ p[0].toFixed(5) }}, {{ p[1].toFixed(5) }}</span>
-                      <button type="button" class="map-btn compact" (click)="removePoint(i)" [attr.aria-label]="'Eliminar punto '+(i+1)">Quitar</button></div>
+            <div class="map-sheet">
+              <div class="sheet-summary">
+                <div class="route-stat"><strong>{{ distance().toFixed(1) }} <small>km</small></strong><span>{{ points().length>1 ? (source()==='manual'?'Dibujo manual':source()==='gpx'?'Track GPX':'Recorrido por carretera') : 'Sin trazado publicado' }}</span></div>
+                <button type="button" class="soft-btn" [disabled]="!mapReady() || points().length<2" (click)="fit()">Ver recorrido</button>
+                <button type="button" class="soft-btn disclosure" [attr.aria-expanded]="panelOpen() || editing()" (click)="togglePanel()" [disabled]="editing()" aria-label="Mostrar u ocultar detalles">{{panelOpen() || editing() ? 'Ocultar ⌄' : 'Detalles ⌃'}}</button>
+              </div>
+              @if (message()) {<p class="notice" role="status">{{ message() }}</p>}
+              @if (panelOpen() || editing()) {
+                <div class="sheet-scroll">
+                  @if (points().length>1) {<button type="button" class="soft-btn" (click)="exportGpx()">Descargar GPX</button>}
+                  @if (pass.isOrganizer()) {
+                    @if (!editing()) {<button type="button" class="action-btn" [disabled]="!loaded() || !mapReady()" (click)="edit()">Editar trazado</button>}
+                    @else {
+                      <div class="editor">
+                        <div class="section-title">Puntos de paso <span>{{ anchors().length }}</span></div>
+                        <div class="actions">
+                          <button class="soft-btn" type="button" (click)="addStadium()" [disabled]="anchors().length>0">Salida del estadio</button>
+                          <button class="soft-btn" type="button" (click)="undo()" [disabled]="!anchors().length">Deshacer</button>
+                          <button class="soft-btn" type="button" (click)="clear()">Vaciar</button>
+                          <label class="soft-btn file">Importar GPX<input type="file" accept=".gpx,application/gpx+xml" (change)="importGpx($event)"></label>
+                        </div>
+                        <p class="hint">Marca y arrastra los puntos en orden. El dibujo manual no comprueba la calzada.</p>
+                        @if (anchors().length) {<details class="point-list"><summary>Ver {{ anchors().length }} puntos</summary>
+                          @for (p of anchors(); track $index; let i = $index) {<div><span>{{ i+1 }} · {{ p[0].toFixed(5) }}, {{ p[1].toFixed(5) }}</span><button type="button" class="soft-btn compact" (click)="removePoint(i)" [attr.aria-label]="'Eliminar punto '+(i+1)">Quitar</button></div>}
+                        </details>}
+                        <button type="button" class="soft-btn" [disabled]="anchors().length<2 || busy()" (click)="calculate()">{{busy()?'Calculando…':'Calcular por carretera'}}</button>
+                        <p class="hint">El cálculo excluye autopistas cuando el servicio lo admite. Envía los puntos de planificación a OSRM, nunca el GPS en directo. Comprueba los accesos antes de publicar.</p>
+                        <label class="verify"><input type="checkbox" [checked]="reviewed()" (change)="reviewed.set($any($event.target).checked)"> He revisado el trazado y es apto para los convoyes.</label>
+                        <div class="actions"><button class="action-btn" type="button" [disabled]="points().length<2 || !reviewed() || busy()" (click)="publish()">Publicar recorrido fijo</button><button class="soft-btn" type="button" (click)="cancelEdit()">Cancelar</button></div>
+                      </div>
                     }
+                  }
+                  <div class="live-panel">
+                    <div class="section-title">Convoys en directo <span>{{ live().length }}</span></div>
+                    @if (live().length) {<div class="live-list">@for (c of live(); track c.convoy) {
+                      <button class="convoy-chip" type="button" (click)="focusConvoy(c)"><span class="convoy-number" [style.background]="convoyColor(c.convoy)">{{c.convoy}}</span><span>Convoy {{c.convoy}} <small>hace {{age(c.updated_at)}} s</small></span><span aria-hidden="true">›</span></button>
+                    }</div>} @else {<p class="hint">{{activeDay()?'Ningún convoy comparte su posición ahora.':'Disponible el día de la ruta.'}}</p>}
+                    @if (canShare()) {
+                      @if (sharing()) {<button class="action-btn danger" type="button" (click)="stopSharing()">Dejar de compartir GPS</button>}
+                      @else {<button class="action-btn" type="button" [disabled]="stopping()" (click)="startSharing()">Compartir GPS de mi convoy</button>}
+                    }
+                    <details class="privacy"><summary>GPS y seguridad</summary><p>Las ubicaciones se comparten voluntariamente con inscritos y organizadores durante la actividad; se actualizan aproximadamente cada segundo y no se conserva historial. El navegador puede suspender el envío al bloquear el móvil. Consulta el mapa como copiloto o con el coche estacionado. Si hay un corte, respeta la señalización.</p></details>
                   </div>
-                  <button type="button" class="map-btn" [disabled]="anchors().length < 2 || busy()" (click)="calculate()">{{ busy() ? 'Calculando…' : 'Calcular por carretera' }}</button>
-                  <p class="hint">El cálculo excluye autopistas cuando el servicio lo admite. Envía únicamente los puntos de planificación al proveedor OSRM; nunca las posiciones en directo. Comprueba señalización, firme y accesos antes de publicar.</p>
-                  <label class="verify"><input type="checkbox" [checked]="reviewed()" (change)="reviewed.set($any($event.target).checked)"> He revisado el trazado en el mapa y es apto para los convoyes.</label>
-                  <div class="map-toolbar"><button class="map-btn primary" type="button" [disabled]="points().length<2 || !reviewed() || busy()" (click)="publish()">Publicar recorrido fijo</button>
-                    <button class="map-btn" type="button" (click)="cancelEdit()">Cancelar edición</button>
-                  </div>
+                  <a class="issue" [href]="mapMode()==='hybrid'?'https://www.ign.es/':'https://www.openstreetmap.org/fixthemap'" target="_blank" rel="noopener">Fuente cartográfica</a>
                 </div>
               }
-            }
-            <div class="live-panel">
-              <div><h4>Convoys en directo</h4><p class="hint">Solo los inscritos y organizadores pueden ver las posiciones durante el día de la actividad. Se actualizan aproximadamente cada segundo mientras el navegador y la conexión lo permitan.</p></div>
-              @if (canShare()) {
-                @if (sharing()) {<button class="map-btn danger" type="button" (click)="stopSharing()">Dejar de compartir GPS</button>}
-                @else {<button class="map-btn primary" type="button" [disabled]="stopping()" (click)="startSharing()">Compartir GPS de mi convoy</button>}
-                <p class="hint">Voluntario: activa el GPS antes de salir. No se guarda un historial de desplazamientos. El navegador puede suspender el envío al bloquear el móvil.</p>
-              }
-              @if (live().length) {
-                <div class="live-list">@for (c of live(); track c.convoy) {
-                  <button class="map-btn convoy-chip" type="button" (click)="focusConvoy(c)"><span class="live-dot"></span> Convoy {{ c.convoy }} <small>· hace {{ age(c.updated_at) }} s</small></button>
-                }</div>
-              } @else {<p class="hint">{{ activeDay() ? 'No hay convoyes compartiendo una ubicación reciente.' : 'La ubicación se habilita el día de la ruta.' }}</p>}
-              <p class="hint">Consulta el mapa únicamente como copiloto o con el coche estacionado. Si hay un corte, no sigas el trazado a ciegas.</p>
             </div>
-            @if (message()) {<p class="notice" role="status">{{ message() }}</p>}
-            <a class="issue" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Informar de un error en la cartografía</a>
-          }
+          } @else {<div class="no-route">Selecciona una actividad para ver su recorrido y convoys.</div>}
         }
-      }
-    </section>
+      </dialog>
+    }
   `,
   styles:[`
     :host{display:block;margin-top:1.6rem}
-    .convoy-shell{border:1px solid var(--line-2);background:var(--panel);border-radius:16px;padding:clamp(.85rem,2.5vw,1.5rem);display:grid;gap:1rem}
-    .convoy-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
-    .convoy-head .eyebrow{margin:0 0 .4rem}.convoy-head h3{font:italic 800 clamp(1.35rem,3vw,2.1rem)/1.1 var(--font-display)}
-    .map-btn{border:1px solid var(--line-2);background:var(--panel-2);border-radius:8px;color:var(--text);padding:.55rem .8rem;font-weight:650;min-height:44px;cursor:pointer;text-align:center}
-    .map-btn:disabled{opacity:.42;cursor:default}.primary{background:var(--accent);border-color:var(--accent-hi);color:white}.danger{background:#a52230;border-color:#e54851;color:white}.compact{min-height:36px;font-size:.8rem;padding:.3rem .6rem}
-    .route-label{display:grid;gap:.35rem;color:var(--muted);font-size:.85rem}.route-label select{min-width:0;width:100%;border:1px solid var(--line-2);background:var(--bg-2);border-radius:8px;padding:.7rem;color:var(--text)}
-    .map-frame{position:relative;isolation:isolate;border-radius:12px;overflow:hidden;border:1px solid var(--line-2);background:#d6d9db}
-    .map-canvas{height:clamp(340px,56vh,590px);width:100%;color:#161920;z-index:0}
-    .map-loading{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#242832}
-    .map-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;font-size:.85rem;color:var(--muted)}.map-toolbar b{font-size:1.1rem;color:var(--text)}
-    .editor,.live-panel{display:grid;gap:.75rem;padding:1rem;background:var(--bg-2);border-radius:12px;border:1px solid var(--line);min-width:0}
-    .notice{background:#7398ff12;border-left:3px solid var(--accent-hi);padding:.7rem .85rem;margin:0;overflow-wrap:anywhere}.notice a,.issue{color:var(--accent-hi);text-decoration:underline}
-    .hint,.issue{font-size:.82rem;color:var(--muted);margin:0}.verify{display:flex;gap:.55rem;align-items:flex-start;font-size:.9rem}.verify input{margin-top:.25rem;accent-color:var(--accent)}
-    .file{position:relative;overflow:hidden;cursor:pointer}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-    .point-list{display:grid;gap:.3rem;max-height:180px;overflow:auto}.point-list:empty{display:none}.point-list div{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font:600 .8rem var(--font-tech)}
-    .live-list{display:flex;gap:.5rem;flex-wrap:wrap}.convoy-chip{display:flex;gap:.45rem;align-items:center}.live-dot{height:9px;width:9px;background:var(--green);border-radius:50%}
-    @media(max-width:600px){.convoy-shell{padding:.75rem}.map-canvas{height:420px}.editor,.live-panel{padding:.7rem}.map-toolbar{gap:.4rem}}
+    .convoy-entry{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid #39313c;border-radius:16px;background:linear-gradient(115deg,#231923,#111118);color:#fff}
+    .entry-icon{flex:0 0 46px;display:grid;place-items:center;height:46px;color:#ff4d92;background:#ff44891a;border:1px solid #ff448943;border-radius:12px;font-size:26px;font-weight:800}
+    .entry-info{flex:1;min-width:0}.entry-info h3{margin:0;font:italic 800 clamp(1.05rem,3vw,1.5rem)/1.15 var(--font-display,system-ui)}.entry-info p{margin:4px 0 0;color:#a8a0ad;font-size:.78rem}
+    .launch,.action-btn{border:0;background:#ff398c;color:#180915;border-radius:9px;padding:12px 14px;min-height:44px;font-weight:800;cursor:pointer}.launch{white-space:nowrap}.launch span{margin-left:4px}
+    .map-dialog{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;border:0;background:#101016;color:#f8f6fb;overflow:hidden;font-family:var(--font-body,system-ui);color-scheme:dark;overscroll-behavior:contain}
+    .map-dialog[open]{display:flex;flex-direction:column}.map-dialog::backdrop{background:#0b0b0f}
+    .hud-header{flex:none;display:flex;gap:11px;align-items:center;padding:11px max(14px,env(safe-area-inset-right)) 11px max(14px,env(safe-area-inset-left));padding-top:max(11px,env(safe-area-inset-top));border-bottom:1px solid #302632;background:#141219;z-index:2;min-height:64px;box-sizing:border-box}
+    .hud-brand{flex:1;min-width:0}.hud-brand h2{margin:0;font:italic 900 clamp(1.1rem,3vw,1.55rem)/1 var(--font-display,system-ui);letter-spacing:-.04em;color:#fff;white-space:nowrap}.hud-brand h2 i{color:#ff398c}.hud-brand p{margin:5px 0 0;color:#a9a0af;font:600 10px/1.1 system-ui;letter-spacing:.08em;text-transform:uppercase}
+    .icon-btn,.tool,.soft-btn,.convoy-chip{border:1px solid #403a44;background:#201c25;color:#f6f1f8;font:650 .83rem/1.2 system-ui;cursor:pointer;min-height:44px;border-radius:9px;padding:9px 12px}.icon-btn{width:44px;padding:0;display:grid;place-items:center;font-size:22px;flex-shrink:0}.map-dialog button:disabled{opacity:.42;cursor:default}
+    .live-state{display:flex;align-items:center;gap:5px;color:#b5aebc;font:650 11px system-ui;white-space:nowrap}.live-state i{width:7px;height:7px;border-radius:50%;background:#7a7182}.live-state.active i{background:#4ade80;box-shadow:0 0 10px #4ade8088}
+    .map-stage{position:relative;flex:1 1 0;min-height:130px;isolation:isolate;overflow:hidden;background:#222521}.map-canvas{position:absolute;inset:0;background:#1a2225;z-index:0;color:#19181e}.map-loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff;pointer-events:none;background:#19191c99;font-size:.9rem}
+    .route-pick{position:absolute;z-index:500;top:12px;left:12px;right:72px;width:auto;max-width:420px;display:grid;gap:5px;padding:9px 11px;border:1px solid #fff2;background:#18141aee;box-shadow:0 6px 20px #0005;border-radius:12px;color:#fff}.route-pick label{font-size:10px;font-weight:700;color:#c6a9ba;letter-spacing:.06em;text-transform:uppercase}.route-pick select{box-sizing:border-box;width:100%;min-width:0;height:36px;border:0;border-bottom:1px solid #4d3e4a;background:#18141a;color:#fff;font:700 14px system-ui;padding:0 3px}
+    .map-tools{position:absolute;top:12px;right:12px;z-index:500;display:grid;gap:7px}.tool{width:46px;height:46px;padding:0;background:#18141aee;border-color:#fff3;box-shadow:0 4px 14px #0005;font-size:25px;display:grid;place-items:center}.tool.layers{font-size:11px}.tool.on{background:#ff398c;color:#180915}.edit-indicator,.map-alert{position:absolute;z-index:500;left:12px;right:70px;bottom:25px;max-width:420px;max-height:70px;overflow:auto;background:#18141aee;color:#fff;border:1px solid #ff398c88;padding:9px 12px;border-radius:8px;font-size:.77rem;pointer-events:none}.edit-indicator{bottom:25px;width:max-content;right:auto;max-width:calc(100% - 85px);font-weight:750}.map-alert{bottom:58px;margin:0}
+    .map-sheet{position:relative;z-index:1;flex:0 0 auto;min-height:0;max-height:44dvh;display:flex;flex-direction:column;background:#141219;border-top:1px solid #403041;box-shadow:0 -8px 24px #0007;padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}.sheet-summary{display:flex;gap:9px;align-items:center;padding:10px 14px;flex:none}.route-stat{flex:1;min-width:0;display:grid;gap:3px}.route-stat strong{font:800 25px/1 system-ui;letter-spacing:-.05em;color:#fff}.route-stat strong small{font-size:13px;font-weight:600;letter-spacing:0;color:#ff69ab}.route-stat>span{font-size:11px;color:#a8a0ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.disclosure{font-size:11px;white-space:nowrap}.sheet-scroll{overflow:auto;min-height:0;padding:3px 14px 14px;display:grid;gap:10px;overscroll-behavior:contain;scrollbar-width:thin}.sheet-scroll>.action-btn,.sheet-scroll>.soft-btn{width:100%;box-sizing:border-box}.editor,.live-panel{display:grid;gap:9px;border-top:1px solid #403341;padding:12px 0 2px;min-width:0}.section-title{font:750 13px system-ui;display:flex;align-items:center;justify-content:space-between;color:#f2eaf2}.section-title span{color:#ff67a6;font-variant-numeric:tabular-nums}.actions{display:flex;flex-wrap:wrap;gap:7px}.hint,.issue,.privacy{font-size:11px;line-height:1.5;color:#afa7b5;margin:0}.privacy p{margin:6px 0}.privacy summary,.point-list summary{cursor:pointer;color:#d4cbd7}.verify{display:flex;gap:8px;font-size:12px;align-items:flex-start;color:#dfd7e1}.verify input{margin-top:3px;accent-color:#ff398c}.notice{margin:0 14px 7px;font-size:11px;line-height:1.4;color:#e4b7ce;border-left:2px solid #ff398c;padding-left:9px;max-height:42px;overflow:auto;flex:none}.file{position:relative;display:grid;place-items:center;box-sizing:border-box;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.point-list{font-size:12px;max-height:160px;overflow:auto}.point-list>div{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 0}.compact{min-height:34px;padding:6px 8px;font-size:11px}.danger{background:#b91c45;color:#fff}.live-list{display:grid;gap:6px}.convoy-chip{display:flex;gap:9px;align-items:center;text-align:left;width:100%}.convoy-chip>span:nth-child(2){flex:1;display:grid;gap:3px}.convoy-chip small{color:#b4aab9;font-size:10px}.convoy-number{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#101016;font-weight:850;font-size:16px}.empty-state,.no-route{padding:18px;color:#c6becb;font-size:13px}.no-route{border-top:1px solid #403041}.empty-state a,.issue{color:#ff8bbc}
+    :host ::ng-deep .map-canvas .leaflet-control-attribution{font:10px system-ui;background:#17141de8;color:#eee;max-width:calc(100vw - 5px);white-space:normal;text-align:right}:host ::ng-deep .map-canvas .leaflet-control-attribution a{color:#f1d8e6}:host ::ng-deep .map-canvas .leaflet-tooltip{background:#18141aed;color:#fff;border:1px solid #ffffff44;box-shadow:0 2px 6px #0007;font-weight:750}:host ::ng-deep .map-canvas .leaflet-tooltip-top:before{border-top-color:#18141a}
+    @media(min-width:850px){.map-sheet{position:absolute;left:18px;bottom:26px;width:365px;max-height:calc(100% - 175px);border:1px solid #ffffff22;border-radius:15px;overflow:hidden;background:#17141bed}.map-stage{min-height:0}.sheet-scroll{max-height:52dvh}.map-alert{left:auto;right:74px}.edit-indicator{left:auto;right:72px}}
+    @media(max-height:500px) and (max-width:849px){.hud-header{min-height:47px;padding-top:5px;padding-bottom:5px}.map-sheet{max-height:43dvh}.map-stage{min-height:90px}.tool{width:37px;height:37px;min-height:37px}.map-tools{gap:4px}.route-pick{right:60px}.hud-brand p{display:none}}
+    @media(max-width:390px){.convoy-entry{gap:9px;padding:12px}.entry-icon{display:none}.launch{font-size:12px;padding:10px}.hud-header{gap:8px}.live-state{font-size:10px}.sheet-summary{padding:8px 10px}.sheet-scroll{padding:3px 10px 10px}.route-stat strong{font-size:22px}}
   `]
 })
 export class ConvoyMap implements OnDestroy {
   protected readonly pass=inject(PassService);
   protected readonly opened=signal(false);
+  protected readonly panelOpen=signal(true);
+  protected readonly mapMode=signal<'hybrid'|'street'>('hybrid');
+  protected readonly mapNotice=signal('');
+  private readonly dialog=viewChild<ElementRef<HTMLDialogElement>>('mapDialog');
   protected readonly selected=signal('');
   protected readonly loaded=signal(false);
   protected readonly editing=signal(false);
@@ -188,6 +206,8 @@ export class ConvoyMap implements OnDestroy {
   private map:any;
   private L:any;
   private traceLayer:any;
+  private baseLayer:any;
+  private baseGeneration=0;
   private liveLayer:any;
   private ownLayer:any;
   private localWatch?:number;
@@ -208,14 +228,22 @@ export class ConvoyMap implements OnDestroy {
 
   constructor(){
     effect(onCleanup=>{
+      const dialog=this.dialog()?.nativeElement;
+      if(!dialog)return;
+      if(!dialog.open)dialog.showModal();
+      onCleanup(()=>{if(dialog.open)dialog.close();});
+    });
+    effect(onCleanup=>{
       const el=this.element()?.nativeElement;
       if(!el)return;
       let active=true;
-      onCleanup(()=>{active=false;this.map?.remove();this.map=undefined;this.traceLayer=undefined;this.liveLayer=undefined;this.ownLayer=undefined;this.mapReady.set(false);});
+      let observer:ResizeObserver|undefined;
+      onCleanup(()=>{active=false;this.baseGeneration++;observer?.disconnect();this.map?.remove();this.map=undefined;this.baseLayer=undefined;this.traceLayer=undefined;this.liveLayer=undefined;this.ownLayer=undefined;this.mapReady.set(false);});
       void loadLeaflet().then(L=>{
         if(!active)return;
-        this.L=L;this.map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(STADIUM,11);
-        L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(this.map);
+        this.L=L;this.map=L.map(el,{scrollWheelZoom:true,zoomControl:false,attributionControl:true,maxZoom:19}).setView(STADIUM,12);
+        this.setBasemap(this.mapMode());
+        if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(()=>this.map?.invalidateSize({pan:false}));observer.observe(el);}
         this.traceLayer=L.layerGroup().addTo(this.map);
         this.liveLayer=L.layerGroup().addTo(this.map);
         this.ownLayer=L.layerGroup().addTo(this.map);
@@ -237,25 +265,49 @@ export class ConvoyMap implements OnDestroy {
 
   protected toggle(){
     if(this.opened()){this.stopLocalGps();void this.stopSharing();this.stopPolling();this.routeRequest?.abort();this.generation++;this.selected.set('');this.resetPlan();this.opened.set(false);}
-    else {this.opened.set(true);this.message.set('');void this.pass.start();void this.pass.refreshSignups();}
+    else {this.opened.set(true);this.panelOpen.set(true);this.message.set('');this.mapNotice.set('');void this.pass.start();void this.pass.refreshSignups();}
+  }
+  protected dismiss(event:Event){event.preventDefault();this.toggle();}
+  protected togglePanel(){if(!this.editing())this.panelOpen.update(v=>!v);}
+  protected zoom(delta:number){if(this.map)this.map.setZoom(this.map.getZoom()+delta);}
+  protected switchMap(){this.mapNotice.set('');this.setBasemap(this.mapMode()==='hybrid'?'street':'hybrid');}
+  protected convoyColor(c:string){return CONVOY_COLORS[(Math.max(1,Number(c))-1)%CONVOY_COLORS.length];}
+  private setBasemap(mode:'hybrid'|'street'){
+    this.mapMode.set(mode);
+    if(!this.map||!this.L)return;
+    const generation=++this.baseGeneration;
+    if(this.baseLayer)this.map.removeLayer(this.baseLayer);
+    if(mode==='street'){
+      this.baseLayer=this.L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(this.map);
+      return;
+    }
+    const aerial=this.L.tileLayer(ORTHO_URL,{maxZoom:19,maxNativeZoom:19,attribution:'PNOA MA · '+IGN_LINK});
+    const labels=this.L.tileLayer(LABEL_URL,{maxZoom:19,maxNativeZoom:19,attribution:'IGNBaseOrto · '+IGN_LINK});
+    let loaded=false, errors=0;
+    aerial.on('tileload',()=>{loaded=true;});
+    aerial.on('tileerror',()=>{
+      if(generation!==this.baseGeneration||!this.map||loaded||++errors<3)return;
+      this.mapNotice.set('Fotografía aérea no disponible. Se muestra el mapa de carreteras.');this.setBasemap('street');
+    });
+    this.baseLayer=this.L.layerGroup([aerial,labels]);this.baseLayer.addTo(this.map);
   }
   private resetPlan(){this.saved=null;this.points.set([]);this.anchors.set([]);this.source.set('manual');this.editing.set(false);this.reviewed.set(false);this.loaded.set(false);this.busy.set(false);}
   protected async choose(id:string){
     const g=++this.generation;this.stopLocalGps();
     await this.stopSharing(false);if(g!==this.generation)return;
     this.stopPolling();this.routeRequest?.abort();
-    this.selected.set(id); this.planPollAt=0; this.resetPlan();this.live.set([]);this.message.set('');
+    this.selected.set(id); this.panelOpen.set(true); this.planPollAt=0; this.resetPlan();this.live.set([]);this.message.set('');
     if(!id)return;
     const r=await this.pass.call<{plan:Plan|null}>('ts_map_get',{p_route:id});
     if(g!==this.generation)return;
     if(!r.ok){this.message.set('Mapa aún no disponible: '+r.error);return;}
-    this.saved=valid(r.plan)?r.plan:null;this.restore();this.loaded.set(true);
+    this.saved=valid(r.plan)?r.plan:null;this.restore();this.loaded.set(true);this.panelOpen.set(!this.saved&&this.pass.isOrganizer());
     this.fit();this.timer=setInterval(()=>{void this.poll();void this.refreshPlan();},LIVE_INTERVAL_MS);void this.poll();
   }
   private restore(){
     this.points.set(this.saved?.points??[]);this.anchors.set(this.saved?.anchors??[]);this.source.set(this.saved?.source??'manual');this.reviewed.set(false);
   }
-  protected edit(){if(this.pass.isOrganizer()&&this.loaded()){this.editing.set(true);this.reviewed.set(false);}}
+  protected edit(){if(this.pass.isOrganizer()&&this.loaded()){this.panelOpen.set(true);this.editing.set(true);this.reviewed.set(false);}}
   protected cancelEdit(){this.routeRequest?.abort();this.busy.set(false);this.editing.set(false);this.restore();this.fit();}
   private changeAnchors(a:Point[]){
     this.routeRequest?.abort();this.busy.set(false);this.anchors.set(a);this.points.set(a);this.source.set('manual');this.reviewed.set(false);
@@ -264,24 +316,24 @@ export class ConvoyMap implements OnDestroy {
   protected undo(){this.changeAnchors(this.anchors().slice(0,-1));}
   protected clear(){this.changeAnchors([]);}
   protected removePoint(i:number){this.changeAnchors(this.anchors().filter((_,j)=>i!==j));}
-  protected fit(){this.stopLocalGps();if(this.map&&this.points().length>1)this.map.fitBounds(this.points(),{padding:[25,25],maxZoom:15});}
+  protected fit(){this.stopLocalGps();if(this.map&&this.points().length>1){const desktop=this.map.getSize().x>=850;const tall=this.map.getSize().y>260;this.map.fitBounds(this.points(),{paddingTopLeft:[desktop?400:20,tall?100:24],paddingBottomRight:[65,28],maxZoom:16});}}
   private renderTrace(){
     if(!this.map||!this.traceLayer)return;
     this.traceLayer.clearLayers();
-    if(this.points().length>1){this.L.polyline(this.points(),{weight:8,color:'#101820',opacity:.8,interactive:false}).addTo(this.traceLayer);
-      this.L.polyline(this.points(),{weight:5,color:'#315df5',opacity:.95,interactive:false,dashArray:this.source()==='manual'?'9 5':undefined}).addTo(this.traceLayer);}
+    if(this.points().length>1){this.L.polyline(this.points(),{weight:11,color:'#24101e',opacity:.88,interactive:false}).addTo(this.traceLayer);
+      this.L.polyline(this.points(),{weight:6,color:'#ff398c',opacity:1,interactive:false,dashArray:this.source()==='manual'?'9 5':undefined}).addTo(this.traceLayer);}
     const editable=this.editing(), anchors=this.anchors();
     const markers=editable?anchors:this.points().length?[this.points()[0],this.points()[this.points().length-1]]:[];
     markers.forEach((p,i)=>{
       if(editable){
         const icon=this.L.divIcon({className:'ts-anchor',iconSize:[30,30],iconAnchor:[15,15],
-          html:'<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid white;color:white;background:#2a5ce6;font-weight:800;box-shadow:0 2px 6px #0005">'+(i+1)+'</span>'});
+          html:'<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid white;color:white;background:#ff398c;font-weight:800;box-shadow:0 2px 6px #0005">'+(i+1)+'</span>'});
         const m=this.L.marker(p,{icon,draggable:true,bubblingMouseEvents:false,keyboard:true,title:'Punto '+(i+1)}).addTo(this.traceLayer);
         m.on('dragend',()=>{
           const x=m.getLatLng();const next=[...this.anchors()];next[i]=[+x.lat.toFixed(6),+x.lng.toFixed(6)];this.changeAnchors(next);
         });
       }else{
-        this.L.circleMarker(p,{radius:8,color:'#fff',weight:2,fillColor:i===0?'#23964c':'#2a5ce6',fillOpacity:1,bubblingMouseEvents:false})
+        this.L.circleMarker(p,{radius:8,color:'#fff',weight:2,fillColor:i===0?'#4ade80':'#ff398c',fillOpacity:1,bubblingMouseEvents:false})
           .addTo(this.traceLayer).bindTooltip(i===0?'Salida':'Final',{direction:'top'});
       }
     });
@@ -367,9 +419,9 @@ export class ConvoyMap implements OnDestroy {
     if(!this.liveLayer)return;
     this.liveLayer.clearLayers();
     for(const c of this.live()){
-      const color=['#ef4444','#0ea5e9','#16a34a','#a855f7','#f59e0b','#ec4899'][Number(c.convoy)%6];
-      this.L.circleMarker([c.lat,c.lng],{radius:11,color:'#fff',weight:3,fillColor:color,fillOpacity:1})
-        .bindTooltip('Convoy '+c.convoy,{permanent:true,direction:'top',offset:[0,-8]}).addTo(this.liveLayer);
+      const color=this.convoyColor(c.convoy);
+      const icon=this.L.divIcon({className:'ts-convoy-marker',iconSize:[38,38],iconAnchor:[19,19],html:'<span style="display:grid;place-items:center;width:34px;height:34px;box-sizing:border-box;border:3px solid #fff;border-radius:11px;background:'+color+';color:#141019;font:900 16px system-ui;box-shadow:0 0 0 4px #18121bcc,0 2px 10px #0009">'+c.convoy+'</span>'});
+      this.L.marker([c.lat,c.lng],{icon,title:'Convoy '+c.convoy}).bindTooltip('Convoy '+c.convoy,{permanent:true,direction:'top',offset:[0,-18]}).addTo(this.liveLayer);
     }
   }
   protected toggleLocalGps(){
