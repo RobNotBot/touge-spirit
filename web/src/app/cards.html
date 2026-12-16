@@ -52,13 +52,51 @@
   } @else {
   @if(sourceNote()){<p role="status">{{sourceNote()}}</p>}
   @if(soundError()){<p role="alert">No se pudo reproducir el audio. Comprueba los permisos del navegador y vuelve a intentarlo.</p>}
-  @if(mode()!=='game'){ @if(current(); as c){
+  @if(mode()!=='game'){
+    @if(mode()==='end'){
+      <h3 role="status">{{wins>losses?'Victoria':wins===losses?'Empate':'Derrota'}} · {{wins}} — {{losses}}</h3>
+      <p>{{recap}}</p>
+      @if(gains().length){<ul aria-live="polite">@for(line of gains();track $index){<li>{{line}}</li>}</ul>}
+      @if(prize&&!failed()&&!syncing()){<p>Nueva carta · {{prize.name}} · {{prize.rarity}}</p>}
+    }
+    <div class="launch">
+      <small>5 contra 5 · 20 de vida · 27 cartas</small>
+      <h3>Duelo de escuderías</h3>
+      <p>Despliega coches, reserva combustible y decide cuándo atacar o bloquear. Deja al rival sin vida para ganar una carta.</p>
+      @if(syncing()){<p role="status">Sincronizando tu garaje…</p>}
+      @if(failed()){<p role="alert">No se pudo sincronizar.</p><button (click)="sync()">Reintentar</button>}
+      <button class="primary" [disabled]="syncing()||failed()||all.length < 12||collection().length < 7" (click)="launch()">Jugar en mesa →</button>
+      <button [disabled]="syncing()||failed()||all.length < 12||collection().length < 7" (click)="start();focusGame()">Sprint · 5 tramos</button>
+      @if(all.length < 12||collection().length < 7){<p>Se necesitan 12 coches en el garaje y 7 en tu colección.</p>}
+      <details>
+        <summary>Elegir mi escudería · {{lineup().length}}/7</summary>
+        <p>Los cinco primeros forman el equipo de mesa. Los siete participan en Sprint. Completa los huecos con cartas al azar.</p>
+        @for(id of lineup();track id;let i=$index){
+          <button (click)="unpin(id)">{{i+1}} · {{nameOf(id)}} ×</button>
+        }
+        <label>Maniobras del mazo
+          <select [value]="plan" (change)="plan=+$any($event.target).value">
+            @for(strategy of plans;track strategy.name;let i=$index){<option [value]="i">{{strategy.name}}</option>}
+          </select>
+        </label>
+        <p>{{plans[plan].info}}</p>
+        <label>Añadir coche
+          <select #roster [disabled]="lineup().length>=7" (change)="pin(roster.value);roster.value=''">
+            <option value="">Elige una carta</option>
+            @for(c of collection();track c.id){@if(!lineup().includes(c.id)){
+              <option [value]="c.id">{{c.name}} · {{profile(c)}} · {{c.owner}}</option>
+            }}
+          </select>
+        </label>
+      </details>
+    </div>
+    @if(current(); as c){
   <div class="workshop" [style.--ink]="c.color">
     <div>
       <img [src]="c.image" [alt]="c.name" />
       <small>{{c.rarity}} · {{isMine(c)?'Tu coche':c.owner}}</small>
       <h3>{{c.name}}</h3>
-      <p>{{c.cv||'—'}} CV · {{c.year||'—'}}</p>
+      <p>{{c.cv||'—'}} CV · {{c.year||'—'}}</p><p>Mesa · {{profile(c)}}</p>
       <div class="audio">
         <small>{{c.recording?'Grabación de referencia · '+c.recording.name:'Simulación · '+c.engine.label}}</small>
         <div>
@@ -111,7 +149,7 @@
         </select>
       </label>
       <button (click)="toggle(c)" [disabled]="lineup().length===7&&!lineup().includes(c.id)">{{lineup().includes(c.id)?'Quitar del mazo':'Añadir al mazo'}}</button>
-      <p>Elige hasta siete coches en orden. Si faltan, abrirás con el seleccionado y se completará la mano automáticamente.</p>
+      <p>Elige hasta siete coches en orden. El seleccionado completa el primer hueco disponible.</p>
       @for(row of
       [{label:'Aceleración',v:c.acc,bonus:c.kit.acc},{label:'Velocidad',v:c.speed,bonus:c.kit.speed},{label:'Agarre',v:c.grip,bonus:c.kit.grip}];track
       row.label){
@@ -124,7 +162,7 @@
         max="100"
       ></progress>
       }
-      <p>Valores de juego según potencia y año. Cada coche que uses gana 1 XP al terminar las cinco rondas, incluso si pierdes.</p>
+      <p>Valores de juego según potencia y año. Tu quinteto de mesa gana 1 XP por coche al terminar el duelo. En Sprint solo puntúan los cinco que juegues.</p>
     </div>
     <div class="bench">
       <div class="bar"><strong>Progreso de {{c.name}}</strong><b>{{c.xp}} / 15 XP</b></div>
@@ -155,7 +193,7 @@
   <p role="status">
     No se puede guardar en este navegador. El progreso durará esta sesión.
   </p>
-  } @if(mode()==='game'){ @let rival=opponents[round];
+  } @if(board;as duel){<app-circuit [match]="duel" (finish)="settle()" (leave)="quit()" />} @else { @if(mode()==='game'){ @let rival=opponents[round];
   <div class="bar track"><span class="back">峠</span><strong>Tramo {{round+1}}/5 · Tú {{wins}} — {{losses}} Rival</strong><span class="die" [attr.aria-label]="'Dado '+die">{{'⚀⚁⚂⚃⚄⚅'[die-1]}}</span></div>
   <div class="rival">
     <img [src]="rival.image" alt="" />
@@ -190,32 +228,7 @@
     Ediciones de colección · Común, rara, épica y legendaria. La rareza no
     modifica las cifras del coche.
   </p>
-  } @else { @if(mode()==='end'){
-  <h3 role="status">
-    {{wins>losses?'Victoria':wins===losses?'Empate':'Derrota'}} · {{wins}} —
-    {{losses}}
-  </h3>
-  @if(gains().length){<p>+1 XP por coche hasta nivel 15 · Saldo {{w.coins}} TougeCoins</p><ul aria-live="polite">@for(line of gains();track $index){<li>{{line}}</li>}</ul>}
-  @if(prize && !failed() && !syncing()){
-  <p>¡Nueva carta! {{prize.name}} · {{prize.rarity}}</p>
-  } }
-  <p>
-    Termina por delante tras cinco tramos para conseguir otra carta. Cada tramo compara aceleración, velocidad o agarre. Combina coches del mismo origen para sumar 4 puntos. Cada táctica especial se usa una vez por duelo.
-  </p>
-  @if(syncing()){<p role="status">Sincronizando tu garaje…</p>}
-  @if(failed()){<p role="alert">No se pudo sincronizar. Reintenta antes de jugar.</p><button (click)="sync()">Reintentar</button>}
-  <button
-    class="primary"
-    [disabled]="syncing() || failed() || all.length<12 || collection().length<7"
-    (click)="start()"
-  >
-    {{mode()==='end'?'Jugar otra vez':'Empezar duelo'}} →
-  </button>
-  @if(all.length<12 || collection().length<7){
-  <p>Se necesitan al menos 12 coches y 7 cartas disponibles.</p>
-  } @if(collection().length===all.length){
-  <p>¡Colección completa!</p>
-  } } @if(!result){
+   } @if(!result){
   @if(mode()==='game'){<p>Tu mano · {{hand.length}} cartas disponibles</p>}
   <div class="grid" [class.album]="mode()==='album'">
     @for(c of
@@ -242,6 +255,7 @@
     </div>
     }
   </div>
+  }
   }
   }
   <p class="note">{{cloud?'Progreso de tu cuenta':'Progreso en este navegador'}} · Sin puntos del pase</p>

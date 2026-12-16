@@ -1,3 +1,5 @@
+import { Circuit, plans, piece } from './circuit';
+import { CircuitBoard } from './circuit-board';
 import {
   Component,
   inject,
@@ -82,6 +84,7 @@ export const rules = [
 ];
 @Component({
   selector: 'app-cards',
+  imports: [CircuitBoard],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cards.html',
   styleUrl: './cards.css',
@@ -94,6 +97,21 @@ export class Cards {
   readonly notice = signal('');
   readonly today = today;
   readonly lineup = signal<string[]>([]);
+  nameOf(id: string) {
+    return this.collection().find((c) => c.id === id)?.name ?? 'No disponible';
+  }
+  unpin(id: string) {
+    this.lineup.update((ids) => ids.filter((x) => x !== id));
+    try {
+      localStorage.setItem(this.key + '.lineup', JSON.stringify(this.lineup()));
+    } catch {
+      this.local = false;
+    }
+  }
+  pin(id: string) {
+    const c = this.collection().find((x) => x.id === id);
+    if (c && !this.lineup().includes(id)) this.toggle(c);
+  }
   toggle(c: Card) {
     this.lineup.update((ids) =>
       ids.includes(c.id)
@@ -457,7 +475,51 @@ export class Cards {
       this.local = false;
     }
   }
+  readonly plans = plans;
+  plan = 0;
+  profile(c: Card) {
+    const p = piece(c);
+    return p.cost + ' ⛽ · ' + p.atk + '/' + p.hp + ' · ' + p.trait;
+  }
+  board?: Circuit;
+  recap = '';
+  launch() {
+    if (
+      this.mode() === 'game' ||
+      this.collection().length < 7 ||
+      this.all.length < 12 ||
+      this.failed() ||
+      this.syncing()
+    )
+      return;
+    this.start();
+    this.board = new Circuit(this.hand.slice(0, 5), this.opponents, this.plan);
+    this.focusGame();
+  }
+  focusGame() {
+    if (typeof document !== 'undefined')
+      requestAnimationFrame(() =>
+        document.querySelector('app-cards')?.scrollIntoView({ block: 'start' }),
+      );
+  }
+  quit() {
+    this.board = undefined;
+    this.mode.set('home');
+    this.focusGame();
+  }
+  settle() {
+    const b = this.board;
+    if (!b || b.phase !== 'over' || this.mode() !== 'game') return;
+    this.played = this.hand.slice(0, 5).map((c) => c.id);
+    this.wins = b.me.life;
+    this.losses = b.ai.life;
+    this.recap = 'Vida final · Vuelta ' + b.turn;
+    this.board = undefined;
+    this.reward();
+    this.focusGame();
+  }
   start() {
+    this.recap = 'Tramos';
     if (this.syncing() || this.failed() || this.mode() === 'game') return;
     this.energy = 3;
     this.spent = [];
@@ -475,9 +537,9 @@ export class Cards {
       .map((id) => this.collection().find((c) => c.id === id))
       .filter((c): c is Card => !!c);
     const fixed =
-      lineup.length === 7
+      lineup.length === 7 || lineup.includes(first)
         ? lineup
-        : [first, ...lineup.filter((c) => c.id !== first.id)];
+        : [...lineup, first];
     this.hand = [
       ...fixed,
       ...shuffle(this.collection().filter((c) => !fixed.includes(c))),
@@ -532,6 +594,9 @@ export class Cards {
       this.pickRule();
       return;
     }
+    this.reward();
+  }
+  private reward() {
     if (this.wins > this.losses) {
       this.prize = shuffle(
         this.all.filter((c) => !this.collection().some((h) => h.id === c.id)),

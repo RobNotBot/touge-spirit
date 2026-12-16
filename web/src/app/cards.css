@@ -388,3 +388,33 @@ button:disabled:not(.card) {
   aspect-ratio: 16/9;
   margin: 0.6rem 0;
 }
+:host {
+  scroll-margin-top: 72px;
+}
+.launch {
+  padding: clamp(0.85rem, 3vw, 2rem);
+  background: linear-gradient(125deg, #142c60, #0b1021);
+  border: 1px solid #3b5383;
+  border-radius: 1rem;
+  margin: 1rem 0;
+}
+.launch button {
+  margin: 0 0.4rem 0.55rem 0;
+}
+.launch details {
+  margin-top: 0.65rem;
+}
+.launch summary {
+  cursor: pointer;
+  color: #a6c5ff;
+}
+.launch select {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.7rem;
+  background: #101932;
+  color: white;
+  border: 1px solid #718bbc;
+  border-radius: 0.5rem;
+}

@@ -1,0 +1,74 @@
+@let m=match();
+<div class="tabletop">
+  <header>
+    <strong>Vuelta {{m.turn}} · {{m.stage}}</strong>
+    <button (click)="confirming.set(!confirming())">{{confirming()?'Seguir':'Salir'}}</button>
+  </header>
+  @if(confirming()){<button class="leave" (click)="leave.emit()">Salir sin recompensas</button>}
+  <details>
+    <summary>Cómo jugar · Gana dejando al rival sin vida</summary>
+    <p>Ambos empezáis con 20 de vida y dos de combustible. Cada turno robas una carta y recargas el depósito. Convierte una carta por turno para aumentar su capacidad hasta ocho. El combustible que reserves sirve para defender.</p>
+    <p>El primer número es ataque, el segundo resistencia. Los coches nuevos pueden bloquear, pero deben esperar para atacar. Los coches que atacan se agotan hasta tu siguiente turno.</p>
+    <p>Elige atacantes. Tu rival asigna defensores. Cuando te toque defender, toca cada atacante y un bloqueador distinto. Toca otra vez al atacante para quitar su bloqueo. El daño entre coches es simultáneo. Si alcanza la resistencia, ese coche va al desguace. El daño restante se borra al final del combate. Sin bloqueo, se resta vida.</p>
+    <p>Tras los bloqueos puedes jugar respuestas. La última se resuelve primero. Cada coche de tu quinteto aparece tres veces, junto a doce cartas de acción. Si necesitas robar sin cartas, pierdes. Desde la vuelta 13 ambos perdéis vida progresivamente.</p>
+    <p>Salida rápida permite atacar al entrar. Guardia evita el agotamiento al atacar. Arrastre pasa el daño sobrante al rival. Relevo devuelve un combustible al salir de pista.</p>
+  </details>
+  @for(side of [m.ai,m.me];track side){
+    @let mine=side===m.me;
+    <section [class.foe]="!mine" [attr.aria-label]="mine?'Tu pista':'Pista rival'">
+      <div class="readout"><strong>{{mine?'Tú':'Rival'}} · ♥ {{side.life}}</strong><span>⛽ {{side.fuel}}/{{side.cap}}</span><span>Mazo {{side.pool.length}}</span><span>Mano {{side.hand.length}}</span></div>
+      <div class="field">
+        @for(v of side.field;track v){
+          <button class="unit" [style.--edge]="v.racer?.color" [class.tired]="v.spent"
+            [class.attacking]="m.attackers.includes(v)" [class.chosen]="m.target===v"
+            [class.defender]="m.blocker(v)" [disabled]="!m.canPick(v)" (click)="m.pick(v)">
+            <img [src]="v.racer?.image" alt=""/>
+            <strong>{{v.name}}</strong>
+            <b>{{v.atk}} / {{v.hp}}</b>
+            <small>{{v.trait}}</small>
+            <em>{{v.spent?'Agotado':m.attackers.includes(v)?'Ataca':m.blocker(v)?'Bloquea':v.newcomer?'Entra':'Listo'}}</em>
+            @if(m.blocks.get(v);as other){<small>↔ {{other.name}}</small>}
+            @if(m.blocker(v);as who){<small>↔ {{who.name}}</small>}
+          </button>
+        }@empty{<span class="empty">{{mine?'Juega un coche de tu mano':'Pista rival vacía'}}</span>}
+      </div>
+    </section>
+    @if(!mine){
+      <div class="control">
+        @if(m.stack.length){<ol>@for(move of m.stack;track move){
+          <li>{{move.side===m.me?'Tú':'Rival'}} · {{move.card.name}} {{move.target?.name}}</li>
+        }</ol>}
+        <div aria-live="polite"><b>{{m.stage}}</b><p>{{m.hint}}</p></div>
+        @if(m.selected){<button (click)="m.selected=undefined">Cancelar {{m.selected.name}}</button>}
+        @else{<button class="go" (click)="advance()">{{m.button}} →</button>}
+      </div>
+    }
+  }
+  <div class="bar"><strong>Tu mano · {{m.me.hand.length}}</strong>
+    @if(m.redraw){<button (click)="m.mulligan()">Cambiar mano una vez</button>}
+  </div>
+  <div class="hand">
+    @for(c of m.me.hand;track c){
+      <div class="slot">
+        <button class="unit" [class.action]="!c.racer" [class.chosen]="m.selected===c"
+          [style.--edge]="c.racer?.color" [disabled]="!m.can(c)" (click)="m.use(c)">
+          <span class="cost">{{c.cost}} ⛽</span>
+          @if(c.racer;as r){<img [src]="r.image" alt=""/>}
+          @else{<span class="glyph">{{c.action==='cancel'?'⚑':c.action==='guard'?'◇':c.action==='boost'?'↯':'峠'}}</span>}
+          <strong>{{c.name}}</strong>
+          @if(c.racer){<b>{{c.atk}} / {{c.hp}}</b>}
+          <small>{{c.info}}</small>
+          @if(!c.racer){<em>{{c.action==='boost'||c.action==='guard'||c.action==='cancel'?'Respuesta':'Preparación'}}</em>}
+        </button>
+        @if(m.main&&!m.converted&&m.me.cap<8){
+          <button class="pump" [attr.aria-label]="'Convertir '+c.name+' en depósito'" (click)="m.convert(c)">+1 depósito</button>
+        }
+      </div>
+    }
+  </div>
+  <p role="status">{{m.log[0]}}</p>
+  <details><summary>Historial y desguace · Tú {{m.me.discard.length}} / Rival {{m.ai.discard.length}}</summary>
+    @for(s of [m.me,m.ai];track s){<p>{{s===m.me?'Tu desguace':'Desguace rival'}} · @for(c of s.discard;track c){ {{c.name}} · }@empty{vacío}</p>}
+    @for(line of m.log;track $index){<p>{{line}}</p>}
+  </details>
+</div>
