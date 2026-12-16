@@ -1,10 +1,10 @@
 -- El arcade casual nunca concede puntos del pase ni recompensas económicas.
-create table public.arcade_garages (
+create table if not exists public.arcade_garages (
   owner_id uuid primary key references auth.users(id) on delete cascade,
   cards text[] not null,
   xp jsonb not null default '{}'
 );
-create table public.arcade_finishes (
+create table if not exists public.arcade_finishes (
   owner_id uuid references public.arcade_garages(owner_id) on delete cascade,
   match_id uuid not null,
   primary key (owner_id, match_id)
@@ -14,7 +14,7 @@ alter table public.arcade_finishes enable row level security;
 revoke all on public.arcade_garages, public.arcade_finishes from public, anon, authenticated;
 
 -- Importa el álbum anterior al crear la cuenta de juego. Cada final se procesa una sola vez.
-create function public.arcade_progress(p_owner uuid, p_seed text[], p_match uuid default null,
+create or replace function public.arcade_progress(p_owner uuid, p_seed text[], p_match uuid default null,
   p_played text[] default '{}', p_prize text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
