@@ -1,3 +1,4 @@
+import { googleLayer, watchAuth } from './google-layer';
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { PassService } from '../../services/pass.service';
 
@@ -78,11 +79,11 @@ function loadLeaflet(): Promise<any> {
               }
             </select>
           </label>
-          @if (selected()) {
-            <div class="map-frame">
+          <div class="map-frame">
               <div #mapElement class="map-canvas" aria-label="Mapa interactivo con el trazado fijo y posiciones de los convoyes"></div>
               @if(!mapReady()) {<span class="map-loading">Cargando cartografía…</span>}
             </div>
+          @if (selected()) {
             @if (loaded() && points().length < 2 && !editing()) {<p class="hint">Aún no hay un trazado publicado para esta actividad.</p>}
             <div class="map-toolbar">
               <span><b>{{ distance().toFixed(1) }}</b> km de trazado</span>
@@ -133,7 +134,8 @@ function loadLeaflet(): Promise<any> {
               <p class="hint">Consulta el mapa únicamente como copiloto o con el coche estacionado. Si hay un corte, no sigas el trazado a ciegas.</p>
             </div>
             @if (message()) {<p class="notice" role="status">{{ message() }}</p>}
-            <a class="issue" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Informar de un error en la cartografía</a>
+            @if(googleActive()){<span class="hint">Google Maps · Trazado de Touge Spirit</span>}
+            @else if(mapReady()){<a class="issue" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">OpenStreetMap · Informar de un error</a>}
           }
         }
       }
@@ -172,6 +174,7 @@ export class ConvoyMap implements OnDestroy {
   protected readonly localGps=signal(false);
   protected readonly stopping=signal(false);
   protected readonly message=signal('');
+  protected readonly googleActive=signal(false);
   protected readonly mapReady=signal(false);
   protected readonly anchors=signal<Point[]>([]);
   protected readonly points=signal<Point[]>([]);
@@ -210,12 +213,21 @@ export class ConvoyMap implements OnDestroy {
     effect(onCleanup=>{
       const el=this.element()?.nativeElement;
       if(!el)return;
-      let active=true;
-      onCleanup(()=>{active=false;this.map?.remove();this.map=undefined;this.traceLayer=undefined;this.liveLayer=undefined;this.ownLayer=undefined;this.mapReady.set(false);});
-      void loadLeaflet().then(L=>{
-        if(!active)return;
+      let active=true, backup=false;
+      const fallback=()=>{
+        if(!active||backup)return;
+        backup=true;
+        this.map?.remove();this.map=undefined;this.mapReady.set(false);
+        el.replaceChildren();
+        void loadLeaflet().then(L=>mount(L,false)).catch(()=>{if(active)this.message.set('No se pudo cargar el mapa. Vuelve a abrirlo.');});
+      };
+      const unsubscribe=watchAuth(fallback);
+      onCleanup(()=>{active=false;unsubscribe();this.googleActive.set(false);this.map?.remove();this.map=undefined;this.traceLayer=undefined;this.liveLayer=undefined;this.ownLayer=undefined;this.mapReady.set(false);});
+      const mount=(L:any,google:boolean)=>{
+        if(!active||(google&&backup))return;
+        this.googleActive.set(google);
         this.L=L;this.map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(STADIUM,11);
-        L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(this.map);
+        if(!google)L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(this.map);
         this.traceLayer=L.layerGroup().addTo(this.map);
         this.liveLayer=L.layerGroup().addTo(this.map);
         this.ownLayer=L.layerGroup().addTo(this.map);
@@ -223,7 +235,8 @@ export class ConvoyMap implements OnDestroy {
           if(this.editing() && this.anchors().length<MAX_ANCHORS)this.changeAnchors([...this.anchors(),[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]]);
         });
         this.mapReady.set(true);this.renderTrace();this.renderLive();this.fit();
-      }).catch(()=>{if(active)this.message.set('No se pudo cargar la cartografía. Cierra y vuelve a abrir el mapa.');});
+      };
+      void googleLayer().then(L=>mount(L,true)).catch(fallback);
     });
     effect(()=>{this.points();this.anchors();this.editing();this.mapReady();this.renderTrace();});
     effect(()=>{this.live();this.mapReady();this.renderLive();});
