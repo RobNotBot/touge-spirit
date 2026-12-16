@@ -1,10 +1,11 @@
+import {matchGame} from '../discars/games';
 import { GarageDoor } from '../garage-door/garage-door';
 import {Component,ElementRef,computed,inject,signal,viewChild} from '@angular/core';
 import {PassService} from '../../services/pass.service';
 import type {RankRow} from '../../services/pass-api';
 import {Avatar} from '../avatar/avatar';
 
-type Person=Pick<RankRow,'alias'|'avatar'>;
+type Person=Pick<RankRow,'alias'|'avatar'>&{games?:string[]};
 const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 
 @Component({
@@ -15,7 +16,7 @@ const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().
  <button class="back" (click)="selected.set(null)">← Volver a resultados</button>
  <section>
  <app-avatar [alias]="p.alias" [photo]="p.avatar" [frame]="rank()?.frame" size="lg"/>
- <h2>{{p.alias}}</h2>
+ <h2>{{p.alias}}</h2>@if(p.games?.length){<p>{{p.games?.join(' · ')}}</p>}
  @if(rank();as r){
  @if(r.title){<p>{{r.title}}</p>}
  <div class="stats"><b>Nivel {{r.level}}</b><span>{{r.xp}} XP</span><span>{{r.activities}} actividades</span></div>
@@ -23,12 +24,12 @@ const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().
  @if(cars().length){<app-garage-door [cars]="cars()" [owner]="p.alias" />}
  </section>
  }@else{
- <input autofocus type="search" aria-label="Buscar por alias" placeholder="Buscar por alias…" [value]="query()" (input)="query.set($any($event.target).value)">
+ <input autofocus type="search" aria-label="Buscar por alias o juego" placeholder="Buscar por alias o juego…" [value]="query()" (input)="query.set($any($event.target).value)">
  <div class="list">
  @for(p of results();track p.alias){
  <button class="row" (click)="selected.set(p)"><app-avatar [alias]="p.alias" [photo]="p.avatar" [frame]="ranks().get(p.alias)?.frame" size="sm"/>
- <b>{{p.alias}}</b>@if(ranks().get(p.alias);as r){<small>Nv. {{r.level}}</small>}<span>›</span></button>
- }@empty{<p>{{loading()?'Buscando miembros…':query()?'Sin coincidencias para ese alias.':'No hay perfiles públicos disponibles.'}}</p>}
+ <b>{{p.alias}}@if(p.games?.length){<small style="display:block;font-weight:400">{{summary(p)}}</small>}</b>@if(ranks().get(p.alias);as r){<small>Nv. {{r.level}}</small>}<span>›</span></button>
+ }@empty{<p>{{loading()?'Buscando miembros…':query()?'Sin coincidencias para ese alias o juego.':'No hay perfiles públicos disponibles.'}}</p>}
  </div>}
  </dialog>`,
  styles:[`
@@ -64,19 +65,20 @@ export class Members {
  ranks=computed(()=>new Map(this.pass.ranking().filter(r=>!r.is_me).map(r=>[r.alias,r] as const)));
  cars=computed(()=>this.pass.publicCars().filter(c=>c.owner===this.selected()?.alias));
  rank=computed(()=>this.ranks().get(this.selected()?.alias??''));
+ summary(p:Person){const games=p.games??[],q=this.query();return [...games].sort((a,b)=>Number(matchGame(b,q))-Number(matchGame(a,q))).slice(0,3).join(' · ')}
  results=computed(()=>{
    const q=fold(this.query());
-   return (this.people()??Array.from(this.ranks().values())).filter(p=>fold(p.alias).includes(q)).sort((a,b)=>a.alias.localeCompare(b.alias,'es'));
+   return (this.people()??Array.from(this.ranks().values())).filter(p=>fold(p.alias).includes(q)||p.games?.some(g=>matchGame(g,q))).sort((a,b)=>a.alias.localeCompare(b.alias,'es'));
  });
  reset(){this.seq++;this.people.set(null);this.selected.set(null);this.query.set('');this.loading.set(false)}
  async open(){
    this.reset();
    this.panel().nativeElement.showModal();
-   if(!this.pass.profile()?.is_public)return;
+   if(!this.pass.userId())return;
    const seq=this.seq;
    this.loading.set(true);
    try{
-     const res=await this.pass.call<{people:Person[]}>('ts_people');
+     const res=await this.pass.call<{people:Person[]}>('ts_discars',{p_action:'people'});
      if(seq===this.seq&&res.ok&&Array.isArray(res.people))this.people.set(res.people);
    }catch{/* Se mantiene el ranking público. */}
    finally{if(seq===this.seq)this.loading.set(false)}

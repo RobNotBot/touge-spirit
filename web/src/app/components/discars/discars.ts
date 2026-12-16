@@ -1,0 +1,272 @@
+import {Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
+import type {RealtimeChannel} from '@supabase/supabase-js';
+import {PassService} from '../../services/pass.service';
+
+import {catalog,matchGame} from './games';
+type Room={name:string;team:string};
+type Pilot={alias:string;token:string;topic:string;mic:boolean;deaf:boolean};
+type Info={games:string[]|null;slots:number[]};
+type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
+@Component({
+ selector:'app-discars',templateUrl:'./discars.html',styleUrl:'./discars.css',
+ host:{'(window:pagehide)':'leave()', '(window:blur)':'release()'}
+})
+export class Discars implements OnDestroy {
+ readonly pass=inject(PassService);
+ panel=viewChild.required<ElementRef<HTMLDialogElement>>('panel');
+ picker=viewChild.required<ElementRef<HTMLDialogElement>>('picker');
+ names=['El garaje','La parrilla','Box 03'];
+ slots=signal([0,0,0]);games=signal<string[]>([]);draft=signal<string[]>([]);
+ search=signal('');visible=computed(()=>catalog.filter(g=>matchGame(g.name,this.search())));
+ saving=signal(false);gameError=signal(''); mini=signal(false);
+ inputs=signal<MediaDeviceInfo[]>([]);input=signal('');noise=signal(true);deaf=signal(false);
+ volumes=signal<Record<string,number>>({});master=signal(100);sensitivity=signal(2);
+ private gains=new Map<string,GainNode>();
+ private polling=0;
+ room=signal<Room|null>(null);
+ peers=signal<Pilot[]>([]); token=signal('');
+ me=computed(()=>this.peers().find(p=>p.token===this.token()));
+ online=signal<string[]>([]); speakers=signal<string[]>([]);
+ ready=computed(()=>!!this.me() && this.online().includes(this.token()));
+ mic=signal(false); auto=signal(false); held=signal(false); meter=signal(0);
+ busy=signal(false); loading=signal(false); error=signal(''); notice=signal('');
+ outputs=signal<MediaDeviceInfo[]>([]); sink=signal(''); testing=signal(false);
+ private context?:AudioContext;
+ private stream?:MediaStream;
+ private processor?:AudioWorkletNode;
+ private links=new Map<string,Link>();
+ private until=new Map<string,number>();
+ private owner='';
+ private generation=0;
+ private pulse=0; private tick=0; private timer=0; private limit=0;
+ private expires=0;private hang=0;private sending=false;
+ 
+ private micRequest=0;
+ private loaded=false;
+
+ constructor(){
+  effect(()=>{
+   const id=this.pass.userId(),profile=this.pass.profile(),dummy=this.pass.status();
+   if(this.owner&&id!==this.owner){this.leave();this.panel().nativeElement.close();this.picker().nativeElement.close();this.games.set([]);this.draft.set([]);this.owner=''}
+   if(id&&profile&&dummy==='ready'&&id!==this.owner){this.owner=id;void this.info(true)}
+  });
+ }
+ fallback(e:Event,url:string){const img=e.target as HTMLImageElement;if(img.src===url)img.hidden=true;else img.src=url}
+ async info(prompt=false){
+  const id=this.pass.userId();if(!id)return;
+  const r=await this.pass.call<Info>('ts_discars',{p_action:prompt?'init':'rooms'});
+  if(id!==this.pass.userId())return;
+  if(!r.ok){if(!prompt)this.error.set(r.error);return}
+  this.slots.set(r.slots);
+  if(prompt||!this.picker().nativeElement.open)this.games.set(r.games??[]);
+  if(prompt&&r.games===null&&!this.picker().nativeElement.open)this.edit();
+ }
+ edit(){this.draft.set([...this.games()]);this.gameError.set('');this.search.set('');this.picker().nativeElement.showModal()}
+ toggle(name:string){this.draft.update(g=>g.includes(name)?g.filter(x=>x!==name):[...g,name])}
+ async save(){
+  if(this.saving())return;
+  this.saving.set(true);
+  const games=this.draft(),id=this.pass.userId();
+  try{
+   const r=await this.pass.call<Info>('ts_discars',{p_action:'save',p_games:games});
+   if(id!==this.pass.userId())return;
+   if(!r.ok){this.gameError.set(r.error);return}
+   this.games.set(games);this.picker().nativeElement.close();
+  }finally{this.saving.set(false)}
+ }
+ open(){
+  this.mini.set(false);this.panel().nativeElement.showModal();
+  this.error.set('');void this.info();void this.devices();
+  clearInterval(this.polling);this.polling=window.setInterval(()=>{if(!this.room())void this.info()},12000);
+ }
+ close(){clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
+ exit(){this.leave();void this.info()}
+ volume(token:string,v:number){
+  this.volumes.update(x=>({...x,[token]:v}));this.mix()
+ }
+ mix(){for(const [id,g] of this.gains)g.gain.value=this.deaf()?0:(this.volumes()[id]??100)*this.master()/10000}
+ deafen(){this.deaf.update(x=>!x);if(this.deaf())this.stopMic();this.mix()}
+ async devices(){
+  try{
+   const list=await navigator.mediaDevices.enumerateDevices();
+   this.inputs.set(list.filter(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'));
+   if(typeof AudioContext!=='undefined'&&'setSinkId' in AudioContext.prototype)this.outputs.set(list.filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.deviceId!=='default'));
+  }catch{}
+ }
+ changeInput(v:string){this.input.set(v);if(this.mic()){this.stopMic();void this.enable()}}
+  private async audio(){
+  const ctx=this.context??=new AudioContext();
+  if(ctx.state!=='running')await ctx.resume();
+  if(ctx!==this.context)throw Error();
+  void this.devices();
+  return ctx;
+ }
+ async output(id:string){
+  try{
+   const ctx=await this.audio() as AudioContext & {setSinkId:(id:string)=>Promise<void>};
+   await ctx.setSinkId(id);this.sink.set(id);await this.test();
+  }catch{this.error.set('Elige la salida de sonido en el teléfono y prueba otra vez.')}
+ }
+ async test(){
+  this.error.set('');
+  try{
+   const c=await this.audio();
+   this.testing.set(true);
+   for(const [i,hz] of [440,660].entries()){
+    const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.27;
+    o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09*this.master()/100,t+.03);g.gain.linearRampToValueAtTime(0,t+.21);
+    o.connect(g).connect(c.destination);o.start(t);o.stop(t+.22);
+   }
+   clearTimeout(this.timer);this.timer=window.setTimeout(()=>{this.testing.set(false);},650);
+  }catch{this.error.set('No se pudo activar el audio. Comprueba los permisos.')}
+ }
+ async join(room:Room){
+  if(this.room())return;
+  if(!this.pass.userId())return;
+  this.room.set(room);this.panel().nativeElement.scrollTop=0;this.error.set('');this.notice.set('');
+  const seq=++this.generation;
+  this.token.set(crypto.randomUUID());
+  try{
+   await this.audio();
+   if(seq!==this.generation)return;
+   this.expires=Date.now()+22000;
+   this.tick=window.setInterval(()=>this.refresh(),100);
+   
+   await this.sync('join');
+  }catch{if(seq===this.generation){this.leave();this.error.set('No se pudo iniciar el audio. Prueba otro navegador.')}} 
+ }
+ async sync(action:string,tail?:string){
+  const room=this.room(),seq=this.generation;
+  if(!room||this.sending)return;
+  this.sending=true;
+  clearTimeout(this.pulse);
+  const r=await this.pass.call<{peers:Pilot[];team:string}>('ts_discars',{p_action:action,p_num:Number(room.team),p_token:this.token(),p_mic:this.mic(),p_deaf:this.deaf()});
+  if(seq!==this.generation)return;
+  this.sending=false;
+  if(!r.ok||r.team!==room.team||!r.peers.some(p=>p.token===this.token())){
+   if(action==='join'||(!r.ok&&r.error==='Sesión caducada')||(r.ok&&r.team!==room.team)){this.leave();this.error.set(r.ok?'La sala ha cambiado. Vuelve a entrar.':r.error);return}
+   this.notice.set('Verificando conexión…');this.stopMic();
+   this.pulse=window.setTimeout(()=>void this.sync('pulse'),2500);return;
+  }
+  this.expires=Date.now()+22000;this.notice.set('');
+  this.peers.set(r.peers);
+  for(const [id,g] of this.gains)if(!r.peers.some(p=>p.token===id)){g.disconnect();this.gains.delete(id)}
+  const db=this.pass.radioClient();
+  if(!db){this.leave();this.error.set('Radio no disponible');return}
+  for(const [topic,l] of this.links){
+   if(!r.peers.some(p=>p.topic===topic)){
+    this.links.delete(topic);void db.removeChannel(l.ch);
+   }
+  }
+  for(const p of r.peers){
+   if(this.links.has(p.topic))continue;
+   const ch=db.channel(p.topic,{config:{private:true,broadcast:{self:false}}});
+   const link:Link={ch,ready:false,next:0,last:0};
+   this.links.set(p.topic,link);
+   ch.on('broadcast',{event:'voice'},({payload})=>{
+    if(this.links.get(p.topic)===link&&p.token!==this.token())this.receive(p,link,payload);
+   }).subscribe(status=>{
+    if(this.links.get(p.topic)!==link)return;
+    link.ready=status==='SUBSCRIBED';
+    if(status==='CLOSED'||status==='CHANNEL_ERROR'||status==='TIMED_OUT'){this.links.delete(p.topic);void db.removeChannel(ch)}
+    this.updateOnline();
+    if(!link.ready&&p.token===this.token())this.stopMic();
+   });
+  }
+  this.updateOnline();
+  this.pulse=window.setTimeout(()=>void this.sync('pulse'),6000);
+ }
+ private updateOnline(){
+  this.online.set(this.peers().filter(p=>this.links.get(p.topic)?.ready).map(p=>p.token));
+ }
+ private receive(p:Pilot,l:Link,payload:unknown){
+  const c=this.context;
+  if(!c||!l.ready||typeof payload!=='string'||payload.length!==3840||l.next>c.currentTime+.55)return;
+  if(c.state!=='running'){this.notice.set('Pulsa Probar sonido para reactivar el audio.');return}
+  try{
+   const str=atob(payload);
+   if(str.length!==2880)return;
+   const pcm=new Int16Array(Uint8Array.from(str,x=>x.charCodeAt(0)).buffer);
+   const b=c.createBuffer(1,1440,12000),data=b.getChannelData(0);
+   for(let i=0;i<pcm.length;i++)data[i]=pcm[i]/32768;
+   const source=c.createBufferSource();source.buffer=b;let gain=this.gains.get(p.token);
+   if(!gain){gain=c.createGain();gain.connect(c.destination);this.gains.set(p.token,gain);this.mix()}
+   source.connect(gain);
+   const at=l.next>c.currentTime?l.next:c.currentTime+.14;
+   source.start(at);l.next=at+.12;
+   this.until.set(p.token,Date.now()+(l.next-c.currentTime)*1000+200);
+   
+  }catch{}
+ }
+ async enable(){
+  if(this.deaf()||this.busy()||!this.ready())return;
+  this.busy.set(true);this.error.set('');
+  const attempt=++this.micRequest;
+  try{
+   const c=await this.audio();
+   if(!this.loaded){
+    await c.audioWorklet.addModule('/ts-mic.js');
+    if(attempt!==this.micRequest)return;
+    this.loaded=true;
+   }
+   const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,deviceId:this.input()?{exact:this.input()}:undefined,noiseSuppression:this.noise(),autoGainControl:true,channelCount:1}});
+   if(attempt!==this.micRequest||!this.ready()){s.getTracks().forEach(t=>t.stop());return}
+   this.stream=s;
+   const node=this.processor=new AudioWorkletNode(c,'convoy-mic');node.connect(c.destination);
+   node.port.onmessage=e=>{if(attempt===this.micRequest)this.send(e.data)};
+   c.createMediaStreamSource(s).connect(node);
+   s.getTracks()[0].onended=()=>{if(this.stream===s)this.stopMic()};
+   this.mic.set(true);this.auto.set(true);void this.devices();
+  }catch{if(attempt===this.micRequest){this.stopMic();this.error.set('No se pudo abrir el micrófono. Comprueba los permisos. Puedes seguir escuchando.')}}finally{if(attempt===this.micRequest)this.busy.set(false)}
+ }
+ private send(frame:Int16Array){
+  if(!this.mic()||!this.ready())return;
+  const rms=Math.sqrt(frame.reduce((n,x)=>n+(x/32768)**2,0)/frame.length);
+  this.meter.set(Math.min(100,Math.round(rms*850)));
+  const now=Date.now();
+  if(this.auto()&&rms>this.sensitivity()/100)this.hang=now+480;
+  if(!this.held()&&!(this.auto()&&now<this.hang))return;
+  const link=this.links.get(this.me()!.topic);
+  if(!link?.ready)return;
+  this.until.set(this.token(),now+220);
+  const payload=btoa(String.fromCharCode(...new Uint8Array(frame.buffer)));
+  void link.ch.send({type:'broadcast',event:'voice',payload}).then(result=>{
+   if(result!=='ok'&&this.links.get(this.me()?.topic??'')===link)this.notice.set('Se ha perdido audio. Comprueba tu cobertura.');
+  }).catch(()=>this.release());
+ }
+ private refresh(){
+  if(Date.now()>this.expires){this.leave();this.error.set('Se perdió la conexión con la sala. Vuelve a entrar.');return}
+  const keys=this.peers().filter(p=>(this.until.get(p.token)??0)>Date.now()).map(p=>p.token);
+  if(keys.join()!==this.speakers().join())this.speakers.set(keys);
+  
+ }
+ press(e?:PointerEvent){
+  if(!this.mic()||this.held()||this.auto()||!this.ready())return;
+  if(e){if(!e.isPrimary||e.button!==0)return;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}
+  this.held.set(true);
+  this.limit=window.setTimeout(()=>this.release(),30000);
+ }
+ release(){clearTimeout(this.limit);this.held.set(false)}
+ handsFree(){this.release();this.hang=0;this.auto.update(v=>!v)}
+ stopMic(){
+  this.micRequest++;this.busy.set(false);this.release();this.auto.set(false);this.hang=0;
+  this.stream?.getTracks().forEach(t=>t.stop());this.stream=undefined;
+  if(this.processor){this.processor.port.onmessage=null;this.processor.disconnect();this.processor=undefined}
+  this.mic.set(false);this.meter.set(0);
+ }
+ leave(){
+  const token=this.token();
+  this.generation++;this.mini.set(false);this.gains.clear();this.deaf.set(false);this.volumes.set({});this.sending=false;
+  clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);
+  this.stopMic();this.testing.set(false);
+  
+  this.loaded=false;
+  void this.context?.close();this.context=undefined;this.sink.set('');this.outputs.set([]);
+  const db=this.pass.radioClient();
+  for(const l of this.links.values())void db?.removeChannel(l.ch);
+  this.links.clear();this.until.clear();this.online.set([]);this.speakers.set([]);
+  this.room.set(null);this.token.set('');this.peers.set([]);this.loading.set(false);this.notice.set('');
+  if(token)void this.pass.call('ts_discars',{p_action:'leave',p_token:token});
+ }
+ ngOnDestroy(){clearInterval(this.polling);this.leave()}
+}

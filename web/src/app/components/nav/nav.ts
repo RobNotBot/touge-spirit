@@ -1,3 +1,4 @@
+import { Discars } from '../discars/discars';
 import { Walkies } from '../walkies/walkies';
 import { Members } from '../members/members';
 import { Mesas } from '../mesas/mesas';
@@ -19,7 +20,7 @@ const LINKS = [
 /** Cabecera fija, barra de progreso y menú móvil. */
 @Component({
   selector: 'app-nav',
-  imports: [Walkies, Members, Bell, Icon, Mesas],
+  imports: [Discars, Walkies, Members, Bell, Icon, Mesas],
   templateUrl: './nav.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
