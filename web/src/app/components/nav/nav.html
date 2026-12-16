@@ -22,7 +22,7 @@
       <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); tables.open()"><i appIcon="users"></i><span>Mesas</span></button>
       <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); members.open()"><i appIcon="users"></i><span>Miembros</span></button>
       <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); walkies.open()"><i appIcon="bullhorn"></i><span>Walkies</span></button>
-      <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); discars.open()"><i appIcon="comments"></i><span>Discars</span></button>
+      <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); openDisc()"><i appIcon="comments"></i><span>Discars</span></button>
       <button type="button" class="club-tile" style="--order:0" (click)="accountMenu.hidePopover(); openDealer.emit()"><i appIcon="car-side"></i><span>DEALER</span></button>
       @for (link of menuLinks; track link.href; let index = $index) {
         <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null"
@@ -56,7 +56,7 @@
     <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); tables.open()"><i appIcon="users"></i><span>Mesas</span></button>
     <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); members.open()"><i appIcon="users"></i><span>Miembros</span></button>
     <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); walkies.open()"><i appIcon="bullhorn"></i><span>Walkies</span></button>
-    <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); discars.open()"><i appIcon="comments"></i><span>Discars</span></button>
+    <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); openDisc()"><i appIcon="comments"></i><span>Discars</span></button>
     <button type="button" class="club-tile" style="--order:0" (click)="onEscape(); openDealer.emit()"><i appIcon="car-side"></i><span>DEALER</span></button>
       @for (link of menuLinks; track link.href; let index = $index) {
       <a class="club-tile" [style.--order]="index" [href]="link.href" [attr.aria-current]="active() === link.href ? 'location' : null">
@@ -73,4 +73,4 @@
 
 <app-walkies #walkies />
 
-<app-discars #discars />
+@defer (on immediate) { <app-discars [request]="discRequest()" /> }

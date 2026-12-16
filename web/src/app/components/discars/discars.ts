@@ -1,5 +1,5 @@
 import {VoiceMonitor} from '../walkies/voice-monitor';
-import {Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
+import {input,untracked,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
 
@@ -57,7 +57,9 @@ export class Discars implements OnDestroy {
    void this.devices();
   }catch{this.error.set('Comprueba los permisos del micrófono y el dispositivo de entrada.')}
  }
+ request=input(0);
  constructor(){
+  effect(()=>{if(this.request())untracked(()=>this.open())});
   effect(()=>{
    const id=this.pass.userId(),profile=this.pass.profile(),accountStatus=this.pass.status();
    if(this.owner&&id!==this.owner){this.leave();this.panel().nativeElement.close();this.picker().nativeElement.close();this.games.set([]);this.draft.set([]);this.owner=''}

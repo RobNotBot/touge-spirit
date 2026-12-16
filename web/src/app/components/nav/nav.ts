@@ -29,6 +29,8 @@ const LINKS = [
   },
 })
 export class Nav {
+  readonly discRequest=signal(0);
+  openDisc(){this.discRequest.update(n=>n+1)}
   readonly openDealer = output<void>();
   protected readonly scroll = inject(ScrollService);
   protected readonly links = LINKS;
