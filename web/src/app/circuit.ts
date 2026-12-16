@@ -1,4 +1,9 @@
+import type { engineProfile } from './tuning';
 export interface Racer {
+  engine?: ReturnType<typeof engineProfile>;
+  cv?: number;
+  installed?: number[];
+  recording?: { name: string };
   id: string;
   name: string;
   image: string;
@@ -33,14 +38,11 @@ const plays = {
   },
 };
 type Action = keyof typeof plays;
-type Phase =
-  'garage' | 'attack' | 'reply' | 'pit' | 'block' | 'defend' | 'over';
+type Phase = 'garage' | 'attack' | 'reply' | 'pit' | 'block' | 'defend' | 'over';
 export type Piece = ReturnType<typeof piece>;
 export function piece(racer?: Racer, action?: Action) {
   const move = action ? plays[action] : null;
-  const atk = racer
-    ? Math.max(1, Math.floor((racer.speed + racer.acc) / 32))
-    : 0;
+  const atk = racer ? Math.max(1, Math.floor((racer.speed + racer.acc) / 32)) : 0;
   const hp = racer ? Math.max(2, Math.floor(racer.grip / 16)) : 0;
   const trait = !racer
     ? ''
@@ -51,7 +53,20 @@ export function piece(racer?: Racer, action?: Action) {
         : racer.speed >= 72
           ? 'Arrastre'
           : 'Relevo';
+  const name = racer?.name.toLowerCase() || '';
+  const special = /hyundai i20 n/.test(name)
+    ? 'Overboost'
+    : /mazda mx-?5/.test(name)
+      ? 'Peso pluma'
+      : /bmw (e46 m3|m3 e46)/.test(name)
+        ? 'Seis en línea'
+        : /golf gti/.test(name)
+          ? 'Autoblocante'
+          : '';
   return {
+    special,
+    first: true,
+    growth: 0,
     racer,
     action,
     name: racer?.name ?? move!.name,
@@ -59,7 +74,7 @@ export function piece(racer?: Racer, action?: Action) {
     atk,
     hp,
     trait,
-    info: move?.info ?? trait,
+    info: move?.info ?? [trait, special].filter(Boolean).join(' · '),
     spent: false,
     newcomer: false,
     plus: 0,
@@ -101,12 +116,7 @@ function side(team: Racer[], plan = 0) {
     life: 20,
     fuel: 2,
     cap: 2,
-    hand: [
-      piece(team[0]),
-      piece(team[1]),
-      piece(undefined, 'guard'),
-      ...pool.splice(0, 3),
-    ],
+    hand: [piece(team[0]), piece(team[1]), piece(undefined, 'guard'), ...pool.splice(0, 3)],
     pool,
     field: [] as Piece[],
     discard: [] as Piece[],
@@ -115,6 +125,9 @@ function side(team: Racer[], plan = 0) {
 type Side = ReturnType<typeof side>;
 type Move = { card: Piece; side: Side; target?: Piece };
 export class Circuit {
+  get curves() {
+    return this.turn % 2 === 0;
+  }
   me: Side;
   ai: Side;
   phase: Phase = 'garage';
@@ -183,8 +196,7 @@ export class Circuit {
       return this.target
         ? 'Elige tu defensor para ' + this.target.name + '.'
         : 'Toca un atacante y después tu defensor. Sin bloqueo, pierdes vida.';
-    if (this.response)
-      return 'Juega respuestas o resuelve. La última maniobra se aplica primero.';
+    if (this.response) return 'Juega respuestas o resuelve. La última maniobra se aplica primero.';
     return 'Duelo terminado.';
   }
   note(s: string) {
@@ -214,13 +226,7 @@ export class Circuit {
     if (s === this.me) this.redraw = false;
   }
   convert(c: Piece) {
-    if (
-      !this.main ||
-      this.converted ||
-      !this.me.hand.includes(c) ||
-      this.me.cap >= 8
-    )
-      return;
+    if (!this.main || this.converted || !this.me.hand.includes(c) || this.me.cap >= 8) return;
     this.me.hand.splice(this.me.hand.indexOf(c), 1);
     this.me.cap++;
     this.me.fuel++;
@@ -248,6 +254,7 @@ export class Circuit {
   private deploy(s: Side, c: Piece) {
     this.pay(s, c);
     c.spent = false;
+    c.first = true;
     c.newcomer = c.trait !== 'Salida rápida';
     s.field.push(c);
     this.note((s === this.me ? 'En pista · ' : 'Rival · ') + c.name);
@@ -276,8 +283,7 @@ export class Circuit {
   }
   canPick(c: Piece) {
     const mine = this.me.field.includes(c);
-    if (this.selected)
-      return this.selected.action === 'brake' ? !mine && !c.spent : mine;
+    if (this.selected) return this.selected.action === 'brake' ? !mine && !c.spent : mine;
     if (this.phase === 'attack') return mine && !c.spent && !c.newcomer;
     if (this.phase === 'block')
       return mine ? !!this.target && !c.spent : this.attackers.includes(c);
@@ -315,16 +321,23 @@ export class Circuit {
     this.stack.push({ side: s, card: c, target });
   }
   private respond() {
-    const target = this.defending
-      ? this.attackers[0]
-      : [...this.blocks.values()][0];
+    const target = this.defending ? this.attackers[0] : [...this.blocks.values()][0];
     if (!target) return;
     const move = this.ai.hand.find(
-      (c) =>
-        c.action === (this.defending ? 'boost' : 'guard') &&
-        c.cost <= this.ai.fuel,
+      (c) => c.action === (this.defending ? 'boost' : 'guard') && c.cost <= this.ai.fuel,
     );
     if (move) this.queue(this.ai, move, target);
+  }
+  power(c: Piece) {
+    return (
+      c.atk +
+      c.plus +
+      c.growth +
+      (c.first && c.special === 'Overboost' && this.attackers.includes(c) ? 2 : 0)
+    );
+  }
+  armor(c: Piece) {
+    return c.hp + c.shield + (c.special === 'Autoblocante' && this.curves ? 2 : 0);
   }
   private resolve() {
     while (this.stack.length) {
@@ -349,24 +362,27 @@ export class Circuit {
     for (const a of this.attackers) {
       const b = this.blocks.get(a);
       a.spent = a.trait !== 'Guardia';
-      const power = a.atk + a.plus;
+      const power = this.power(a);
+      if (a.special === 'Overboost') a.first = false;
       if (!b) {
         damage += power;
         continue;
       }
-      if (power >= b.hp + b.shield) lost.add(b);
-      if (b.atk + b.plus >= a.hp + a.shield) lost.add(a);
-      if (a.trait === 'Arrastre')
-        damage += Math.max(0, power - b.hp - b.shield);
+      const dodge = b.special === 'Peso pluma' && b.first && power <= 4;
+      if (b.special === 'Peso pluma') b.first = false;
+      if (!dodge && power >= this.armor(b)) lost.add(b);
+      if (dodge) this.note('Peso pluma · esquiva de ' + b.name);
+      if (this.power(b) >= this.armor(a)) lost.add(a);
+      if (a.trait === 'Arrastre') damage += Math.max(0, power - this.armor(b));
     }
     defender.life = Math.max(0, defender.life - damage);
     for (const team of [active, defender]) {
       for (const v of team.field) {
         v.plus = v.shield = 0;
         if (lost.has(v)) {
+          v.growth = 0;
           team.discard.push(v);
-          if (v.trait === 'Relevo')
-            team.fuel = Math.min(team.cap, team.fuel + 1);
+          if (v.trait === 'Relevo') team.fuel = Math.min(team.cap, team.fuel + 1);
         }
       }
       team.field = team.field.filter((x) => !lost.has(x));
@@ -392,6 +408,7 @@ export class Circuit {
     s.fuel = s.cap;
     for (const c of s.field) {
       c.spent = false;
+      if (c.special === 'Seis en línea') c.growth = Math.min(3, c.growth + 1);
       c.newcomer = false;
     }
     this.draw(s);
@@ -402,9 +419,8 @@ export class Circuit {
     const s = this.ai;
     if (s.cap < 6 && s.hand.length > 2) {
       const fuel =
-        s.hand.find(
-          (x) => !x.racer && x.action !== 'boost' && x.action !== 'guard',
-        ) ?? s.hand[s.hand.length - 1];
+        s.hand.find((x) => !x.racer && x.action !== 'boost' && x.action !== 'guard') ??
+        s.hand[s.hand.length - 1];
       s.hand.splice(s.hand.indexOf(fuel), 1);
       s.fuel++;
       s.cap++;
@@ -427,15 +443,8 @@ export class Circuit {
       if (c.racer && c.cost <= s.fuel && s.field.length < 5) this.deploy(s, c);
     }
     const brake = s.hand.find((c) => c.action === 'brake');
-    const guard = this.me.field
-      .filter((c) => !c.spent)
-      .sort((a, b) => b.hp - a.hp)[0];
-    if (
-      brake &&
-      guard &&
-      s.fuel >= brake.cost &&
-      s.field.some((x) => !x.newcomer)
-    ) {
+    const guard = this.me.field.filter((c) => !c.spent).sort((a, b) => b.hp - a.hp)[0];
+    if (brake && guard && s.fuel >= brake.cost && s.field.some((x) => !x.newcomer)) {
       this.pay(s, brake);
       s.discard.push(brake);
       guard.spent = true;
@@ -477,10 +486,7 @@ export class Circuit {
         const free = this.ai.field.filter((c) => !c.spent);
         for (const a of [...this.attackers].sort((a, b) => b.atk - a.atk)) {
           const b = free
-            .sort(
-              (x, y) =>
-                Number(y.hp > a.atk) - Number(x.hp > a.atk) || y.atk - x.atk,
-            )
+            .sort((x, y) => Number(y.hp > a.atk) - Number(x.hp > a.atk) || y.atk - x.atk)
             .shift();
           if (b) this.blocks.set(a, b);
         }

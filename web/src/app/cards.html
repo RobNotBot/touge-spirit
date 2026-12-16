@@ -193,7 +193,7 @@
   <p role="status">
     No se puede guardar en este navegador. El progreso durará esta sesión.
   </p>
-  } @if(board;as duel){<app-circuit [match]="duel" (finish)="settle()" (leave)="quit()" />} @else { @if(mode()==='game'){ @let rival=opponents[round];
+  } @if(board;as duel){<app-circuit [match]="duel" [mix]="mixer!" (finish)="settle()" (leave)="quit()" />} @else { @if(mode()==='game'){ @let rival=opponents[round];
   <div class="bar track"><span class="back">峠</span><strong>Tramo {{round+1}}/5 · Tú {{wins}} — {{losses}} Rival</strong><span class="die" [attr.aria-label]="'Dado '+die">{{'⚀⚁⚂⚃⚄⚅'[die-1]}}</span></div>
   <div class="rival">
     <img [src]="rival.image" alt="" />

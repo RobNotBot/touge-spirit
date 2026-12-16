@@ -1,3 +1,4 @@
+import { TableAudio } from "./table-audio";
 import { Circuit, plans, piece } from './circuit';
 import { CircuitBoard } from './circuit-board';
 import {
@@ -297,6 +298,7 @@ export class Cards {
     this.selected.set(id);
   }
   ngOnDestroy() {
+    this.mixer?.close();this.mixer=undefined;
     this.audio.close();
   }
   private readonly owner = this.pass.radioClient?.()
@@ -479,9 +481,10 @@ export class Cards {
   plan = 0;
   profile(c: Card) {
     const p = piece(c);
-    return p.cost + ' ⛽ · ' + p.atk + '/' + p.hp + ' · ' + p.trait;
+    return p.cost + ' ⛽ · ' + p.atk + '/' + p.hp + ' · ' + p.info;
   }
   board?: Circuit;
+  mixer?: TableAudio;
   recap = '';
   launch() {
     if (
@@ -494,6 +497,7 @@ export class Cards {
       return;
     this.start();
     this.board = new Circuit(this.hand.slice(0, 5), this.opponents, this.plan);
+    this.mixer=new TableAudio();this.mixer.unlock();this.mixer.preload([...this.board.me.pool,...this.board.me.hand,...this.board.ai.pool,...this.board.ai.hand]);
     this.focusGame();
   }
   focusGame() {
@@ -503,6 +507,7 @@ export class Cards {
       );
   }
   quit() {
+    this.mixer?.close();this.mixer=undefined;
     this.board = undefined;
     this.mode.set('home');
     this.focusGame();
@@ -511,6 +516,7 @@ export class Cards {
     const b = this.board;
     if (!b || b.phase !== 'over' || this.mode() !== 'game') return;
     this.played = this.hand.slice(0, 5).map((c) => c.id);
+    this.mixer?.close();this.mixer=undefined;
     this.wins = b.me.life;
     this.losses = b.ai.life;
     this.recap = 'Vida final · Vuelta ' + b.turn;

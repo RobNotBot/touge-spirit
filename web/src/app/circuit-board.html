@@ -1,76 +1,290 @@
-@let m=match();
-<div class="tabletop" #boardRoot>
-  <div #effectsHost class="tabletop__effects" aria-hidden="true"></div>
-  <header>
-    <strong>Vuelta {{m.turn}} · {{m.stage}}</strong>
-    <button class="fullscreen" type="button" (click)="toggleImmersive()">{{immersive()?'Reducir tablero':'Pantalla completa'}}</button>
-    <button (click)="confirming.set(!confirming())">{{confirming()?'Seguir':'Salir'}}</button>
+@let m = match(); @let sound = mix();
+<dialog
+  #boardRoot
+  aria-label="Touge Arena"
+  (pointerdown)="sound.unlock()"
+  (keydown)="sound.unlock()"
+  (cancel)="$event.preventDefault(); close()"
+>
+  <div #effectsHost class="rain" aria-hidden="true"></div>
+  <header [attr.inert]="panel() || preview() ? true : null">
+    <strong>峠 <span>TOUGE</span> ARENA</strong>
+    <b>V{{ m.turn }} · {{ m.curves ? 'CURVAS' : 'RECTA' }}</b>
+    <button (click)="panel.set('audio')">Audio {{ sound.volume() ? '' : '×' }}</button>
+    <button (click)="panel.set('help')" aria-label="Cómo jugar">?</button>
+    <button (click)="panel.set('exit')">Salir</button>
   </header>
-  @if(confirming()){<button class="leave" (click)="leave.emit()">Salir sin recompensas</button>}
-  <details>
-    <summary>Cómo jugar · Gana dejando al rival sin vida</summary>
-    <p>Ambos empezáis con 20 de vida y dos de combustible. Cada turno robas una carta y recargas el depósito. Convierte una carta por turno para aumentar su capacidad hasta ocho. El combustible que reserves sirve para defender.</p>
-    <p>El primer número es ataque, el segundo resistencia. Los coches nuevos pueden bloquear, pero deben esperar para atacar. Los coches que atacan se agotan hasta tu siguiente turno.</p>
-    <p>Elige atacantes. Tu rival asigna defensores. Cuando te toque defender, toca cada atacante y un bloqueador distinto. Toca otra vez al atacante para quitar su bloqueo. El daño entre coches es simultáneo. Si alcanza la resistencia, ese coche va al desguace. El daño restante se borra al final del combate. Sin bloqueo, se resta vida.</p>
-    <p>Tras los bloqueos puedes jugar respuestas. La última se resuelve primero. Cada coche de tu quinteto aparece tres veces, junto a doce cartas de acción. Si necesitas robar sin cartas, pierdes. Desde la vuelta 13 ambos perdéis vida progresivamente.</p>
-    <p>Salida rápida permite atacar al entrar. Guardia evita el agotamiento al atacar. Arrastre pasa el daño sobrante al rival. Relevo devuelve un combustible al salir de pista.</p>
-  </details>
-  @for(side of [m.ai,m.me];track side){
-    @let mine=side===m.me;
-    <section [class.foe]="!mine" [attr.aria-label]="mine?'Tu pista':'Pista rival'">
-      <div class="readout"><strong>{{mine?'Tú':'Rival'}} · ♥ {{side.life}}</strong><span>⛽ {{side.fuel}}/{{side.cap}}</span><span>Mazo {{side.pool.length}}</span><span>Mano {{side.hand.length}}</span></div>
+  @for (side of [m.ai, m.me]; track side) {
+    @let mine = side === m.me;
+    <section
+      [attr.inert]="panel() || preview() ? true : null"
+      [class.foe]="!mine"
+      [class.home]="mine"
+      [attr.aria-label]="mine ? 'Tu pista' : 'Pista rival'"
+    >
+      <div class="pilot">
+        <strong class="life">♥ {{ side.life }}</strong
+        ><b>{{ mine ? 'Tú' : 'Rival' }}</b>
+        <div class="fuel">⛽ {{ side.fuel }}/{{ side.cap }}</div>
+        <meter min="0" [max]="side.cap" [value]="side.fuel" aria-label="Combustible"></meter>
+      </div>
       <div class="field">
-        @for(v of side.field;track v){
-          <button class="unit" [style.--edge]="v.racer?.color" [class.tired]="v.spent"
-            [class.attacking]="m.attackers.includes(v)" [class.chosen]="m.target===v"
-            [class.defender]="m.blocker(v)" [disabled]="!m.canPick(v)" (click)="pick(v)">
-            <img [src]="v.racer?.image" alt=""/>
-            <strong>{{v.name}}</strong>
-            <b>{{v.atk}} / {{v.hp}}</b>
-            <small>{{v.trait}}</small>
-            <em>{{v.spent?'Agotado':m.attackers.includes(v)?'Ataca':m.blocker(v)?'Bloquea':v.newcomer?'Entra':'Listo'}}</em>
-            @if(m.blocks.get(v);as other){<small>↔ {{other.name}}</small>}
-            @if(m.blocker(v);as who){<small>↔ {{who.name}}</small>}
+        @for (v of side.field; track v; let i = $index) {
+          <button
+            class="unit"
+            [attr.data-id]="mine ? i : i + m.me.field.length"
+            [style.--edge]="v.racer?.color"
+            [class.tired]="v.spent"
+            [class.hot]="m.attackers.includes(v)"
+            [class.chosen]="m.target === v || m.blocker(v)"
+            [class.valid]="m.canPick(v)"
+            (click)="pick(v)"
+          >
+            <img [src]="v.racer?.image" alt="" />
+            <em>{{
+              v.spent
+                ? 'Agotado'
+                : m.attackers.includes(v)
+                  ? 'Ataca'
+                  : m.blocker(v)
+                    ? 'Bloquea'
+                    : v.newcomer
+                      ? 'Entra'
+                      : 'Listo'
+            }}</em>
+            <strong>{{ v.name }}</strong><small>{{ v.special || v.trait }}</small>
+            <b>{{ m.power(v) }} / {{ m.armor(v) }}</b>
           </button>
-        }@empty{<span class="empty">{{mine?'Juega un coche de tu mano':'Pista rival vacía'}}</span>}
+        } @empty {
+          <span class="empty">{{
+            mine ? 'Arrastra aquí o toca una carta' : 'Pista rival vacía'
+          }}</span>
+        }
       </div>
+      <button class="deck" (click)="panel.set('log')" aria-label="Historial y desguace">
+        <i>峠</i>{{ side.pool.length
+        }}<small>▤ {{ side.hand.length }} · ⚙ {{ side.discard.length }}</small>
+      </button>
     </section>
-    @if(!mine){
-      <div class="control">
-        @if(m.stack.length){<ol>@for(move of m.stack;track move){
-          <li>{{move.side===m.me?'Tú':'Rival'}} · {{move.card.name}} {{move.target?.name}}</li>
-        }</ol>}
-        <div aria-live="polite"><b>{{m.stage}}</b><p>{{m.hint}}</p></div>
-        @if(m.selected){<button (click)="m.selected=undefined">Cancelar {{m.selected.name}}</button>}
-        @else{<button class="go" (click)="advance()">{{m.button}} →</button>}
-      </div>
-    }
-  }
-  <div class="bar"><strong>Tu mano · {{m.me.hand.length}}</strong>
-    @if(m.redraw){<button (click)="m.mulligan()">Cambiar mano una vez</button>}
-  </div>
-  <div class="hand">
-    @for(c of m.me.hand;track c){
-      <div class="slot">
-        <button class="unit" [class.action]="!c.racer" [class.chosen]="m.selected===c"
-          [style.--edge]="c.racer?.color" [disabled]="!m.can(c)" (click)="use(c)">
-          <span class="cost">{{c.cost}} ⛽</span>
-          @if(c.racer;as r){<img [src]="r.image" alt=""/>}
-          @else{<span class="glyph">{{c.action==='cancel'?'⚑':c.action==='guard'?'◇':c.action==='boost'?'↯':'峠'}}</span>}
-          <strong>{{c.name}}</strong>
-          @if(c.racer){<b>{{c.atk}} / {{c.hp}}</b>}
-          <small>{{c.info}}</small>
-          @if(!c.racer){<em>{{c.action==='boost'||c.action==='guard'||c.action==='cancel'?'Respuesta':'Preparación'}}</em>}
-        </button>
-        @if(m.main&&!m.converted&&m.me.cap<8){
-          <button class="pump" [attr.aria-label]="'Convertir '+c.name+' en depósito'" (click)="convert(c)">+1 depósito</button>
+    @if (!mine) {
+      <div class="control" [attr.inert]="panel() || preview() ? true : null">
+        <button (click)="panel.set('log')" aria-label="Registro">☷ <span>Registro</span></button>
+        <div aria-live="polite">
+          <strong>{{ m.stage }}</strong>
+          <p>{{ m.hint }}</p>
+          @if (m.stack.length) {
+            <button class="stack" (click)="panel.set('log')">
+              ↯ {{ m.stack.length }} · {{ m.stack[m.stack.length - 1].card.name }}
+            </button>
+          }
+        </div>
+        @if (m.selected) {
+          <button (click)="m.selected = undefined; sound.cue('slide')">Cancelar</button>
+        } @else {
+          <button class="go" (click)="advance()">{{ m.button }} →</button>
         }
       </div>
     }
+  }
+  <svg class="links" aria-hidden="true">
+    <defs>
+      <marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+        <path d="M0 0 L6 3 L0 6Z" fill="#ffb465" />
+      </marker>
+    </defs>
+    @for (line of lines(); track line) {
+      <path [attr.d]="line" stroke="#ffb465" fill="none" stroke-width="3" marker-end="url(#tip)" />
+    }
+  </svg>
+  <div class="bar" [attr.inert]="panel() || preview() ? true : null">
+    <small role="status">{{ m.log[0] }}</small>
+    @if (m.redraw) {
+      <button (click)="m.mulligan(); sound.cue('deal'); sound.cue('deal', 0.3, 0.14)">
+        Cambiar mano
+      </button>
+    }
   </div>
-  <p role="status">{{m.log[0]}}</p>
-  <details><summary>Historial y desguace · Tú {{m.me.discard.length}} / Rival {{m.ai.discard.length}}</summary>
-    @for(s of [m.me,m.ai];track s){<p>{{s===m.me?'Tu desguace':'Desguace rival'}} · @for(c of s.discard;track c){ {{c.name}} · }@empty{vacío}</p>}
-    @for(line of m.log;track $index){<p>{{line}}</p>}
-  </details>
-</div>
+  <div class="hand" [attr.inert]="panel() || preview() ? true : null">
+    <div class="fan">
+      @for (c of m.me.hand; track c; let i = $index) {
+        @let offset = i - (m.me.hand.length - 1) / 2;
+        <button
+          class="card"
+          [style.--angle]="offset * 2 + 'deg'"
+          [style.--lift]="offset * offset * 1.1 + 'px'"
+          [class.valid]="m.can(c)"
+          [class.chosen]="m.selected === c"
+          [style.--edge]="c.racer?.color"
+          (pointerenter)="$event.pointerType === 'mouse' && sound.cue('slide')"
+          (pointerdown)="down($event)"
+          (pointermove)="move($event)"
+          (pointerup)="drop($event, c)"
+          (pointercancel)="drop($event, c)"
+          (click)="inspect(c)"
+        >
+          <span class="cost">{{ c.cost }}</span>
+          @if (c.racer; as r) {
+            <img [src]="r.image" alt="" draggable="false" />
+          } @else {
+            <span class="glyph" [attr.data-action]="c.action">{{
+              c.action === 'cancel'
+                ? '⚑'
+                : c.action === 'guard'
+                  ? '◇'
+                  : c.action === 'boost'
+                    ? '↯'
+                    : c.action === 'brake'
+                      ? '◉'
+                      : c.action === 'tow'
+                        ? '⚙'
+                        : '峠'
+            }}</span>
+          }
+          <strong>{{ c.name }}</strong>
+          <small>{{ c.info }}</small>
+          @if (c.racer) {
+            <b>{{ c.atk }} / {{ c.hp }}</b>
+          }
+        </button>
+      }
+    </div>
+  </div>
+  @if (ending() || panel() || preview()) {
+    <div class="shade" (click)="close()">
+      <article (click)="$event.stopPropagation()">
+        @if (ending()) {
+          <h2>{{ ending() }}</h2>
+          <p>{{ m.me.life }} — {{ m.ai.life }}</p>
+        } @else {
+          <button class="close" (click)="close()" aria-label="Cerrar">×</button>
+          @if (preview(); as c) {
+            <h2>{{ c.name }}</h2>
+            @if (c.racer; as r) {
+              <img [src]="r.image" alt="" />
+              <p>
+                {{ r.origin }} · Aceleración {{ r.acc }} · Agarre {{ r.grip }} · Velocidad
+                {{ r.speed }}
+              </p>
+              <b>{{ m.power(c) }} ataque / {{ m.armor(c) }} resistencia</b>
+              <p>{{ sound.source(r) }}</p>
+              <button (click)="sound.engine(r)">▶ Motor</button>
+              <button (click)="sound.engine(r, true)">▶ Ataque</button>
+            }
+            <p>{{ c.cost }} ⛽ · {{ c.info }}</p>
+            @if (m.me.hand.includes(c)) {
+              <button class="go" [disabled]="!m.can(c)" (click)="use(c)">
+                {{
+                  m.can(c)
+                    ? c.racer
+                      ? 'Salir a pista'
+                      : 'Jugar'
+                    : c.cost > m.me.fuel
+                      ? 'Falta combustible'
+                      : 'No disponible en esta fase'
+                }}
+              </button>
+              @if (m.main && !m.converted && m.me.cap < 8) {
+                <button (click)="convert(c)">Convertir en +1 depósito</button>
+              }
+            }
+          } @else if (panel() === 'audio') {
+            <h2>Mezcla de sonido</h2>
+            <label
+              >Volumen general · {{ sound.volume() }} %<input
+                type="range"
+                min="0"
+                max="100"
+                [value]="sound.volume()"
+                (input)="range('volume', $event)"
+                (change)="sound.cue('place')"
+            /></label>
+            <label
+              >Motores · {{ sound.motors() }} %<input
+                type="range"
+                min="0"
+                max="100"
+                [value]="sound.motors()"
+                (input)="range('motors', $event)"
+            /></label>
+            <button (click)="sound.change('volume', sound.volume() ? 0 : 68); sound.cue('turn')">
+              {{ sound.volume() ? 'Silenciar' : 'Activar' }}
+            </button>
+            <button (click)="sound.cue('deal'); sound.cue('place', 0.2, 0.3)">
+              Probar reparto
+            </button>
+            @if (sound.error()) {
+              <p role="alert">Audio no disponible en este navegador.</p>
+            }
+            <p>
+              Los motores combinan grabaciones de referencia y simulación. El sonido de cada modelo
+              puede variar según la versión.
+            </p>
+            <a href="/sfx/creditos.txt" target="_blank" rel="noopener">Fuentes y licencias ↗</a>
+          } @else if (panel() === 'exit') {
+            <h2>¿Salir del duelo?</h2>
+            <button class="go" (click)="close()">Seguir</button>
+            <button (click)="leave.emit()">Salir sin recompensas</button>
+          } @else if (panel() === 'help') {
+            <h2>Manual de pista</h2>
+            <p>
+              Ambos empezáis con 20 de vida y dos de combustible. Cada turno robas una carta y
+              recargas el depósito. Convierte una carta por turno para aumentar su capacidad hasta
+              ocho. El combustible que reserves sirve para defender.
+            </p>
+            <p>
+              El primer número es ataque, el segundo resistencia. Los coches nuevos pueden bloquear,
+              pero deben esperar para atacar. Los coches que atacan se agotan hasta tu siguiente
+              turno.
+            </p>
+            <p>
+              Elige atacantes. Tu rival asigna defensores. Cuando te toque defender, toca cada
+              atacante y un bloqueador distinto. Toca otra vez al atacante para quitar su bloqueo.
+              El daño entre coches es simultáneo. Si alcanza la resistencia, ese coche va al
+              desguace. El daño restante se borra al final del combate. Sin bloqueo, se resta vida.
+            </p>
+            <p>
+              Tras los bloqueos puedes jugar respuestas. La última se resuelve primero. Cada coche
+              de tu quinteto aparece tres veces, junto a doce cartas de acción. Si necesitas robar
+              sin cartas, pierdes. Desde la vuelta 13 ambos perdéis vida progresivamente.
+            </p>
+            <p>
+              Salida rápida permite atacar al entrar. Guardia evita el agotamiento al atacar.
+              Arrastre pasa el daño sobrante al rival. Relevo devuelve un combustible al salir de
+              pista.
+            </p>
+            <p>
+              Overboost suma 2 en el primer ataque. Peso pluma esquiva el primer bloqueo si recibe
+              hasta 4. Seis en línea gana 1 ataque por vuelta hasta +3. Autoblocante suma 2 de
+              resistencia en curvas.
+            </p>
+            <p>
+              Toca una carta para verla o arrástrala a tu pista. Las iluminadas están disponibles. ▤
+              Mano · ⚙ Desguace · El número bajo el mazo indica las cartas que quedan.
+            </p>
+          } @else {
+            <h2>Registro</h2>
+            @for (move of m.stack; track move) {
+              <p>
+                ↯ {{ move.side === m.me ? 'Tú' : 'Rival' }} · {{ move.card.name }}
+                {{ move.target?.name }}
+              </p>
+            }
+            @for (s of [m.me, m.ai]; track s) {
+              <p>
+                {{ s === m.me ? 'Tu desguace' : 'Desguace rival' }} ·
+                @for (c of s.discard; track c) {
+                  {{ c.name }} ·
+                } @empty {
+                  vacío
+                }
+              </p>
+            }
+            @for (line of m.log; track $index) {
+              <p>{{ line }}</p>
+            }
+          }
+        }
+      </article>
+    </div>
+  }
+</dialog>
