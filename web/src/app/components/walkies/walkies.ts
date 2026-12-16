@@ -2,8 +2,10 @@ import {Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} 
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
 
-type Room={id:string;name:string;day:string;team:string};
-type Pilot={alias:string;token:string;topic:string;role:'Piloto'|'Líder'|'Cierre'};
+type Member={id:string;alias:string;num:number|null};
+type Directory={channels:{num:number;count:number}[];members:Member[]};
+type Room={num?:number;id:string;name:string;day:string;team:string};
+type Pilot={alias:string;token:string;topic:string;role:'Piloto'|'Líder'|'Cierre'|'Admin'};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
 type Session={type:string};
 @Component({
@@ -37,8 +39,29 @@ export class Walkies implements OnDestroy {
  private wake?:WakeLockSentinel;
  private micRequest=0;
  private loaded=false;
+ channels=signal<Directory['channels']>([]);
+ members=signal<Member[]>([]);
+ filter=signal(''); saving=signal(false);
+ matches=computed(()=>this.members().filter(m=>m.alias.toLowerCase().includes(this.filter().trim().toLowerCase())));
+ async directory(member?:Member,value=''){
+  if(this.saving()||!this.pass.userId())return;
+  const user=this.pass.userId();
+  this.saving.set(true);
+  this.error.set('');this.notice.set('');
+  try{
+   const r=await this.pass.call<Directory>('ts_fixed_radio',member?
+    {p_action:'assign',p_member:member.id,p_num:Number(value)||null}:{p_action:'list'});
+   if(user!==this.pass.userId())return;
+   if(!r.ok){this.error.set(r.error);return}
+   this.channels.set(r.channels);this.members.set(r.members);
+   if(member)this.notice.set(member.alias+(value?' · Canal 0'+value:' · Sin canal fijo'));
+  }finally{this.saving.set(false)}
+ }
+ fixed(num:number){
+  void this.join({id:'fixed-'+num,num,name:'Canal 0'+num,team:String(num),day:''});
+ }
  constructor(){
-  effect(()=>{ const id=this.pass.userId(); if(this.owner && id!==this.owner){this.leave();this.rooms.set([])} });
+  effect(()=>{ const id=this.pass.userId(); if(this.owner && id!==this.owner){this.leave();this.rooms.set([]);this.members.set([]);this.channels.set([])} });
  }
  async open(){
   this.panel().nativeElement.showModal();
@@ -46,7 +69,7 @@ export class Walkies implements OnDestroy {
   if(!this.pass.userId())return;
   this.owner=this.pass.userId()!;
   const seq=this.generation;
-  this.loading.set(true);
+  this.loading.set(true);this.channels.set([]);this.members.set([]);this.filter.set('');void this.directory();
   const r=await this.pass.call<{rooms:Room[]}>('ts_walk',{p_action:'list'});
   if(seq!==this.generation)return;
   this.loading.set(false);
@@ -123,11 +146,13 @@ export class Walkies implements OnDestroy {
   if(!room||this.sending)return;
   this.sending=true;
   clearTimeout(this.pulse);
-  const r=await this.pass.call<{peers:Pilot[];team:string}>('ts_walk',{p_action:action,p_route:room.id,p_token:this.token(),p_tail:tail??null});
+  const r=await this.pass.call<{peers:Pilot[];team:string}>(room.num?'ts_fixed_radio':'ts_walk',room.num?
+   {p_action:action,p_num:room.num,p_token:this.token()}:
+   {p_action:action,p_route:room.id,p_token:this.token(),p_tail:tail??null});
   if(seq!==this.generation)return;
   this.sending=false;
   if(!r.ok||r.team!==room.team||!r.peers.some(p=>p.token===this.token())){
-   if(action==='join'||(r.ok&&r.team!==room.team)){this.leave();this.error.set(r.ok?'Tu convoy ha cambiado. Abre Walkies de nuevo.':r.error);return}
+   if(action==='join'||(room.num&&!r.ok&&['Canal no asignado','Sesión caducada'].includes(r.error))||(r.ok&&r.team!==room.team)){this.leave();this.error.set(r.ok?'Tu convoy ha cambiado. Abre Walkies de nuevo.':r.error);return}
    this.notice.set('Verificando conexión…');this.stopMic();
    this.pulse=window.setTimeout(()=>void this.sync('pulse'),2500);return;
   }
@@ -236,7 +261,7 @@ export class Walkies implements OnDestroy {
  }
  visibility(){if(document.hidden&&this.panel().nativeElement.open){this.leave();this.error.set('Radio desconectada al salir de la pantalla.')}}
  leave(){
-  const token=this.token();
+  const token=this.token(),fixed=this.room()?.num;
   this.generation++;this.owner='';this.sending=false;
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);
   this.stopMic();this.testing.set(false);this.duck(false);
@@ -247,7 +272,10 @@ export class Walkies implements OnDestroy {
   for(const l of this.links.values())void db?.removeChannel(l.ch);
   this.links.clear();this.until.clear();this.online.set([]);this.speakers.set([]);
   this.room.set(null);this.token.set('');this.peers.set([]);this.loading.set(false);this.notice.set('');
-  if(token)void this.pass.call('ts_walk',{p_action:'leave',p_token:token});
+  if(token)void this.pass.call(fixed?'ts_fixed_radio':'ts_walk',{p_action:'leave',p_token:token}).then(()=>{
+   if(fixed&&!this.destroyed&&this.panel().nativeElement.open&&!this.room())void this.directory();
+  });
  }
- ngOnDestroy(){this.leave()}
+ private destroyed=false;
+ ngOnDestroy(){this.destroyed=true;this.leave()}
 }

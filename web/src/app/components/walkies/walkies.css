@@ -37,3 +37,17 @@ p{font-size:14px;line-height:1.5;color:#bac9df;margin:13px 0}
 .warn,[role=status]{color:#ffd591}
 aside{background:#080e19;border-radius:15px;padding:16px;border:1px solid #283955}
 aside p:last-child{margin-bottom:0}
+.bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px;margin-top:12px}
+.bank button{display:grid;gap:4px;text-align:left;background:linear-gradient(135deg,#20375d,#0c172d);transition:transform .16s,border-color .16s}
+.bank button:hover,.bank button:focus-visible{border-color:#90bfff;transform:translateY(-2px)}
+.bank button:active{transform:scale(.96)}
+.bank b{font:italic 900 29px/1 system-ui}
+.bank span{color:#aac0df;font-size:11px}
+.bank .tuned span{color:#57ecc7}
+.bank .tuned{border-color:#328c83}
+details{border-block:1px solid #334768;padding:14px 0;margin:16px 0}
+summary{cursor:pointer;font-weight:700}
+input{box-sizing:border-box;width:100%;padding:12px;background:#0d192e;color:white;border:1px solid #395170;border-radius:10px;font-size:16px}
+.crew{max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+.crew select{width:auto;margin:0;padding:9px}
+@media(prefers-reduced-motion:reduce){.bank button{transition:none}}

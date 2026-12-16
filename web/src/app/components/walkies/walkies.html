@@ -3,7 +3,7 @@
  <header><div><small>TOUGE SPIRIT　/　峠</small><h2>WALKIES</h2></div>
  <button type="button" aria-label="Cerrar Walkies" (click)="panel.close()">✕</button></header>
  <section class="display" [class.live]="speakers().length">
- <div class="status"><span>◉　{{room()?'CONVOY '+room()?.team:'RADIO TS'}}</span>
+ <div class="status"><span>◉　{{room()?.num?'RADIO TS':room()?'CONVOY '+room()?.team:'RADIO TS'}}</span>
  <span>{{room()?(ready()?'EN LÍNEA':'CONECTANDO…'):'EN ESPERA'}}</span></div>
  <div class="scope" [class.running]="speakers().length||testing()" aria-hidden="true">
  @for(n of [3,6,9,5,7,3,9,12,16,8,7,13,16,22,12,16,10,5,9,13,7,5,3,8,4,3,5];track $index){
@@ -12,7 +12,7 @@
  <div aria-live="polite">
  @for(p of peers();track p.token){
  @if(speakers().includes(p.token)){<h3>{{p.token===token()?'Tú':p.alias}} · {{p.role}}</h3>}}
- @if(!speakers().length){<h3>{{testing()?'Prueba de sonido':room()?.name||'Canales de ruta'}}</h3>}
+ @if(!speakers().length){<h3>{{testing()?'Prueba de sonido':room()?.name||'Selecciona un canal'}}</h3>}
  </div>
  </section>
  @if(error()){<p role="alert">{{error()}}</p>}
@@ -41,12 +41,35 @@
  </div>}
  <button class="exit" (click)="leave()">Salir del canal</button>
  }@else{
- @if(!pass.userId()){<p>Inicia sesión y apúntate a una ruta para acceder al canal de tu convoy.</p>}
- @else if(loading()){<p>Buscando tus convoys…</p>}
+ @if(!pass.userId()){<p>Inicia sesión para ver tus canales.</p>}
+ @else if(loading()){<p>Buscando canales…</p>}
  @else{
+ <div class="pair"><small>CANALES FIJOS</small><button [disabled]="saving()" (click)="directory()">{{saving()?'Sincronizando…':'Actualizar'}}</button></div>
+ <div class="bank">
+ @for(c of channels();track c.num){
+ <button [class.tuned]="c.count>0" (click)="fixed(c.num)" [attr.aria-label]="'Entrar al canal '+c.num+' en modo escucha'">
+ <small>CANAL</small><b>0{{c.num}}</b><span>{{c.count?c.count+' en línea':'Libre'}}</span>
+ </button>}
+ </div>
+ @if(channels().length){<p>Entras en modo escucha. Activa el micro cuando quieras hablar.</p>}
+ @else if(!saving()&&!error()){<p>Sin canal fijo asignado.</p>}
+ @if(pass.isAdmin()){
+ <details><summary>Asignar canales · {{members().length}} miembros</summary>
+ <p>Los administradores pueden entrar en los siete. Cada miembro tiene un canal fijo, independiente de las rutas.</p>
+ <input type="search" placeholder="Buscar por alias" aria-label="Buscar por alias" [value]="filter()" (input)="filter.set($any($event.target).value)">
+ <div class="crew">
+ @for(m of matches();track m.id){
+ <label class="person"><strong>{{m.alias}}</strong>
+ <select [value]="m.num||''" [disabled]="saving()" (change)="directory(m,$any($event.target).value); $any($event.target).value=m.num||''">
+ <option value="" [selected]="!m.num">Sin canal</option>
+ @for(n of [1,2,3,4,5,6,7];track n){<option [value]="n" [selected]="m.num===n">Canal 0{{n}}</option>}
+ </select></label>
+ }@empty{<p>Sin resultados</p>}
+ </div></details>}
+ @if(rooms().length){<small>CONVOYS DE RUTA</small>}
  @for(r of rooms();track r.id){
  <button class="route" (click)="join(r)"><small>CONVOY {{r.team}}　·　{{r.day}}</small><strong>{{r.name}}　→</strong>Entrar en modo escucha</button>
- }@empty{<p>Sin convoy asignado. Tu canal aparecerá cuando la organización te coloque en un convoy de una próxima ruta.</p>}
+ }
  }}
  <aside>
  <small>AUDIO DEL COCHE</small>
