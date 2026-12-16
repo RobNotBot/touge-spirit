@@ -118,7 +118,7 @@ begin
   values(p_route,v_convoy,v_uid,p_lat,p_lng,p_accuracy,now())
   on conflict(route_id,convoy) do update
     set leader_id=excluded.leader_id,lat=excluded.lat,lng=excluded.lng,accuracy=excluded.accuracy,updated_at=now()
-    where x.updated_at<now()-interval '3 seconds' or x.leader_id<>v_uid;
+    where x.updated_at<=now()-interval '900 milliseconds' or x.leader_id<>v_uid;
   return jsonb_build_object('ok',true);
 end;
 $$;
@@ -133,13 +133,12 @@ begin
 end;
 $$;
 create or replace function ts_route_map.live(p_route uuid)
-returns jsonb language plpgsql security definer set search_path = ''
+returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
 begin
   if not ts_route_map.can_view(p_route) or not ts_route_map.active_day(p_route) then
     return jsonb_build_object('ok',false,'error','Ubicaciones no disponibles.');
   end if;
-  delete from ts_route_map.positions where updated_at<now()-interval '45 seconds';
   return jsonb_build_object('ok',true,'positions',coalesce((
     select jsonb_agg(jsonb_build_object('convoy',p.convoy,'lat',p.lat,'lng',p.lng,
       'accuracy',p.accuracy,'updated_at',p.updated_at) order by p.convoy::int)
@@ -168,7 +167,7 @@ language sql security invoker set search_path='' as $$ select ts_route_map.ping(
 create or replace function public.ts_map_stop(p_route uuid) returns jsonb
 language sql security invoker set search_path='' as $$ select ts_route_map.stop(p_route); $$;
 create or replace function public.ts_map_live(p_route uuid) returns jsonb
-language sql security invoker set search_path='' as $$ select ts_route_map.live(p_route); $$;
+language sql stable security invoker set search_path='' as $$ select ts_route_map.live(p_route); $$;
 revoke execute on function public.ts_map_get(uuid),public.ts_map_save(uuid,jsonb),
   public.ts_map_ping(uuid,double precision,double precision,double precision),public.ts_map_stop(uuid),public.ts_map_live(uuid)
   from public,anon,authenticated;
