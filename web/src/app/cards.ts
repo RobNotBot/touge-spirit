@@ -11,27 +11,19 @@ import { computed } from '@angular/core';
 import { PassService } from './services/pass.service';
 import { edition } from './edition';
 
-import {
-  kits,
-  groups,
-  normalize,
-  change,
-  stats,
-  engineProfile,
-  required,
-  compatible,
-} from './tuning';
+import { kits, progression, stats, engineProfile } from './tuning';
 import { EngineAudio, Clip } from './engine-audio';
 
 export function deck(
   cars: Car[],
-  parts: ReadonlyMap<string, number | number[]> = new Map(),
+  experience: ReadonlyMap<string, number> = new Map(),
 ) {
   return cars
     .filter((c) => c.type === 'coche')
     .map((c) => {
       const engine = engineProfile(c);
-      const installed = normalize(parts.get(c.id), engine.turbo);
+      const xp = experience.get(c.id) ?? 0;
+      const { installed, nextStep, steps } = progression(engine, c.cv ?? 0, xp);
       // Escalas ficticias de arcade. Nunca se escriben en la ficha del vehículo.
       const power = Math.min(1, Math.sqrt((c.cv || 100) / 500));
       const modern = Math.min(1, Math.max(0, ((c.year || 2000) - 1980) / 50));
@@ -44,6 +36,9 @@ export function deck(
       return {
         engine,
         installed,
+        xp,
+        nextStep,
+        steps,
         ...edition(c),
         id: c.id,
         publicCarId: c.publicCarId,
@@ -88,14 +83,6 @@ export class Cards {
   readonly garage = inject(GarageService);
   readonly pass = inject(PassService);
   readonly kits = kits;
-  readonly groups = groups;
-  readonly compatible = compatible;
-  readonly section = signal(0);
-  readonly bundle = computed(() =>
-    required(!!this.current()?.engine.turbo)
-      .map((i) => kits[i].name)
-      .join(' + '),
-  );
   private readonly audio = new EngineAudio();
   readonly playing = signal('');
   readonly soundError = signal(false);
@@ -127,20 +114,18 @@ export class Cards {
   ngOnDestroy() {
     this.audio.close();
   }
-  remove(id: number) {
-    const c = this.current();
-    if (!c || this.mode() === 'game') return;
-    this.persist(
-      c,
-      normalize(
-        c.installed.filter((x) => x !== id),
-        c.engine.turbo,
-      ),
-    );
-  }
+  private readonly owner = this.pass.radioClient?.()
+    ? this.pass.userId()
+    : null;
+  readonly cloud = !!this.owner;
   private readonly key =
     'touge.cards.v1' + (this.pass.userId() ? '.' + this.pass.userId() : '');
-  private readonly parts = signal(new Map<string, number | number[]>());
+  private readonly experience = signal(new Map<string, number>());
+  readonly syncing = signal(false);
+  readonly failed = signal(false);
+  private played: string[] = [];
+  private pending?: { match: string; played: string[]; prize: string | null };
+  readonly gains = signal<string[]>([]);
   private readonly ids = signal<string[]>([]);
   readonly stock = computed(() => deck(this.garage.cars()));
   get all() {
@@ -156,7 +141,7 @@ export class Cards {
       ),
   );
   readonly collection = computed(() => {
-    const list = deck(this.garage.cars(), this.parts());
+    const list = deck(this.garage.cars(), this.experience());
     const own = list.filter((c) => this.isMine(c));
     const byId = new Map(list.map((c) => [c.id, c]));
     const earned = this.ids()
@@ -173,23 +158,6 @@ export class Cards {
       this.collection().find((c) => c.id === this.selected()) ??
       this.collection()[0],
   );
-  equip(i: number) {
-    const c = this.current();
-    if (!c || !kits[i] || this.mode() === 'game') return;
-    this.persist(c, change(c.installed, i, c.engine.turbo));
-  }
-  private persist(c: Card, ids: number[]) {
-    this.stop();
-    this.parts.update((old) => new Map(old).set(c.id, ids));
-    try {
-      localStorage.setItem(
-        this.key + '.kits',
-        JSON.stringify([...this.parts()]),
-      );
-    } catch {
-      this.local = false;
-    }
-  }
   readonly mode = signal<'home' | 'game' | 'album' | 'end'>('home');
   hand: Card[] = [];
   opponents: Card[] = [];
@@ -206,20 +174,22 @@ export class Cards {
       const data: unknown = JSON.parse(localStorage.getItem(this.key) || '[]');
       if (Array.isArray(data))
         ids = [...new Set(data.filter((x) => typeof x === 'string'))];
-      const saved: unknown = JSON.parse(
-        localStorage.getItem(this.key + '.kits') || '[]',
-      );
-      if (Array.isArray(saved))
-        this.parts.set(
-          new Map(
-            saved.filter(
-              (x) =>
-                Array.isArray(x) &&
-                typeof x[0] === 'string' &&
-                (Array.isArray(x[1]) || Number.isInteger(x[1])),
-            ),
+      const saved = JSON.parse(localStorage.getItem(this.key + '.xp') || '{}');
+      this.experience.set(
+        new Map(
+          Object.entries(saved).filter(
+            (entry): entry is [string, number] =>
+              typeof entry[1] === 'number' &&
+              Number.isInteger(entry[1]) &&
+              entry[1] >= 0 &&
+              entry[1] <= 15,
           ),
-        );
+        ),
+      );
+      if (this.owner)
+        this.pending =
+          JSON.parse(localStorage.getItem(this.key + '.pending') || 'null') ??
+          undefined;
     } catch {
       this.local = false;
     }
@@ -228,6 +198,67 @@ export class Cards {
       this.all.filter((c) => !ids.includes(c.id) && !this.isMine(c)),
     ).slice(0, Math.max(0, 7 - available));
     this.save([...ids, ...add.map((c) => c.id)]);
+    if (this.owner) void this.sync();
+  }
+  async sync() {
+    if (!this.owner || this.syncing()) return;
+    this.syncing.set(true);
+    this.failed.set(false);
+    const job = this.pending;
+    try {
+      const data = await this.pass.call<{
+        ids: string[];
+        xp: Record<string, number>;
+      }>('arcade_progress', {
+        p_owner: this.owner,
+        p_seed: this.ids(),
+        p_match: job?.match ?? null,
+        p_played: job?.played ?? [],
+        p_prize: job?.prize ?? null,
+      });
+      if (!data.ok || !Array.isArray(data.ids)) throw Error('Arcade');
+      this.pending = undefined;
+      this.apply(data.ids, new Map(Object.entries(data.xp)), job?.played ?? []);
+      try {
+        localStorage.removeItem(this.key + '.pending');
+      } catch {
+        this.local = false;
+      }
+    } catch {
+      this.failed.set(true);
+    } finally {
+      this.syncing.set(false);
+    }
+  }
+  private apply(ids: string[], values: Map<string, number>, played: string[]) {
+    const previous = this.experience();
+    this.experience.set(values);
+    this.save(ids);
+    this.gains.set(
+      this.collection()
+        .filter((c) => played.includes(c.id))
+        .map((c) => {
+          const before = previous.get(c.id) ?? 0;
+          const unlocked = c.steps
+            .filter((step) => step.at > before && step.at <= c.xp)
+            .flatMap((step) => step.items.map((i) => kits[i].name));
+          return (
+            c.name +
+            ' · ' +
+            c.xp +
+            '/15 XP' +
+            (unlocked.length ? ' · ' + unlocked.join(' + ') : '')
+          );
+        }),
+    );
+    try {
+      localStorage.setItem(
+        this.key + '.xp',
+        JSON.stringify(Object.fromEntries(values)),
+      );
+    } catch {
+      this.local = false;
+    }
   }
   save(ids: string[]) {
     this.ids.set(ids);
@@ -238,6 +269,9 @@ export class Cards {
     }
   }
   start() {
+    if (this.syncing() || this.failed() || this.mode() === 'game') return;
+    this.played = [];
+    this.gains.set([]);
     this.stop();
     this.round = this.wins = this.losses = 0;
     this.prize = undefined;
@@ -269,6 +303,7 @@ export class Cards {
   play(c: Card) {
     this.stop();
     if (this.result || !this.hand.slice(0, 3).includes(c)) return;
+    this.played.push(c.id);
     const diff =
       this.rule.score(c) - this.rule.score(this.opponents[this.round]);
     if (diff > 0) this.wins++;
@@ -291,7 +326,31 @@ export class Cards {
       this.prize = shuffle(
         this.all.filter((c) => !this.collection().some((h) => h.id === c.id)),
       )[0];
-      if (this.prize) this.save([this.prize.id, ...this.ids()]);
+    }
+    if (this.owner) {
+      this.pending = {
+        match: crypto.randomUUID(),
+        played: this.played,
+        prize: this.prize?.id ?? null,
+      };
+      try {
+        localStorage.setItem(
+          this.key + '.pending',
+          JSON.stringify(this.pending),
+        );
+      } catch {
+        this.local = false;
+      }
+      void this.sync();
+    } else {
+      const values = new Map(this.experience());
+      for (const id of this.played)
+        values.set(id, Math.min(15, (values.get(id) ?? 0) + 1));
+      this.apply(
+        this.prize ? [this.prize.id, ...this.ids()] : this.ids(),
+        values,
+        this.played,
+      );
     }
     this.mode.set('end');
   }

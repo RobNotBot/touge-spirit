@@ -41,7 +41,7 @@
       </details>
     </div>
     <div>
-      <small>Taller virtual · Primera carta del duelo</small>
+      <small>Evolución · Primera carta del duelo</small>
       <label
         >Elige tu carta
         <select
@@ -67,42 +67,28 @@
         max="100"
       ></progress>
       }
-      <p>Puntos de juego · Máximo 100. Cada pieza sustituye a la del mismo tipo. Puedes combinar piezas de distintos tipos.</p>
+      <p>Valores de juego según potencia y año. Cada coche que uses gana 1 XP al terminar las cinco rondas, incluso si pierdes.</p>
     </div>
     <div class="bench">
-      <div class="bar"><strong>Preparación · {{c.installed.length}} piezas</strong>
-        <button [disabled]="!c.installed.length" (click)="equip(0)">Volver a serie</button>
-      </div>
-      @if(c.installed.length){
-        <div class="fitted">
-          @for(id of c.installed;track id){
-            <button (click)="remove(id)" [attr.aria-label]="'Quitar '+kits[id].name">{{kits[id].name}} ×</button>
-          }
-        </div>
-      }
-      <div class="categories" role="group" aria-label="Sección del taller">
-        @for(group of groups;track group;let i=$index){
-          <button [attr.aria-pressed]="section()===i" (click)="section.set(i)">{{group}}</button>
-        }
-      </div>
-      @if(section()===0){
-        <p>Stage 2 incluye {{bundle()}}. Sustituye a Stage 1. Si quitas una pieza necesaria también se retira la Stage 2.</p>
-      }
-      <div class="parts">
-        @for(kit of kits;track kit.name;let i=$index){
-          @if(kit.group===section() && compatible(i,c.engine.turbo)){
-            @let fitted=c.installed.includes(i);
-            <button class="part" [attr.aria-pressed]="fitted" (click)="fitted?remove(i):equip(i)">
-              {{fitted?'✓ ':''}}{{kit.name}}
-              <small>@if(kit.acc){ {{kit.acc>0?'+':''}}{{kit.acc}} acel. } @if(kit.speed){ {{kit.speed>0?'+':''}}{{kit.speed}} vel. } @if(kit.grip){ {{kit.grip>0?'+':''}}{{kit.grip}} agarre }</small>
-              @if(i===8){<small>+ piezas del paquete</small>}
-            </button>
-          }
-        }
-      </div>
+      <div class="bar"><strong>Progreso de {{c.name}}</strong><b>{{c.xp}} / 15 XP</b></div>
+      <progress aria-label="Experiencia del coche" [value]="c.xp" max="15"></progress>
+      @if(c.nextStep;as step){
+        <p>Siguiente mejora en {{step.at-c.xp}} {{step.at-c.xp===1 ? "duelo" : "duelos"}} con este coche · @for(i of step.items;track i){ <b>{{kits[i].name}} </b> }</p>
+      }@else{<p>Preparación completa</p>}
+      <p>Instalado · @for(i of c.installed;track i;let last=$last){ {{kits[i].name}}{{last?'':' · '}} }@empty{De serie}</p>
+      <details>
+        <summary>Ver desbloqueos automáticos</summary>
+        <ol class="path">
+          @for(step of c.steps;track step.at){
+          <li [class.done]="step.at<=c.xp">
+            <b>{{step.at<=c.xp?'✓ ':''}}{{step.at}} XP</b>
+            <span>@for(i of step.items;track i){ {{kits[i].name}} }</span>
+          </li>}
+        </ol>
+        <p>Las piezas de nivel superior sustituyen a las anteriores del mismo tipo. La preparación depende del motor y los CV de la carta base.</p>
+      </details>
     </div>
   </div>
-
   @if(!mine().size){
   <p>
     Al publicar o reclamar tu coche en <a href="#garaje">El garaje</a>, su carta
@@ -141,16 +127,19 @@
     {{wins>losses?'Victoria':wins===losses?'Empate':'Derrota'}} · {{wins}} —
     {{losses}}
   </h3>
-  @if(prize){
+  @if(gains().length){<ul aria-live="polite">@for(line of gains();track $index){<li>{{line}}</li>}</ul>}
+  @if(prize && !failed() && !syncing()){
   <p>¡Nueva carta! {{prize.name}} · {{prize.rarity}}</p>
   } }
   <p>
     Juega cinco rondas contra la máquina. Elige por potencia, año o
     prestaciones. Gana más rondas que tu rival para desbloquear una carta nueva.
   </p>
+  @if(syncing()){<p role="status">Sincronizando tu garaje…</p>}
+  @if(failed()){<p role="alert">No se pudo sincronizar. Reintenta antes de jugar.</p><button (click)="sync()">Reintentar</button>}
   <button
     class="primary"
-    [disabled]="all.length<12 || collection().length<7"
+    [disabled]="syncing() || failed() || all.length<12 || collection().length<7"
     (click)="start()"
   >
     {{mode()==='end'?'Jugar otra vez':'Empezar duelo'}} →
@@ -173,7 +162,7 @@
       <small>{{c.rarity}} @if(isMine(c)){ · Tu coche }</small>
       <img [src]="c.image" alt="" loading="lazy" />
       <strong>{{c.name}}</strong>
-      <small>{{c.owner}}</small>
+      <small>{{c.owner}} · {{c.xp}} XP</small>
       @if(mode()==='game'){<span><b>{{stat(c)}}</b></span
       >} @else {<span><b>{{c.cv||'—'}} CV</b> <b>{{c.year||'—'}}</b></span
       >}
@@ -186,5 +175,5 @@
     }
   </div>
   }
-  <p class="note">Colección guardada en este navegador · Sin puntos del pase</p>
+  <p class="note">{{cloud?'Progreso de tu cuenta':'Progreso en este navegador'}} · Sin puntos del pase</p>
 </div>
