@@ -1,4 +1,4 @@
-import {CallAudio} from '../walkies/call-audio';
+import type {CallAudio} from '../walkies/call-audio';
 import {VoiceCard,connectMic,voiceBus} from '../walkies/voice-card';
 import {VoiceMonitor} from '../walkies/voice-monitor';
 import {afterNextRender,input,untracked,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
@@ -81,11 +81,11 @@ export class Discars implements OnDestroy {
  private micRequest=0;
  private loaded=false;
 
- readonly callAudio=new CallAudio();
+ callAudio?:CallAudio;
  visibility(){
   if(document.hidden){this.monitor.stop();this.release()}
   if(!this.room()||!this.expires)return;
-  this.callAudio.resume(true);
+  this.callAudio?.resume(true);
   if(!document.hidden&&Date.now()<this.expires&&this.peers().length)void this.sync('pulse');
  }
  monitor=new VoiceMonitor();
@@ -201,7 +201,7 @@ export class Discars implements OnDestroy {
   this.monitor.stop();
   try{
    const ctx=await this.audio() as AudioContext & {setSinkId:(id:string)=>Promise<void>};
-   await ctx.setSinkId(id);this.callAudio.direct();this.sink.set(id);await this.test();
+   await ctx.setSinkId(id);this.callAudio?.direct();this.sink.set(id);await this.test();
   }catch{this.error.set('Elige la salida de sonido en el teléfono y prueba otra vez.')}
  }
  async test(){
@@ -228,6 +228,9 @@ export class Discars implements OnDestroy {
   try{
    await this.audio();
    if(seq!==this.generation)return;
+   const audioModule=await import('../walkies/call-audio');
+   if(seq!==this.generation)return;
+   this.callAudio=new audioModule.CallAudio();
    if(this.context)this.callAudio.start(this.context,this.sink());
    this.expires=Date.now()+22000;
    this.tick=window.setInterval(()=>this.refresh(),100);
@@ -288,7 +291,7 @@ export class Discars implements OnDestroy {
  private receive(p:Pilot,l:Link,payload:unknown){
   const c=this.context;
   if(!c||!l.ready||typeof payload!=='string'||payload.length!==3840||l.next>c.currentTime+.55)return;
-  if(c.state!=='running'){this.callAudio.resume();return}
+  if(c.state!=='running'){this.callAudio?.resume();return}
   try{
    const str=atob(payload);
    if(str.length!==2880)return;
@@ -345,7 +348,7 @@ export class Discars implements OnDestroy {
  }
  private refresh(){
   if(Date.now()>this.expires){this.leave();this.error.set('Se perdió la conexión con la sala. Vuelve a entrar.');return}
-  this.callAudio.resume();
+  this.callAudio?.resume();
   const keys=this.peers().filter(p=>(this.until.get(p.token)??0)>Date.now()).map(p=>p.token);
   if(keys.join()!==this.speakers().join())this.speakers.set(keys);
   
@@ -372,7 +375,7 @@ export class Discars implements OnDestroy {
   this.stopMic();this.testing.set(false);
   
   this.loaded=false;
-  this.callAudio.stop();this.expires=0;
+  this.callAudio?.stop();this.callAudio=undefined;this.expires=0;
   void this.context?.close();this.context=undefined;this.sink.set('');this.outputs.set([]);
   const db=this.pass.radioClient();
   for(const l of this.links.values())void db?.removeChannel(l.ch);
