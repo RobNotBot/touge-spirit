@@ -87,7 +87,10 @@ export class AccountGarageService {
     return this.pass.publicCars().some((p) => p.claim === carId);
   }
 
+  private revision = 0;
+
   private async publish(list: PublicCar[]) {
+    const revision = ++this.revision;
     if (!list.length) {
       this.garage.setAccountCars([]);
       return;
@@ -98,6 +101,7 @@ export class AccountGarageService {
     } catch (e) {
       console.error('[garaje]', e); // sin catálogo salen igual, sin curiosidades ni ficha
     }
+    if (revision !== this.revision) return;
     const statics = new Map(this.garage.staticCars().map((c) => [c.id, c]));
     this.garage.setAccountCars(list.map((p) => this.toCar(p, cat, statics.get(p.claim ?? ''))));
   }

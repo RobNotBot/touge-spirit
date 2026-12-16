@@ -33,6 +33,7 @@ export class GarageService {
     return [...merged, ...extra.filter((c) => !staticIds.has(c.id))];
   });
   /** Ficha pedida por enlace (#coche/<id>) que aún no ha llegado (coche de cuenta). */
+  private pendingHash: string | null = null;
   private pendingOpen: string | null = null;
   /** Fecha de alta más reciente entre las fichas visibles de ambas fuentes. */
   readonly lastEntry = computed(() => {
@@ -107,7 +108,7 @@ export class GarageService {
       // con foto (el garaje entra por los ojos).
       .sort((a, b) =>
         (this.sort() === 'recent' ? (b.role ? 1 : 0) - (a.role ? 1 : 0) : 0)
-        || (b.photos.length ? 1 : 0) - (a.photos.length ? 1 : 0)
+        || (this.sort() === 'recent' ? Number(!!b.photos.length) - Number(!!a.photos.length) : 0)
         || SORTERS[this.sort()](a, b));
   });
 
@@ -152,8 +153,9 @@ export class GarageService {
   }
   showMore() { this.shown.update((n) => n + CONFIG.garagePageSize); }
 
-  open(id: string) {
+  open(id: string, fromLink = false) {
     if (!this.cars().some((c) => c.id === id)) {
+      this.pendingHash = fromLink ? location.hash : null;
       this.pendingOpen = id;
       return;
     }
@@ -162,13 +164,15 @@ export class GarageService {
   }
   setAccountCars(cars: Car[]) {
     this.accountCars.set(cars);
+    if (this.pendingHash && location.hash !== this.pendingHash) this.pendingOpen = null;
     if (this.pendingOpen && cars.some((c) => c.id === this.pendingOpen)) this.open(this.pendingOpen);
   }
-  close() { this.selectedId.set(null); }
+  close() { this.pendingOpen = null; this.selectedId.set(null); }
   /** Pasa a la ficha anterior/siguiente dentro de los resultados filtrados. */
   step(dir: 1 | -1) {
     const list = this.filtered();
     const i = list.findIndex((c) => c.id === this.selectedId());
+    if (i < 0) return;
     const next = list[i + dir];
     if (next) this.selectedId.set(next.id);
   }

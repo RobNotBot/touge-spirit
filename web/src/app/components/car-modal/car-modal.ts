@@ -147,8 +147,12 @@ export class CarModal {
 
   protected fromHash() {
     const m = location.hash.match(/^#coche\/(.+)$/);
-    if (m) this.garage.open(decodeURIComponent(m[1]));
-    else if (this.garage.selectedId()) this.garage.close(); // p. ej. botón "atrás" del móvil
+    if (m) {
+      let id: string;
+      try { id = decodeURIComponent(m[1]); }
+      catch { this.garage.close(); return; }
+      this.garage.open(id, true);
+    } else this.garage.close(); // p. ej. botón "atrás" del móvil
   }
 
   /** Evento "close" del <dialog> (Escape, botón cerrar o clic fuera). */
