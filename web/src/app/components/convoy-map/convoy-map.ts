@@ -8,7 +8,6 @@ interface Plan { points: Point[]; anchors: Point[]; source: Source }
 interface Live { convoy: string; lat: number; lng: number; accuracy: number; updated_at: string }
 
 const STADIUM: Point = [36.8400442, -2.4354344];
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ROUTER = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
 const MAX_POINTS = 10000;
 const MAX_ANCHORS = 50;
@@ -35,28 +34,6 @@ function km(points: Point[]) {
   }
   return total;
 }
-// Carga diferida con versiones y hashes oficiales; no ejecuta nada al prerenderizar.
-let leaflet: Promise<any> | null = null;
-function loadLeaflet(): Promise<any> {
-  if (leaflet) return leaflet;
-  leaflet = new Promise((resolve,reject) => {
-    const link=document.createElement('link'), script=document.createElement('script');
-    link.rel='stylesheet';
-    link.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
-    link.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
-    link.crossOrigin='anonymous';
-    script.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
-    script.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
-    script.crossOrigin='anonymous';
-    let css=false, js=false;
-    const finish=()=>{ if(css && js) resolve((window as unknown as {L:unknown}).L); };
-    const fail=()=>{link.remove();script.remove();reject(new Error('No se pudo cargar el mapa.'));};
-    link.onload=()=>{css=true;finish();}; script.onload=()=>{js=true;finish();};
-    link.onerror=fail;script.onerror=fail;document.head.append(link,script);
-  }).catch(e=>{leaflet=null;throw e;});
-  return leaflet;
-}
-
 @Component({
   selector:'app-convoy-map',
   changeDetection:ChangeDetectionStrategy.OnPush,
@@ -79,7 +56,7 @@ function loadLeaflet(): Promise<any> {
               <span>{{ problem() }}</span>
               <button type="button" class="map-btn" (click)="retryGoogle()">Reintentar Google Maps</button>
             }
-          </div><div #preview class="map-canvas" aria-label="Vista previa de Almería"></div>} }
+          </div><div #preview [hidden]="!!problem()" class="map-canvas" aria-label="Vista previa de Almería"></div>} }
         @else {
           <label class="route-label">Actividad
             <select [value]="selected()" (change)="choose($any($event.target).value)">
@@ -99,9 +76,9 @@ function loadLeaflet(): Promise<any> {
               <button type="button" class="map-btn" (click)="retryGoogle()">Reintentar Google Maps</button>
             }
           </div>
-          <div class="map-frame">
+          <div class="map-frame" [hidden]="!!problem()">
               <div #mapElement class="map-canvas" aria-label="Mapa interactivo con el trazado fijo y posiciones de los convoyes"></div>
-              @if(!mapReady()) {<span class="map-loading">{{problem() ? 'Cargando mapa alternativo…' : 'Cargando Google Maps…'}}</span>}
+              @if(!mapReady() && !problem()) {<span class="map-loading">Cargando Google Maps…</span>}
             </div>
           @if (selected()) {
             @if (loaded() && points().length < 2 && !editing()) {<p class="hint">Aún no hay un trazado publicado para esta actividad.</p>}
@@ -155,7 +132,6 @@ function loadLeaflet(): Promise<any> {
             </div>
             @if (message()) {<p class="notice" role="status">{{ message() }}</p>}
             @if(googleActive()){<span class="hint">Google Maps · Trazado de Touge Spirit</span>}
-            @else if(mapReady()){<a class="issue" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">OpenStreetMap · Informar de un error</a>}
           }
         }
       }
@@ -176,8 +152,8 @@ function loadLeaflet(): Promise<any> {
     .map-loading{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#242832}
     .map-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;font-size:.85rem;color:var(--muted)}.map-toolbar b{font-size:1.1rem;color:var(--text)}
     .editor,.live-panel{display:grid;gap:.75rem;padding:1rem;background:var(--bg-2);border-radius:12px;border:1px solid var(--line);min-width:0}
-    .notice{background:#7398ff12;border-left:3px solid var(--accent-hi);padding:.7rem .85rem;margin:0;overflow-wrap:anywhere}.notice a,.issue{color:var(--accent-hi);text-decoration:underline}
-    .hint,.issue{font-size:.82rem;color:var(--muted);margin:0}.verify{display:flex;gap:.55rem;align-items:flex-start;font-size:.9rem}.verify input{margin-top:.25rem;accent-color:var(--accent)}
+    .notice{background:#7398ff12;border-left:3px solid var(--accent-hi);padding:.7rem .85rem;margin:0;overflow-wrap:anywhere}.notice a{color:var(--accent-hi);text-decoration:underline}
+    .hint{font-size:.82rem;color:var(--muted);margin:0}.verify{display:flex;gap:.55rem;align-items:flex-start;font-size:.9rem}.verify input{margin-top:.25rem;accent-color:var(--accent)}
     .file{position:relative;overflow:hidden;cursor:pointer}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
     .point-list{display:grid;gap:.3rem;max-height:180px;overflow:auto}.point-list:empty{display:none}.point-list div{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font:600 .8rem var(--font-tech)}
     .live-list{display:flex;gap:.5rem;flex-wrap:wrap}.convoy-chip{display:flex;gap:.45rem;align-items:center}.live-dot{height:9px;width:9px;background:var(--green);border-radius:50%}
@@ -245,27 +221,25 @@ export class ConvoyMap implements OnDestroy {
       const preview=this.preview()?.nativeElement;
       const el=this.element()?.nativeElement??preview;
       if(!el)return;
-      let active=true, backup=false;
+      let active=true, failed=false;
       this.problem.set('');this.satellite.set(true);
-      const fallback=(error?:unknown)=>{
-        if(!active||backup)return;
-        backup=true;
+      const onMapError=(error?:unknown)=>{
+        if(!active||failed)return;
+        failed=true;
         this.googleActive.set(false);
         const reason=error instanceof Error && error.message!=='Maps authentication'?'No se pudo cargar Google Maps.':'Google Maps rechazó la conexión.';
-        this.problem.set(reason+(preview?'':' Mapa alternativo · OpenStreetMap'));
+        this.problem.set(reason);
         this.map?.remove();this.map=undefined;this.mapReady.set(false);
         el.replaceChildren();
-        if(preview)return;
-        void loadLeaflet().then(L=>mount(L,false)).catch(()=>{if(active)this.message.set('No se pudo cargar el mapa. Vuelve a abrirlo.');});
+        this.traceLayer=undefined;this.liveLayer=undefined;this.ownLayer=undefined;
       };
-      const unsubscribe=watchAuth(fallback);
+      const unsubscribe=watchAuth(onMapError);
       onCleanup(()=>{active=false;unsubscribe();this.googleActive.set(false);this.map?.remove();this.map=undefined;this.traceLayer=undefined;this.liveLayer=undefined;this.ownLayer=undefined;this.mapReady.set(false);});
-      const mount=(L:any,google:boolean)=>{
-        if(!active||(google&&backup))return;
-        this.googleActive.set(google);
-        this.L=L;this.map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(STADIUM,14);
+      const mount=(L:any)=>{
+        if(!active||failed)return;
+        this.googleActive.set(true);
+        this.L=L;this.map=L.map(el).setView(STADIUM,14);
         if(preview)return;
-        if(!google)L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(this.map);
         this.traceLayer=L.layerGroup().addTo(this.map);
         this.liveLayer=L.layerGroup().addTo(this.map);
         this.ownLayer=L.layerGroup().addTo(this.map);
@@ -274,7 +248,7 @@ export class ConvoyMap implements OnDestroy {
         });
         this.mapReady.set(true);this.renderTrace();this.renderLive();this.fit();
       };
-      void googleLayer().then(L=>mount(L,true)).catch(fallback);
+      void googleLayer().then(mount).catch(onMapError);
     });
     effect(()=>{this.points();this.anchors();this.editing();this.mapReady();this.renderTrace();});
     effect(()=>{this.live();this.mapReady();this.renderLive();});
