@@ -1,5 +1,5 @@
 import {VoiceMonitor} from '../walkies/voice-monitor';
-import {input,untracked,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
+import {afterNextRender,input,untracked,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
 
@@ -58,7 +58,45 @@ export class Discars implements OnDestroy {
   }catch{this.error.set('Comprueba los permisos del micrófono y el dispositivo de entrada.')}
  }
  request=input(0);
+ invited=signal(0);
+ sharing=signal(0);
+ sharePanel=viewChild.required<ElementRef<HTMLDialogElement>>('sharePanel');
+ feedback=signal('');
+ canShare=typeof navigator!=='undefined'&&typeof navigator.share==='function';
+ inviteUrl=computed(()=>'https://touge-spirit.vercel.app/?discars='+this.sharing());
+ inviteText=computed(()=>'🎮 ¿Te vienes a jugar? Entra en «'+this.names[this.sharing()-1]+'», nuestra sala de voz en Discars · Touge Spirit.');
+ whatsapp=computed(()=>'https://wa.me/?text='+encodeURIComponent(this.inviteText()+'\n'+this.inviteUrl()));
+ invite(n:number){
+  this.sharing.set(n);this.feedback.set('');
+  this.sharePanel().nativeElement.showModal();
+ }
+ async copyLink(){
+  try{await navigator.clipboard.writeText(this.inviteUrl());this.feedback.set('Enlace copiado')}
+  catch{this.feedback.set('Selecciona el enlace de arriba y cópialo.')}
+ }
+ async shareLink(){
+  try{await navigator.share({title:'Discars · Touge Spirit',text:this.inviteText(),url:this.inviteUrl()})}
+  catch(e){if((e as Error).name!=='AbortError')this.feedback.set('Puedes copiar el enlace y pegarlo en tu chat.')}
+ }
+ loginForRoom(){
+  try{sessionStorage.setItem('ts:invite',this.invited()+'|'+Date.now())}catch{}
+  this.panel().nativeElement.close();
+ }
+ private clearInvite(){
+  try{sessionStorage.removeItem('ts:invite')}catch{}
+  const url=new URL(location.href);
+  if(url.searchParams.has('discars')){url.searchParams.delete('discars');history.replaceState(history.state,'',url)}
+ }
  constructor(){
+  afterNextRender(()=>{
+   const link=new URLSearchParams(location.search).get('discars');
+   let n=link;
+   if(!link){try{
+    const [saved,time]=(sessionStorage.getItem('ts:invite')||'').split('|');
+    if(Date.now()-Number(time)<1800000&&/^[1-3]$/.test(saved)){this.invited.set(Number(saved));if(this.pass.userId())n=saved}
+   }catch{}}
+   if(n&&/^[1-3]$/.test(n)){this.invited.set(Number(n));this.open()}
+  });
   effect(()=>{if(this.request())untracked(()=>this.open())});
   effect(()=>{
    const id=this.pass.userId(),profile=this.pass.profile(),accountStatus=this.pass.status();
@@ -74,6 +112,7 @@ export class Discars implements OnDestroy {
   if(!r.ok){if(!prompt)this.error.set(r.error);return}
   this.slots.set(r.slots);
   if(prompt||!this.picker().nativeElement.open)this.games.set(r.games??[]);
+  if(prompt&&this.invited()){this.clearInvite();if(!this.panel().nativeElement.open)this.open();return}
   if(prompt&&r.games===null&&!this.picker().nativeElement.open)this.edit();
  }
  edit(){this.draft.set([...this.games()]);this.gameError.set('');this.search.set('');this.picker().nativeElement.showModal()}
@@ -141,7 +180,7 @@ export class Discars implements OnDestroy {
   this.monitor.stop();
   if(this.room())return;
   if(!this.pass.userId())return;
-  this.room.set(room);this.panel().nativeElement.scrollTop=0;this.error.set('');this.notice.set('');
+  this.invited.set(0);this.clearInvite();this.room.set(room);this.panel().nativeElement.scrollTop=0;this.error.set('');this.notice.set('');
   const seq=++this.generation;
   this.token.set(crypto.randomUUID());
   try{

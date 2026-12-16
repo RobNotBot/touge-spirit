@@ -4,7 +4,14 @@
 <dialog #panel aria-label="Discars" (close)="close()">
 <header><div><small>TOUGE SPIRIT　/　VOZ</small><h2>DISCARS</h2></div>
 <button (click)="panel.close()">{{room()?'Minimizar':'Cerrar'}}</button></header>
-@if(!pass.userId()){<p>Inicia sesión para entrar a las salas.</p>}@else{
+@if(invited();as n){
+<section class="hero"><small>INVITACIÓN · SALA 0{{n}}</small><h3>{{names[n-1]}}</h3>
+@if(pass.userId()){
+<button class="main" [disabled]="slots()[n-1]>=10" (click)="join({name:names[n-1],team:''+n})">{{slots()[n-1]>=10?'Sala completa':'Entrar con el micro apagado'}}</button>
+}@else if(pass.status()==='loading'){<p>Comprobando sesión…</p>}
+@else{<p>Entra con tu cuenta de Touge Spirit para unirte.</p><a class="inviteLink" href="#perfil" (click)="loginForRoom()">Iniciar sesión</a>}
+</section>}
+@if(!pass.userId()){@if(!invited()){<p>Inicia sesión para entrar a las salas.</p>}}@else{
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(notice()){<p role="status">{{notice()}}</p>}
 @if(room();as r){
@@ -12,7 +19,7 @@
 <div class="bars" aria-hidden="true">@for(i of [2,6,9,3,7,5,8,2,4,8,2,5,6,3,8,4,6,2,4,7,3,6,2];track $index){
 <i [class.on]="speakers().length" [style.animation-delay.ms]="-83*$index" [style.height.px]="speakers().length?i*4:4"></i>}</div>
 </section>
-<div class="tools">
+<button class="library" (click)="invite(+r.team)">↗　Invitar a esta sala</button><div class="tools">
 <button class="main" [disabled]="!ready()||busy()||deaf()" (click)="mic()?stopMic():enable()">{{busy()?'Esperando permiso…':mic()?'Silenciar micro':'Activar micro'}}</button>
 <button [class.red]="deaf()" (click)="deafen()">{{deaf()?'Recuperar audio':'Ensordecer'}}</button>
 <button class="red" (click)="exit()">Salir</button></div>
@@ -34,8 +41,8 @@
 }@else{
  <h3>Salas de voz</h3><p>Entra en modo escucha y activa el micro cuando quieras. Hasta diez personas por sala.</p>
  @for(name of names;track name;let i=$index){
- <button class="room" [disabled]="slots()[i]>=10" (click)="join({name:name,team:''+(i+1)})">
- <b>0{{i+1}}</b><strong>{{name}}</strong><span>{{slots()[i]}} / 10　{{slots()[i]>=10?'Llena':'→'}}</span></button>}
+ <div class="roomRow"><button class="room" [disabled]="slots()[i]>=10" (click)="join({name:name,team:''+(i+1)})">
+ <b>0{{i+1}}</b><strong>{{name}}</strong><span>{{slots()[i]}} / 10　{{slots()[i]>=10?'Llena':'→'}}</span></button><button class="inviteBtn" [attr.aria-label]="'Invitar a '+name" (click)="invite(i+1)">↗ Invitar</button></div>}
  <button class="library" (click)="edit()">Mis juegos · {{games().length}}　→</button>
 }
 <div class="monitor">
@@ -71,4 +78,14 @@
 </div>
 @if(gameError()){<p role="alert">{{gameError()}}</p>}
 <footer><span>{{draft().length}} marcados</span><button class="main" [disabled]="saving()" (click)="save()">{{saving()?'Guardando…':draft().length?'Guardar juegos':'Guardar sin juegos'}}</button></footer>
+</dialog>
+<dialog #sharePanel aria-label="Invitar a Discars" class="sharePanel">
+<header><small>DISCARS　/　INVITAR</small><button (click)="sharePanel.close()">Cerrar</button></header>
+<h3>{{names[sharing()-1]}}</h3>
+<p>Comparte la sala con tu grupo. Para entrar necesitan iniciar sesión. El enlace no reserva plaza.</p>
+<a class="inviteLink wa" [href]="whatsapp()" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp ↗</a>
+<input type="text" aria-label="Enlace de la sala" readonly [value]="inviteUrl()" (click)="$any($event.target).select()">
+<div class="tools"><button (click)="copyLink()">Copiar enlace</button>
+@if(canShare){<button class="main" (click)="shareLink()">Otras apps…</button>}</div>
+<p role="status">{{feedback()}}</p>
 </dialog>

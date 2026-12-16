@@ -45,3 +45,14 @@ input[type=search]{font-size:16px}
 .grid b{position:absolute;top:6px;right:6px;background:#5ff4c3;color:#091327;width:25px;height:25px}
 .dock{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));right:3vw;padding:8px;max-width:94vw;z-index:9999}
 .dock button{font-size:12px;padding:9px}
+
+.roomRow{display:flex;align-items:stretch;gap:7px;margin:10px 0}
+.roomRow .room{margin:0;min-width:0;flex:1;padding:12px;flex-wrap:wrap}
+.roomRow .room span{white-space:nowrap}
+.inviteBtn{color:#c6cbff;background:#282354}
+.sharePanel{width:min(92vw,410px)}
+.sharePanel::backdrop{background:#010719bd}
+.inviteLink{display:block;text-align:center;border-radius:12px;padding:13px;font-weight:750;color:white;background:#5547d9;text-decoration:none}
+.wa{background:#46e3a2;color:#04291c;margin:18px 0 12px}
+.sharePanel input{font-size:13px}
+@media(max-width:440px){.roomRow .room span{width:100%;font-size:12px}.roomRow .room b{width:26px;height:26px}.inviteBtn{padding:9px}}
