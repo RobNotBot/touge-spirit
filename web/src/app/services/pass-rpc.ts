@@ -23,6 +23,8 @@ export class PassApi {
   constructor(private readonly t: Transport) {}
 
   /** Llamada directa a una función SQL (la usa el panel de admin). */
+  radioClient() { return this.t.radioClient?.(); }
+
   rpc<T = unknown>(fn: string, args?: Record<string, unknown>) {
     return this.t.rpc<T>(fn, args);
   }

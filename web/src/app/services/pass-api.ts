@@ -7,6 +7,7 @@
 
 /** Cómo se habla con la base de datos, la autenticación y el almacenamiento de fotos. */
 export interface Transport {
+  radioClient?(): import('@supabase/supabase-js').SupabaseClient;
   readBanner?(): Promise<string | null>;
   readTitles?(): Promise<string[] | null>;
   writeTitles?(titles: string[]): Promise<void>;

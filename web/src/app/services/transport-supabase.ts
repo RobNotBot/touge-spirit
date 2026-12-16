@@ -11,6 +11,8 @@ export class SupabaseTransport implements Transport {
     });
   }
 
+  radioClient() { return this.db; }
+
   private static fail(error: { message: string } | null) {
     if (error) throw new Error(error.message);
   }

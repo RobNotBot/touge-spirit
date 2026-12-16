@@ -1,0 +1,39 @@
+dialog{margin:auto;padding:0;width:min(94vw,520px);max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #37465e;border-radius:22px;background:linear-gradient(140deg,#17263e,#080e19 48%);color:#eff5ff;font:15px system-ui;text-align:left}
+dialog::backdrop{background:#01050dcc;backdrop-filter:blur(9px)}
+.shell{padding:clamp(16px,4vw,25px)}
+header,.status,.pair,.person{display:flex;align-items:center;justify-content:space-between;gap:9px}
+small,.status{font:700 11px monospace;letter-spacing:1.2px;color:#99b9ff}
+h2{font:italic 950 32px/1 system-ui;margin:4px 0}
+h3{font:bold italic 21px system-ui;text-align:center;margin:0;overflow-wrap:anywhere}
+button,select{background:#16233a;border:1px solid #354565;border-radius:12px;padding:12px;color:inherit;font:700 14px system-ui;cursor:pointer}
+button:hover,button[aria-pressed=true]{border-color:#71bcff;background:#234690}
+button:disabled{opacity:.55}
+.display{margin:18px 0;border-radius:15px;padding:17px;border:1px solid #284970;background:repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 5px),radial-gradient(ellipse,#163767,#070f1c);transition:border-color .2s}
+.live{border-color:#54ebcc;background:radial-gradient(ellipse,#134449,#08121c)}
+.scope{height:83px;display:flex;align-items:center;justify-content:center;gap:5px;color:#76acfc}
+.scope i{width:4px;border-radius:4px;background:currentColor;transform:scaleY(.21);animation:idle 2s infinite alternate}
+.running i{animation:voice .46s infinite alternate;color:#63ffda;box-shadow:0 0 10px #43ffdc77}
+@keyframes voice{to{transform:scaleY(1)}}
+@keyframes idle{to{transform:scaleY(.45)}}
+@media(prefers-reduced-motion:reduce){.scope i{animation:none}.running i{transform:none}}
+p{font-size:14px;line-height:1.5;color:#bac9df;margin:13px 0}
+.route,.test,.primary,.talk,.exit,select{display:block;width:100%;margin:12px 0}
+.route{text-align:left;padding:18px}
+.route strong{display:block;font:italic 900 20px system-ui;margin:6px 0}
+.primary,.talk{background:#2652d9;padding:18px;font-size:17px}
+.talk{touch-action:none;user-select:none;-webkit-touch-callout:none;min-height:84px;text-transform:uppercase;font-style:italic}
+.talk.tx{background:#39e6ba;color:#041317}
+.pair button{flex:1}
+.level{height:5px;background:#22334b;border-radius:6px;overflow:hidden}
+.level div{height:100%;background:#48edbb;transition:width .12s}
+.controls,aside{margin:20px 0}
+.person{padding:12px 0;border-bottom:1px solid #26334b;font-size:13px}
+.person strong{flex:1;overflow-wrap:anywhere}
+.person button{font-size:12px;padding:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:#63718c}
+.ok{background:#57ecc7}
+.active{color:#57ecc7}
+.exit,[role=alert]{color:#ffacaa}
+.warn,[role=status]{color:#ffd591}
+aside{background:#080e19;border-radius:15px;padding:16px;border:1px solid #283955}
+aside p:last-child{margin-bottom:0}

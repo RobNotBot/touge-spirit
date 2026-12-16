@@ -239,6 +239,8 @@ export class PassService {
   }
 
   /** Llamada a una función SQL con el error ya traducido (panel de admin, talleres…). */
+  radioClient() { return this.api?.radioClient(); }
+
   async call<T extends object = object>(fn: string, args?: Record<string, unknown>): Promise<Ok<T>> {
     if (!this.api) return { ok: false, error: 'No disponible.' };
     try {

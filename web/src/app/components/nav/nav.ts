@@ -1,3 +1,4 @@
+import { Walkies } from '../walkies/walkies';
 import { Members } from '../members/members';
 import { Mesas } from '../mesas/mesas';
 import { output, ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
@@ -18,7 +19,7 @@ const LINKS = [
 /** Cabecera fija, barra de progreso y menú móvil. */
 @Component({
   selector: 'app-nav',
-  imports: [Members, Bell, Icon, Mesas],
+  imports: [Walkies, Members, Bell, Icon, Mesas],
   templateUrl: './nav.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
