@@ -88,7 +88,7 @@ export class Walkies implements OnDestroy {
     const session=(navigator as Navigator & {audioSession?:Session}).audioSession;
     if(session)try{this.previous=session.type;session.type='transient';this.session=session}catch{}
    }
-   for(const el of Array.from(document.querySelectorAll('audio,video'))){
+   for(const el of Array.from(document.querySelectorAll<HTMLMediaElement>('audio,video'))){
     if(el.paused||el.muted||this.saved.has(el))continue;
     this.saved.set(el,el.volume);try{el.volume*=.18}catch{}
    }
