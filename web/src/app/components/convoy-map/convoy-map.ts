@@ -86,6 +86,7 @@ function loadLeaflet(): Promise<any> {
               <span><b>{{ distance().toFixed(1) }}</b> km de trazado</span>
               <span>{{ source() === 'manual' ? 'Dibujo manual' : source() === 'gpx' ? 'Track GPX' : 'Trazado calculado' }}</span>
               <button type="button" class="map-btn" [disabled]="!mapReady()" (click)="fit()">Ver recorrido</button>
+              <button type="button" class="map-btn" [disabled]="!mapReady()" [attr.aria-pressed]="localGps()" (click)="toggleLocalGps()">{{ localGps() ? 'Dejar de seguirme' : 'Seguir mi posición' }}</button>
               @if(points().length > 1) {<button type="button" class="map-btn" (click)="exportGpx()">Descargar GPX</button>}
             </div>
             @if (pass.isOrganizer()) {
@@ -166,6 +167,7 @@ export class ConvoyMap implements OnDestroy {
   protected readonly reviewed=signal(false);
   protected readonly busy=signal(false);
   protected readonly sharing=signal(false);
+  protected readonly localGps=signal(false);
   protected readonly stopping=signal(false);
   protected readonly message=signal('');
   protected readonly mapReady=signal(false);
@@ -185,6 +187,9 @@ export class ConvoyMap implements OnDestroy {
   private L:any;
   private traceLayer:any;
   private liveLayer:any;
+  private ownLayer:any;
+  private localWatch?:number;
+  private localToken=0;
   private timer?: ReturnType<typeof setInterval>;
   private gpsTimer?: ReturnType<typeof setInterval>;
   private shareGeneration=0;
@@ -204,13 +209,14 @@ export class ConvoyMap implements OnDestroy {
       const el=this.element()?.nativeElement;
       if(!el)return;
       let active=true;
-      onCleanup(()=>{active=false;this.map?.remove();this.map=undefined;this.traceLayer=undefined;this.liveLayer=undefined;this.mapReady.set(false);});
+      onCleanup(()=>{active=false;this.map?.remove();this.map=undefined;this.traceLayer=undefined;this.liveLayer=undefined;this.ownLayer=undefined;this.mapReady.set(false);});
       void loadLeaflet().then(L=>{
         if(!active)return;
         this.L=L;this.map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(STADIUM,11);
         L.tileLayer(TILE_URL,{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(this.map);
         this.traceLayer=L.layerGroup().addTo(this.map);
         this.liveLayer=L.layerGroup().addTo(this.map);
+        this.ownLayer=L.layerGroup().addTo(this.map);
         this.map.on('click',(e:{latlng:{lat:number;lng:number}})=>{
           if(this.editing() && this.anchors().length<MAX_ANCHORS)this.changeAnchors([...this.anchors(),[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)]]);
         });
@@ -223,17 +229,17 @@ export class ConvoyMap implements OnDestroy {
       const signed=this.pass.userId(), can=this.canShare(), org=this.pass.isOrganizer();
       if(!org&&this.editing())this.cancelEdit();
       if((!signed||!can)&&this.sharing())void this.stopSharing(false);
-      if(!signed&&this.selected()){this.selected.set('');this.stopPolling();this.live.set([]);this.resetPlan();}
+      if(!signed&&this.selected()){this.stopLocalGps();this.selected.set('');this.stopPolling();this.live.set([]);this.resetPlan();}
     });
   }
 
   protected toggle(){
-    if(this.opened()){void this.stopSharing();this.stopPolling();this.routeRequest?.abort();this.generation++;this.selected.set('');this.resetPlan();this.opened.set(false);}
+    if(this.opened()){this.stopLocalGps();void this.stopSharing();this.stopPolling();this.routeRequest?.abort();this.generation++;this.selected.set('');this.resetPlan();this.opened.set(false);}
     else {this.opened.set(true);this.message.set('');void this.pass.start();void this.pass.refreshSignups();}
   }
   private resetPlan(){this.saved=null;this.points.set([]);this.anchors.set([]);this.source.set('manual');this.editing.set(false);this.reviewed.set(false);this.loaded.set(false);this.busy.set(false);}
   protected async choose(id:string){
-    const g=++this.generation;
+    const g=++this.generation;this.stopLocalGps();
     await this.stopSharing(false);if(g!==this.generation)return;
     this.stopPolling();this.routeRequest?.abort();
     this.selected.set(id); this.planPollAt=0; this.resetPlan();this.live.set([]);this.message.set('');
@@ -256,7 +262,7 @@ export class ConvoyMap implements OnDestroy {
   protected undo(){this.changeAnchors(this.anchors().slice(0,-1));}
   protected clear(){this.changeAnchors([]);}
   protected removePoint(i:number){this.changeAnchors(this.anchors().filter((_,j)=>i!==j));}
-  protected fit(){if(this.map&&this.points().length>1)this.map.fitBounds(this.points(),{padding:[25,25],maxZoom:15});}
+  protected fit(){this.stopLocalGps();if(this.map&&this.points().length>1)this.map.fitBounds(this.points(),{padding:[25,25],maxZoom:15});}
   private renderTrace(){
     if(!this.map||!this.traceLayer)return;
     this.traceLayer.clearLayers();
@@ -364,7 +370,30 @@ export class ConvoyMap implements OnDestroy {
         .bindTooltip('Convoy '+c.convoy,{permanent:true,direction:'top',offset:[0,-8]}).addTo(this.liveLayer);
     }
   }
-  protected focusConvoy(c:Live){this.map?.setView([c.lat,c.lng],Math.max(this.map.getZoom(),14));}
+  protected toggleLocalGps(){
+    if(this.localGps()){this.stopLocalGps();return;}
+    if(!navigator.geolocation||!this.mapReady()){this.message.set('GPS no disponible.');return;}
+    if(!window.confirm('¿Centrar el mapa en tu ubicación? Tu posición no se enviará al club salvo que actives por separado el GPS del convoy.'))return;
+    this.localGps.set(true);
+    const token=++this.localToken;
+    this.localWatch=navigator.geolocation.watchPosition(pos=>{
+      if(!this.localGps()||token!==this.localToken||!this.map||!this.ownLayer)return;
+      const p:Point=[pos.coords.latitude,pos.coords.longitude];if(!point(p))return;
+      this.ownLayer.clearLayers();
+      this.L.circleMarker(p,{radius:9,color:'#fff',weight:3,fillColor:'#111827',fillOpacity:1}).bindTooltip('Mi posición',{direction:'bottom'}).addTo(this.ownLayer);
+      this.map.panTo(p,{animate:false});
+    },err=>{
+      if(token!==this.localToken)return;
+      this.message.set('No se pudo seguir tu posición: '+(err.code===1?'permiso denegado':'GPS no disponible'));
+      this.stopLocalGps();
+    },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+  }
+  private stopLocalGps(){
+    this.localToken++;
+    if(this.localWatch!==undefined)navigator.geolocation.clearWatch(this.localWatch);
+    this.localWatch=undefined;this.localGps.set(false);this.ownLayer?.clearLayers();
+  }
+  protected focusConvoy(c:Live){this.stopLocalGps();this.map?.setView([c.lat,c.lng],Math.max(this.map.getZoom(),14));}
   protected startSharing(){
     if(!this.canShare()||this.sharing()||this.stopping()||!navigator.geolocation){this.message.set('GPS no disponible o no eres líder de esta actividad.');return;}
     if(!window.confirm('¿Compartir la ubicación de este dispositivo con los inscritos y organizadores durante esta actividad? Puedes detenerla cuando quieras. Actívala solo con el coche parado.'))return;
@@ -405,5 +434,5 @@ export class ConvoyMap implements OnDestroy {
       if(notice)this.message.set(r.ok?'Ubicación compartida desactivada.':'GPS desactivado; la última posición caducará en 45 segundos.');
     }
   }
-  ngOnDestroy(){void this.stopSharing(false);this.stopPolling();this.routeRequest?.abort();this.generation++;}
+  ngOnDestroy(){this.stopLocalGps();void this.stopSharing(false);this.stopPolling();this.routeRequest?.abort();this.generation++;}
 }
