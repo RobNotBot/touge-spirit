@@ -1,3 +1,4 @@
+import {VoiceCard,connectMic,voiceBus} from '../walkies/voice-card';
 import {VoiceMonitor} from '../walkies/voice-monitor';
 import {afterNextRender,input,untracked,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
@@ -8,7 +9,7 @@ type Room={name:string;team:string};
 type Pilot={alias:string;token:string;topic:string;mic:boolean;deaf:boolean};
 type Info={games:string[]|null;slots:number[]};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
-@Component({
+@Component({imports:[VoiceCard],
  selector:'app-discars',templateUrl:'./discars.html',styleUrl:'./discars.css',
  host:{'(document:visibilitychange)':'hideMonitor()', '(window:pagehide)':'leave()', '(window:blur)':'release()'}
 })
@@ -35,6 +36,40 @@ export class Discars implements OnDestroy {
  private context?:AudioContext;
  private stream?:MediaStream;
  private processor?:AudioWorkletNode;
+ activity=signal<Record<string,{banner:string;game:string}>>({});
+ playing=signal('');
+ publishCard(){
+ const me=this.peers().find(p=>p.token===this.token()),link=me&&this.links.get(me.topic);
+ if(!link?.ready)return;
+ const banner=this.pass.profile()?.is_public?this.pass.banner()||'':'';
+ void link.ch.send({type:'broadcast',event:'pilot-card',payload:{banner,game:this.playing()}}).catch(()=>{});
+ }
+ titles=catalog;
+ autoGame=signal(false);hint=signal('');private scan=0;
+ chooseGame(name:string){
+ this.scan++;this.autoGame.set(false);this.hint.set('');this.playing.set(name);this.publishCard();
+ }
+ async detect(){
+ const pick=(window as Window & {showOpenFilePicker?: (opts:object)=>Promise<{getFile():Promise<File>}[]>}).showOpenFilePicker;
+ if(!pick){this.hint.set('Usa Chrome o Edge en PC o elige el juego a mano.');return}
+ this.chooseGame('');const id=this.scan;
+ try{
+ const [handle]=await pick.call(window,{multiple:false,types:[{description:'Discars',accept:{'application/json':['.json']}}]});
+ if(id!==this.scan)return;
+ this.autoGame.set(true);
+ while(id===this.scan){
+ const file=await handle.getFile();
+ if(file.name!=='discars-live.json'||file.size>512)throw Error();
+ const data=JSON.parse(await file.text());
+ if(id!==this.scan)return;
+ const fresh=Math.abs(Date.now()-data.at)<14000;
+ const game=fresh?catalog.find(g=>g.name===data.game)?.name||'':'';
+ this.hint.set(game?'Detección activa':fresh?'Esperando un juego compatible…':'Abre la utilidad de Windows.');
+ if(game!==this.playing()){this.playing.set(game);this.publishCard()}
+ await new Promise(resolve=>setTimeout(resolve,4500));
+ }
+ }catch{if(id===this.scan){this.chooseGame('');this.hint.set('Detección desactivada. Puedes elegir el juego a mano.')}} 
+ }
  private links=new Map<string,Link>();
  private until=new Map<string,number>();
  private owner='';
@@ -220,17 +255,23 @@ export class Discars implements OnDestroy {
    const ch=db.channel(p.topic,{config:{private:true,broadcast:{self:false}}});
    const link:Link={ch,ready:false,next:0,last:0};
    this.links.set(p.topic,link);
+   ch.on('broadcast',{event:'pilot-card'},({payload})=>{
+    if(this.links.get(p.topic)!==link||typeof payload?.banner!=='string'||payload.banner.length>512)return;
+    const game=catalog.find(g=>g.name===payload.game)?.name||'';
+    this.activity.update(a=>({...a,[p.token]:{banner:payload.banner,game}}));
+   });
    ch.on('broadcast',{event:'voice'},({payload})=>{
     if(this.links.get(p.topic)===link&&p.token!==this.token())this.receive(p,link,payload);
    }).subscribe(status=>{
     if(this.links.get(p.topic)!==link)return;
-    link.ready=status==='SUBSCRIBED';
+    link.ready=status==='SUBSCRIBED';if(link.ready&&p.token===this.token())this.publishCard();
     if(status==='CLOSED'||status==='CHANNEL_ERROR'||status==='TIMED_OUT'){this.links.delete(p.topic);void db.removeChannel(ch)}
     this.updateOnline();
     if(!link.ready&&p.token===this.token())this.stopMic();
    });
   }
   this.updateOnline();
+  this.publishCard();
   this.pulse=window.setTimeout(()=>void this.sync('pulse'),6000);
  }
  private updateOnline(){
@@ -247,7 +288,7 @@ export class Discars implements OnDestroy {
    const b=c.createBuffer(1,1440,12000),data=b.getChannelData(0);
    for(let i=0;i<pcm.length;i++)data[i]=pcm[i]/32768;
    const source=c.createBufferSource();source.buffer=b;let gain=this.gains.get(p.token);
-   if(!gain){gain=c.createGain();gain.connect(c.destination);this.gains.set(p.token,gain);this.mix()}
+   if(!gain){gain=c.createGain();gain.connect(voiceBus(c));this.gains.set(p.token,gain);this.mix()}
    source.connect(gain);
    const at=l.next>c.currentTime?l.next:c.currentTime+.14;
    source.start(at);l.next=at+.12;
@@ -272,7 +313,7 @@ export class Discars implements OnDestroy {
    this.stream=s;
    const node=this.processor=new AudioWorkletNode(c,'convoy-mic');node.connect(c.destination);
    node.port.onmessage=e=>{if(attempt===this.micRequest)this.send(e.data)};
-   c.createMediaStreamSource(s).connect(node);
+   connectMic(c,s,node);
    s.getTracks()[0].onended=()=>{if(this.stream===s)this.stopMic()};
    this.mic.set(true);this.auto.set(true);void this.devices();
   }catch{if(attempt===this.micRequest){this.stopMic();this.error.set('No se pudo abrir el micrófono. Comprueba los permisos. Puedes seguir escuchando.')}}finally{if(attempt===this.micRequest)this.busy.set(false)}
@@ -323,7 +364,7 @@ export class Discars implements OnDestroy {
   void this.context?.close();this.context=undefined;this.sink.set('');this.outputs.set([]);
   const db=this.pass.radioClient();
   for(const l of this.links.values())void db?.removeChannel(l.ch);
-  this.links.clear();this.until.clear();this.online.set([]);this.speakers.set([]);
+  this.links.clear();this.activity.set({});this.chooseGame('');this.until.clear();this.online.set([]);this.speakers.set([]);
   this.room.set(null);this.token.set('');this.peers.set([]);this.loading.set(false);this.notice.set('');
   if(token)void this.pass.call('ts_discars',{p_action:'leave',p_token:token});
  }

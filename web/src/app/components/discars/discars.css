@@ -56,3 +56,7 @@ input[type=search]{font-size:16px}
 .wa{background:#46e3a2;color:#04291c;margin:18px 0 12px}
 .sharePanel input{font-size:13px}
 @media(max-width:440px){.roomRow .room span{width:100%;font-size:12px}.roomRow .room b{width:26px;height:26px}.inviteBtn{padding:9px}}
+
+.peer{flex-wrap:wrap;border:0;padding:8px 0;justify-content:flex-end}
+button:active{transform:scale(.97)}button:focus-visible,summary:focus-visible{outline:2px solid #78ffe0}
+.peer label{flex:1}.peer label input{width:80%}.presence{background:linear-gradient(115deg,#182645,#221941);border:1px solid #44507e;padding:12px;border-radius:16px;margin:12px 0}.presence summary{cursor:pointer;font-weight:650;padding:6px}.presence select{width:100%;padding:12px;border-radius:10px;background:#10172b;color:white;margin-bottom:8px}.presence a{color:#8dfadc}

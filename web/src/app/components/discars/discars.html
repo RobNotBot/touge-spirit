@@ -19,6 +19,12 @@
 <div class="bars" aria-hidden="true">@for(i of [2,6,9,3,7,5,8,2,4,8,2,5,6,3,8,4,6,2,4,7,3,6,2];track $index){
 <i [class.on]="speakers().length" [style.animation-delay.ms]="-83*$index" [style.height.px]="speakers().length?i*4:4"></i>}</div>
 </section>
+<details class="presence"><summary>◈　{{playing()?'Jugando a '+playing():'Mostrar a qué juego'}}　⌄</summary>
+<p>Solo se comparte el nombre del juego con esta sala hasta que salgas.</p>
+<select aria-label="Juego actual" [value]="playing()" (change)="chooseGame($any($event.target).value)"><option value="">Sin actividad</option>@for(g of titles;track g.name){<option [value]="g.name">{{g.name}}</option>}</select>
+@if(playing()||autoGame()){<button (click)="chooseGame('')">Dejar de compartir</button>}
+<details><summary>Detectar en Windows</summary><p><a download href="/discars.ps1">Descarga la utilidad</a> y ejecútala con PowerShell. Lee los procesos localmente y escribe el juego reconocido en discars-live.json en el escritorio. Selecciona ese archivo en Chrome o Edge. Cierra la utilidad con Ctrl+C.</p>
+<button (click)="detect()">Seleccionar archivo</button></details><small role="status">{{hint()}}</small></details>
 <button class="library" (click)="invite(+r.team)">↗　Invitar a esta sala</button><div class="tools">
 <button class="main" [disabled]="!ready()||busy()||deaf()" (click)="mic()?stopMic():enable()">{{busy()?'Esperando permiso…':mic()?'Silenciar micro':'Activar micro'}}</button>
 <button [class.red]="deaf()" (click)="deafen()">{{deaf()?'Recuperar audio':'Ensordecer'}}</button>
@@ -30,9 +36,8 @@
 }@else{<p>Micro apagado. Solo escuchas si tienes el audio activo.</p>}
 @for(p of peers();track p.token){
  <div class="peer" [class.speaking]="speakers().includes(p.token)">
- <b>{{p.alias.slice(0,1).toUpperCase()}}</b>
- <div><strong>{{p.alias}}{{p.token===token()?' · Tú':''}}</strong>
- <small>{{!online().includes(p.token)?'Conectando':speakers().includes(p.token)?'Hablando':(p.token===token()?deaf():p.deaf)?'Sin audio':(p.token===token()?mic():p.mic)?'Micro activo':'En escucha'}}</small></div>
+ <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="speakers().includes(p.token)" [banner]="activity()[p.token]?.banner||''" [game]="p.token===token()?playing():activity()[p.token]?.game||''">
+ <small>{{!online().includes(p.token)?'Conectando':speakers().includes(p.token)?'Hablando':(p.token===token()?deaf():p.deaf)?'Sin audio':(p.token===token()?mic():p.mic)?'Micro activo':'En escucha'}}</small></ts-voice-card>
  @if(p.token!==token()){
  <label>{{volumes()[p.token]??100}} %<input type="range" min="0" max="150" [attr.aria-label]="'Volumen de '+p.alias" [value]="volumes()[p.token]??100" (input)="volume(p.token,+$any($event.target).value)"></label>
  <button [attr.aria-label]="'Silenciar o escuchar a '+p.alias" (click)="volume(p.token,volumes()[p.token]===0?100:0)">{{volumes()[p.token]===0?'Oír':'Mute'}}</button>}

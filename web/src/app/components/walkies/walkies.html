@@ -33,9 +33,9 @@
  </div>
  <div class="status"><strong>En el canal</strong><span>{{online().length}} conectados</span></div>
  @for(p of peers();track p.token){
- <div class="person" [class.active]="speakers().includes(p.token)">
- <span class="dot" [class.ok]="online().includes(p.token)"></span>
- <strong>{{p.alias}}{{p.token===token()?' (tú)':''}}</strong><span>{{p.role}}</span>
+ <div class="person pilot" [class.active]="speakers().includes(p.token)">
+
+ <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="speakers().includes(p.token)" [banner]="activity()[p.token]?.banner||''" ><small> · {{p.role}} {{speakers().includes(p.token)?' · Hablando':online().includes(p.token)?' · En línea':' · Conectando'}}</small></ts-voice-card>
  @if(me()?.role==='Líder'&&p.role!=='Líder'){
  <button (click)="sync('tail',p.role==='Cierre'?undefined:p.token)">{{p.role==='Cierre'?'Quitar cierre':'Hacer cierre'}}</button>}
  </div>}
