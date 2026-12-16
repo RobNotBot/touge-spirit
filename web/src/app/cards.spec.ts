@@ -295,3 +295,107 @@ it('asocia grabaciones solo a modelos o motores documentados', () => {
     list.filter((c) => !c.recording && !c.video).map((c) => c.name),
   ).toEqual([]);
 });
+
+import { Circuit, piece } from './circuit';
+function match(plan = 0) {
+  const cards = createGame().all;
+  return new Circuit(cards.slice(0, 5), cards.slice(5, 10), plan);
+}
+it('reparte 27 cartas en cada estrategia y convierte solo una por turno', () => {
+  for (const plan of [0, 1, 2]) {
+    const m = match(plan);
+    expect(m.me.pool.length + m.me.hand.length).toBe(27);
+    expect([...m.me.hand, ...m.me.pool].filter((c) => c.racer)).toHaveLength(
+      15,
+    );
+    m.convert(m.me.hand[0]);
+    m.convert(m.me.hand[0]);
+    m.mulligan();
+    expect(m.me.cap).toBe(3);
+    expect(m.me.hand.length).toBe(5);
+  }
+});
+it('mantiene los coches en pista y exige esperar antes de atacar', () => {
+  const m = match();
+  const c = m.me.hand[0];
+  c.trait = 'Relevo';
+  m.me.fuel = 7;
+  m.use(c);
+  m.advance();
+  m.pick(c);
+  expect(m.attackers).toHaveLength(0);
+  m.advance();
+  m.ai.hand = [];
+  m.advance();
+  if (m.phase === 'block') {
+    m.advance();
+    m.advance();
+  }
+  expect(m.me.field).toContain(c);
+  m.advance();
+  m.pick(c);
+  m.ai.field = [];
+  m.advance();
+  m.advance();
+  expect(m.ai.life).toBe(20 - c.atk);
+  expect(c.spent).toBe(true);
+});
+it('un defensor solo bloquea a un atacante y el daño se aplica a la vez', () => {
+  const m = match();
+  const [a, b] = m.ai.hand;
+  const d = m.me.hand[0];
+  m.ai.field = [a, b];
+  m.me.field = [d];
+  m.attackers = [a, b];
+  m.phase = 'block';
+  b.atk = d.atk = 5;
+  b.hp = d.hp = 3;
+  b.trait = 'Relevo';
+  m.pick(a);
+  m.pick(d);
+  m.pick(b);
+  m.pick(d);
+  expect(m.blocks.size).toBe(1);
+  m.ai.fuel = 0;
+  m.advance();
+  m.advance();
+  expect(m.me.life).toBe(20 - a.atk);
+  expect(m.me.discard).toContain(d);
+  expect(m.ai.discard).toContain(b);
+});
+it('una respuesta cancela la última maniobra rival antes del daño', () => {
+  const m = match();
+  const c = m.me.hand[0];
+  const b = m.ai.hand[0];
+  m.me.field = [c];
+  m.ai.field = [b];
+  m.phase = 'attack';
+  b.hp = c.atk = 3;
+  m.pick(c);
+  m.advance();
+  expect(m.stack[0].card.action).toBe('guard');
+  const cancel = piece(undefined, 'cancel');
+  m.me.hand.push(cancel);
+  m.use(cancel);
+  m.advance();
+  expect(m.ai.discard).toContain(b);
+  expect(m.stack.length).toBe(0);
+});
+it('cierra una partida de mesa y recompensa exactamente una vez', () => {
+  const game = createGame();
+  game.launch();
+  const m = game.board!;
+  m.ai.life = 0;
+  m.phase = 'over';
+  game.settle();
+  game.settle();
+  expect(game.mode()).toBe('end');
+  expect(game.gains()).toHaveLength(5);
+  expect(game.wallet().runs).toBe(1);
+});
+it('cerrar el tablero sin acabar no concede premios', () => {
+  const game = createGame();
+  game.launch();
+  game.quit();
+  expect(game.wallet().runs).toBe(0);
+});

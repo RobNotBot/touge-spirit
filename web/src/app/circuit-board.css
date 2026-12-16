@@ -1,0 +1,236 @@
+:host {
+  display: block;
+  --blue: #8ebeff;
+}
+.tabletop {
+  background: radial-gradient(ellipse at 60% 35%, #16294b, #080d19 68%);
+  border: 1px solid #364666;
+  border-radius: 20px;
+  padding: clamp(0.6rem, 2vw, 1.3rem);
+  margin-block: 1rem;
+}
+header,
+.bar,
+.control,
+.readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+header strong,
+.readout strong {
+  color: var(--blue);
+}
+details,
+p {
+  font-size: 0.92rem;
+  margin: 0.5rem 0;
+  color: #d4deed;
+}
+summary {
+  cursor: pointer;
+  color: var(--blue);
+  padding: 0.4rem 0;
+}
+button {
+  color: #fff;
+  font: inherit;
+  background: #18263f;
+  border: 1px solid #435879;
+  border-radius: 9px;
+  padding: 0.55rem 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 42px;
+}
+button:enabled:hover,
+button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.go {
+  background: #2456d7;
+  border-color: #76a1ff;
+}
+.leave {
+  background: #832939;
+}
+.foe {
+  --blue: #ffa28c;
+}
+.readout {
+  font: 600 0.88rem var(--font-tech);
+  padding: 0.6rem 0;
+}
+.field,
+.hand {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 0.5rem;
+  min-height: 4rem;
+}
+.field {
+  background: repeating-linear-gradient(
+    115deg,
+    #809acc09 0 2px,
+    transparent 2px 18px
+  );
+  border: 1px dashed #51617b;
+  border-radius: 12px;
+  padding: 0.5rem;
+  align-items: stretch;
+}
+.empty {
+  margin: auto;
+  color: #a9b5c8;
+  font-size: 0.88rem;
+}
+.unit {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 0.2rem;
+  border-color: var(--edge, #6485af);
+  padding: 0.38rem;
+  background: linear-gradient(145deg, #283749, #0d1323);
+  font-size: 0.84rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.field .unit {
+  max-width: 175px;
+  width: 100%;
+  justify-self: center;
+}
+.unit:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.hand .unit:disabled {
+  filter: saturate(0.4);
+  opacity: 0.69;
+}
+.unit img,
+.glyph {
+  object-fit: cover;
+  width: 100%;
+  height: clamp(48px, 7vw, 80px);
+  border-radius: 5px;
+}
+.unit small {
+  color: #d4e3fa;
+  font-size: 0.76rem;
+}
+.unit b {
+  font: 800 1rem var(--font-tech);
+  color: var(--edge, #fff);
+  margin-top: auto;
+}
+.unit em {
+  font-size: 0.72rem;
+  color: var(--blue);
+  font-style: normal;
+}
+.tired {
+  filter: grayscale(0.95);
+}
+.attacking {
+  box-shadow: inset 0 0 0 2px #ff7849;
+}
+.defender {
+  box-shadow: inset 0 0 0 2px #3ad9c5;
+}
+.chosen {
+  outline: 3px solid #ffdc72;
+}
+.control {
+  margin: 0.5rem 0;
+  background: #0a1223;
+  border-left: 3px solid #5384ff;
+  padding: 0.65rem;
+}
+.control p {
+  margin: 0;
+  font-size: 0.86rem;
+}
+.control div {
+  flex: 1;
+  min-width: 13rem;
+}
+ol {
+  flex-basis: 100%;
+  color: #ffd78a;
+  margin: 0.1rem 0;
+  padding-left: 1.4rem;
+}
+.bar {
+  margin: 1rem 0 0.6rem;
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.slot .unit {
+  flex: 1;
+}
+.cost {
+  position: absolute;
+  background: #060c1a;
+  border-radius: 5px;
+  padding: 0.2rem;
+  font-size: 0.78rem;
+}
+.action {
+  background: linear-gradient(145deg, #492763, #12142b);
+}
+.glyph {
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  color: #ffc976;
+  background: var(--cover);
+  padding-top: 0.6rem;
+}
+.pump {
+  font-size: 0.78rem;
+  padding: 0.3rem;
+}
+:host-context([data-skin='ice']) .hand .unit,
+:host-context([data-skin='ember']) .hand .unit,
+:host-context([data-skin='prism']) .hand .unit {
+  background:
+    linear-gradient(#1b2944, #111428) padding-box,
+    var(--frame) border-box;
+  border: 3px solid transparent;
+}
+@media (max-width: 600px) {
+  .readout {
+    font-size: 0.76rem;
+  }
+  .hand,
+  .field {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.32rem;
+  }
+  .field:has(.empty) {
+    display: flex;
+  }
+  .unit {
+    font-size: 0.76rem;
+    padding: 0.25rem;
+  }
+  .control button {
+    width: 100%;
+  }
+  .pump {
+    font-size: 0.7rem;
+  }
+  .unit small {
+    font-size: 0.71rem;
+  }
+}
