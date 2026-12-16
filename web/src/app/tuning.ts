@@ -106,3 +106,31 @@ export function stats(
     );
   return { acc: delta('acc'), speed: delta('speed'), grip: delta('grip') };
 }
+
+// Umbrales de duelos terminados con este coche. Las piezas superiores sustituyen las previas.
+export function progression(
+  engine: ReturnType<typeof engineProfile>,
+  cv: number,
+  xp: number,
+) {
+  const road = engine.diesel || cv < 165;
+  const steps = [
+    { at: 1, items: [2] },
+    { at: 2, items: [10] },
+    { at: 3, items: [1] },
+    { at: 4, items: [5] },
+    { at: 5, items: [road ? 3 : 14] },
+    { at: 6, items: [13] },
+    { at: 7, items: [9] },
+    { at: 8, items: [engine.turbo ? 6 : 17] },
+    { at: 9, items: engine.turbo ? [7, 16] : [16] },
+    { at: 10, items: [8] },
+    { at: 12, items: [11, 12] },
+    { at: 15, items: [road ? 15 : 4] },
+  ];
+  const installed = normalize(
+    steps.filter((s) => s.at <= xp).flatMap((s) => s.items),
+    engine.turbo,
+  );
+  return { steps, installed, nextStep: steps.find((s) => s.at > xp) };
+}

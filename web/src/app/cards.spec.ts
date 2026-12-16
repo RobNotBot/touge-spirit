@@ -23,10 +23,10 @@ function createGame() {
   );
 }
 it('entrega una sola carta por victoria y recupera la colección', () => {
-  let saved = '';
+  const saved = new Map<string, string>();
   vi.stubGlobal('localStorage', {
-    getItem: () => saved,
-    setItem: (_: string, s: string) => (saved = s),
+    getItem: (key: string) => saved.get(key),
+    setItem: (key: string, s: string) => saved.set(key, s),
   });
   const game = createGame();
   expect(game.collection()).toHaveLength(7);
@@ -133,46 +133,57 @@ it('incluye una sola vez cada coche aprobado aunque llegue después del álbum',
   expect(game.hand[0].id).toBe(base.id);
   expect(game.opponents.some((c) => c.id === base.id)).toBe(false);
 });
-it('Stage 1 suma 6 y 4 sin acumular ni cambiar los CV y persiste', () => {
-  const data = new Map();
+import { synth } from './engine-audio';
+import { deck } from './cards';
+it('aplica XP solo a los cinco coches usados tras un duelo completo', () => {
+  const data = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => data.get(k),
     setItem: (k: string, v: string) => data.set(k, v),
   });
   const game = createGame();
-  const base = game.current()!;
-  game.equip(1);
-  game.equip(1);
-  const after = createGame().current()!;
-  expect(after.id).toBe(base.id);
-  expect(after.cv).toBe(base.cv);
-  expect(after.speed).toBe(base.speed + 4);
-  expect(after.acc).toBe(base.acc + 6);
-  expect(after.grip).toBe(base.grip);
-  game.equip(0);
-  expect(game.current()).toEqual(base);
+  game.start();
+  const used = game.hand.slice(0, 5).map((c) => c.id);
+  for (let i = 0; i < 5; i++) {
+    game.play(game.hand[0]);
+    expect(game.collection().every((c) => !c.xp)).toBe(true);
+    game.next();
+  }
+  const after = createGame().collection();
+  for (const c of after) expect(c.xp).toBe(used.includes(c.id) ? 1 : 0);
+  expect(after.filter((c) => c.installed.includes(2))).toHaveLength(5);
 });
-
-import { synth } from './engine-audio';
-import { change, normalize } from './tuning';
-it('Stage 2 sustituye Stage 1 y se retira si falta una pieza del paquete', () => {
-  expect(new Set(change([1], 8, true))).toEqual(new Set([5, 6, 7, 8]));
-  expect(new Set(change([1], 8, false))).toEqual(new Set([5, 17, 9, 8]));
-  expect(normalize([5, 7, 8], true)).toEqual([5, 7]);
-  expect(normalize([6, 7, 9, 8], false)).toEqual([9]);
-  expect(normalize(1, true)).toEqual([1]);
-});
-it('combina piezas, sustituye incompatibles y limita cada atributo', () => {
+it('las mejoras anteriores no evitan los desbloqueos', () => {
   const game = createGame();
-  for (const id of [1, 8, 2, 12, 10, 11, 3, 13, 16]) game.equip(id);
-  const c = game.current()!;
-  expect(c.installed).toEqual(expect.arrayContaining([8, 12, 11, 3, 13, 16]));
-  for (const old of [1, 2, 10]) expect(c.installed).not.toContain(old);
-  expect(Math.max(c.acc, c.grip, c.speed)).toBeLessThanOrEqual(100);
-  game.remove(5);
-  expect(game.current()!.installed).not.toContain(8);
-  game.equip(0);
-  expect(game.current()!.installed).toEqual([]);
+  const c = game.garage.cars()[0];
+  const at = (xp: number) => deck([c], new Map([[c.id, xp]]))[0];
+  expect(at(0).installed).toEqual([]);
+  expect(at(2).installed).not.toContain(1);
+  expect(at(3).installed).toContain(1);
+  expect(at(3).cv).toBe(c.cv);
+  expect(at(3).speed - at(2).speed).toBe(4);
+  expect(at(3).acc - at(2).acc).toBe(6);
+});
+it('Stage 2 depende del motor y sustituye automáticamente a Stage 1', () => {
+  const game = createGame();
+  const list = deck(
+    game.garage.cars(),
+    new Map(game.all.map((c) => [c.id, 15])),
+  );
+  for (const c of list) {
+    expect(c.installed).toEqual(
+      expect.arrayContaining([
+        5,
+        8,
+        11,
+        12,
+        ...(c.engine.turbo ? [6, 7] : [17, 9]),
+      ]),
+    );
+    expect(c.installed).not.toContain(1);
+    expect(c.installed).not.toContain(2);
+    expect(Math.max(c.acc, c.grip, c.speed)).toBeLessThanOrEqual(100);
+  }
 });
 it('genera dos clips acotados, sin silencio ni saturación, para distintas mecánicas', () => {
   const game = createGame();
@@ -192,4 +203,95 @@ it('genera dos clips acotados, sin silencio ni saturación, para distintas mecá
       expect(Math.abs(data[data.length - 1])).toBeLessThan(0.001);
     }
   }
+});
+it('conserva el mismo final para reintentar un fallo de red sin duplicar experiencia', async () => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => saved.get(k),
+    setItem: (k: string, v: string) => saved.set(k, v),
+    removeItem: (k: string) => saved.delete(k),
+  });
+  const garage = new GarageService();
+  const ids = garage
+    .cars()
+    .filter((c) => c.type === 'coche')
+    .slice(0, 7)
+    .map((c) => c.id);
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, ids, xp: {} })
+    .mockResolvedValueOnce({ ok: false })
+    .mockResolvedValueOnce({ ok: true, ids, xp: { [ids[0]]: 1 } });
+  const game = runInInjectionContext(
+    Injector.create({
+      providers: [
+        { provide: GarageService, useValue: garage },
+        {
+          provide: PassService,
+          useValue: {
+            radioClient: () => ({}),
+            userId: () => 'account',
+            myCars: () => [],
+            call,
+          },
+        },
+      ],
+    }),
+    () => new Cards(),
+  );
+  await Promise.resolve();
+  game.start();
+  for (let i = 0; i < 5; i++) {
+    game.play(game.hand[0]);
+    game.next();
+  }
+  await Promise.resolve();
+  expect(game.failed()).toBe(true);
+  expect(game.current()!.xp).toBe(0);
+  await game.sync();
+  expect(call.mock.calls[2][1].p_match).toBe(call.mock.calls[1][1].p_match);
+  expect(game.current()!.xp).toBe(1);
+  expect(game.failed()).toBe(false);
+});
+import { finish, fresh, wear, items } from './season';
+it('el pase desbloquea diseños y el primer duelo UTC duplica la entrega solo una vez', () => {
+  const first = finish(fresh());
+  expect(first.coins).toBe(50);
+  expect(first.owned).toContain('ice');
+  const second = finish(first);
+  expect(second.coins).toBe(75);
+  const check = items.find((i) => i.id === 'check')!;
+  expect(wear(first, check)).toBe(first);
+  const equipped = wear(second, check);
+  expect(equipped.coins).toBe(0);
+  expect(equipped.gear.sleeve).toBe('check');
+  expect(wear(equipped, check).coins).toBe(0);
+});
+it('las tácticas especiales agotan energía y no se reutilizan', () => {
+  const g = createGame();
+  g.start();
+  g.choose(2);
+  expect(g.bonus(g.hand[0])).toBe(3 * g.die);
+  g.play(g.hand[0]);
+  g.next();
+  g.choose(2);
+  expect(g.action).toBe(0);
+  expect(g.energy).toBe(1);
+  g.choose(3);
+  expect(g.action).toBe(0);
+  g.play(g.hand[0]);
+  g.next();
+  expect(g.energy).toBe(2);
+});
+it('asocia grabaciones solo a modelos o motores documentados', () => {
+  const list = createGame().all;
+  expect(list.find((c) => c.name === 'Honda S2000')!.recording?.name).toBe(
+    'Honda S2000',
+  );
+  expect(
+    list.find((c) => c.name === 'Hyundai i20 N')!.recording,
+  ).toBeUndefined();
+  expect(
+    list.filter((c) => !c.recording && !c.video).map((c) => c.name),
+  ).toEqual([]);
 });
