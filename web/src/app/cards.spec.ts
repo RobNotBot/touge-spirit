@@ -152,3 +152,44 @@ it('Stage 1 suma 6 y 4 sin acumular ni cambiar los CV y persiste', () => {
   game.equip(0);
   expect(game.current()).toEqual(base);
 });
+
+import { synth } from './engine-audio';
+import { change, normalize } from './tuning';
+it('Stage 2 sustituye Stage 1 y se retira si falta una pieza del paquete', () => {
+  expect(new Set(change([1], 8, true))).toEqual(new Set([5, 6, 7, 8]));
+  expect(new Set(change([1], 8, false))).toEqual(new Set([5, 17, 9, 8]));
+  expect(normalize([5, 7, 8], true)).toEqual([5, 7]);
+  expect(normalize([6, 7, 9, 8], false)).toEqual([9]);
+  expect(normalize(1, true)).toEqual([1]);
+});
+it('combina piezas, sustituye incompatibles y limita cada atributo', () => {
+  const game = createGame();
+  for (const id of [1, 8, 2, 12, 10, 11, 3, 13, 16]) game.equip(id);
+  const c = game.current()!;
+  expect(c.installed).toEqual(expect.arrayContaining([8, 12, 11, 3, 13, 16]));
+  for (const old of [1, 2, 10]) expect(c.installed).not.toContain(old);
+  expect(Math.max(c.acc, c.grip, c.speed)).toBeLessThanOrEqual(100);
+  game.remove(5);
+  expect(game.current()!.installed).not.toContain(8);
+  game.equip(0);
+  expect(game.current()!.installed).toEqual([]);
+});
+it('genera dos clips acotados, sin silencio ni saturación, para distintas mecánicas', () => {
+  const game = createGame();
+  for (const model of [
+    'Hyundai i20 N',
+    'Mazda RX7 FD3S',
+    'Nissan 350Z',
+    'BMW 116d',
+  ]) {
+    const card = game.all.find((c) => c.name === model)!;
+    for (const clip of ['motor', 'pops'] as const) {
+      const data = synth(card, clip, 24000);
+      expect(data.every((x) => Number.isFinite(x) && Math.abs(x) < 0.43)).toBe(
+        true,
+      );
+      expect(data.some((x) => Math.abs(x) > 0.2)).toBe(true);
+      expect(Math.abs(data[data.length - 1])).toBeLessThan(0.001);
+    }
+  }
+});

@@ -11,25 +11,39 @@ import { computed } from '@angular/core';
 import { PassService } from './services/pass.service';
 import { edition } from './edition';
 
-export const kits = [
-  { name: 'De serie', acc: 0, speed: 0, grip: 0 },
-  { name: 'Reprogramación Stage 1', acc: 6, speed: 4, grip: 0 },
-  { name: 'Neumáticos deportivos', acc: 2, speed: 0, grip: 8 },
-  { name: 'Cambio corto', acc: 10, speed: 0, grip: 0 },
-  { name: 'Aerodinámica', acc: 0, speed: 7, grip: 3 },
-];
+import {
+  kits,
+  groups,
+  normalize,
+  change,
+  stats,
+  engineProfile,
+  required,
+  compatible,
+} from './tuning';
+import { EngineAudio, Clip } from './engine-audio';
+
 export function deck(
   cars: Car[],
-  parts: ReadonlyMap<string, number> = new Map(),
+  parts: ReadonlyMap<string, number | number[]> = new Map(),
 ) {
   return cars
     .filter((c) => c.type === 'coche')
     .map((c) => {
-      const kit = kits[parts.get(c.id) ?? 0] ?? kits[0];
+      const engine = engineProfile(c);
+      const installed = normalize(parts.get(c.id), engine.turbo);
       // Escalas ficticias de arcade. Nunca se escriben en la ficha del vehículo.
       const power = Math.min(1, Math.sqrt((c.cv || 100) / 500));
       const modern = Math.min(1, Math.max(0, ((c.year || 2000) - 1980) / 50));
+      const base = {
+        acc: Math.round(20 + 60 * power + 10 * modern),
+        speed: Math.round(25 + 65 * power),
+        grip: Math.round(48 + 32 * modern + 10 * power),
+      };
+      const kit = stats(installed, base);
       return {
+        engine,
+        installed,
         ...edition(c),
         id: c.id,
         publicCarId: c.publicCarId,
@@ -41,9 +55,9 @@ export function deck(
           ? photoUrl(c.photos[0], 640)
           : 'img/logo-mark-240.webp',
         kit,
-        acc: Math.round(20 + 60 * power + 10 * modern) + kit.acc,
-        speed: Math.round(25 + 65 * power) + kit.speed,
-        grip: Math.round(48 + 32 * modern + 10 * power) + kit.grip,
+        acc: base.acc + kit.acc,
+        speed: base.speed + kit.speed,
+        grip: base.grip + kit.grip,
       };
     });
 }
@@ -74,9 +88,59 @@ export class Cards {
   readonly garage = inject(GarageService);
   readonly pass = inject(PassService);
   readonly kits = kits;
+  readonly groups = groups;
+  readonly compatible = compatible;
+  readonly section = signal(0);
+  readonly bundle = computed(() =>
+    required(!!this.current()?.engine.turbo)
+      .map((i) => kits[i].name)
+      .join(' + '),
+  );
+  private readonly audio = new EngineAudio();
+  readonly playing = signal('');
+  readonly soundError = signal(false);
+  stop() {
+    this.audio.stop();
+    this.playing.set('');
+  }
+  async listen(c: Card, clip: Clip) {
+    const token = c.id + ':' + clip;
+    if (this.playing() === token) {
+      this.stop();
+      return;
+    }
+    this.playing.set(token);
+    this.soundError.set(false);
+    try {
+      await this.audio.play(c, clip, () => this.playing.set(''));
+    } catch {
+      if (this.playing() === token) {
+        this.stop();
+        this.soundError.set(true);
+      }
+    }
+  }
+  select(id: string) {
+    this.stop();
+    this.selected.set(id);
+  }
+  ngOnDestroy() {
+    this.audio.close();
+  }
+  remove(id: number) {
+    const c = this.current();
+    if (!c || this.mode() === 'game') return;
+    this.persist(
+      c,
+      normalize(
+        c.installed.filter((x) => x !== id),
+        c.engine.turbo,
+      ),
+    );
+  }
   private readonly key =
     'touge.cards.v1' + (this.pass.userId() ? '.' + this.pass.userId() : '');
-  private readonly parts = signal(new Map<string, number>());
+  private readonly parts = signal(new Map<string, number | number[]>());
   private readonly ids = signal<string[]>([]);
   readonly stock = computed(() => deck(this.garage.cars()));
   get all() {
@@ -112,7 +176,11 @@ export class Cards {
   equip(i: number) {
     const c = this.current();
     if (!c || !kits[i] || this.mode() === 'game') return;
-    this.parts.update((old) => new Map(old).set(c.id, i));
+    this.persist(c, change(c.installed, i, c.engine.turbo));
+  }
+  private persist(c: Card, ids: number[]) {
+    this.stop();
+    this.parts.update((old) => new Map(old).set(c.id, ids));
     try {
       localStorage.setItem(
         this.key + '.kits',
@@ -148,8 +216,7 @@ export class Cards {
               (x) =>
                 Array.isArray(x) &&
                 typeof x[0] === 'string' &&
-                Number.isInteger(x[1]) &&
-                kits[x[1]],
+                (Array.isArray(x[1]) || Number.isInteger(x[1])),
             ),
           ),
         );
@@ -171,6 +238,7 @@ export class Cards {
     }
   }
   start() {
+    this.stop();
     this.round = this.wins = this.losses = 0;
     this.prize = undefined;
     this.result = '';
@@ -199,6 +267,7 @@ export class Cards {
     this.rule = rules[Math.floor(Math.random() * rules.length)];
   }
   play(c: Card) {
+    this.stop();
     if (this.result || !this.hand.slice(0, 3).includes(c)) return;
     const diff =
       this.rule.score(c) - this.rule.score(this.opponents[this.round]);
@@ -211,6 +280,7 @@ export class Cards {
     this.hand = this.hand.filter((x) => x !== c);
   }
   next() {
+    this.stop();
     if (!this.result) return;
     this.result = '';
     if (++this.round < 5) {

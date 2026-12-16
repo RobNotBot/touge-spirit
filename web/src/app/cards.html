@@ -9,6 +9,7 @@
     </button>
     }
   </div>
+  @if(soundError()){<p role="alert">No se pudo reproducir el audio. Comprueba los permisos del navegador y vuelve a intentarlo.</p>}
   @if(mode()!=='game'){ @if(current(); as c){
   <div class="workshop" [style.--ink]="c.color">
     <div>
@@ -16,6 +17,13 @@
       <small>{{c.rarity}} · {{isMine(c)?'Tu coche':c.owner}}</small>
       <h3>{{c.name}}</h3>
       <p>{{c.cv||'—'}} CV · {{c.year||'—'}}</p>
+      <div class="audio">
+        <small>Sonido simulado · {{c.engine.label}}</small>
+        <div>
+          <button (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
+          <button (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Petardeo'}}</button>
+        </div>
+      </div>
       <details>
         <summary>¿Por qué esta rareza?</summary>
         <p>{{c.reason}}</p>
@@ -38,7 +46,7 @@
         >Elige tu carta
         <select
           [value]="c.id"
-          (change)="selected.set($any($event.target).value)"
+          (change)="select($any($event.target).value)"
         >
           @for(item of collection();track item.id){
           <option [value]="item.id">
@@ -59,19 +67,39 @@
         max="100"
       ></progress>
       }
-      <p>
-        Equipa una mejora gratis. Puedes cambiarla entre duelos. Son puntos del
-        juego, no mediciones reales.
-      </p>
-      @for(kit of kits;track kit.name;let i=$index){
-      <button class="part" [attr.aria-pressed]="kit===c.kit" (click)="equip(i)">
-        {{kit===c.kit?'✓ ':''}}{{kit.name}}
-        <small
-          >@if(kit.acc){ +{{kit.acc}} acel. } @if(kit.speed){ +{{kit.speed}}
-          vel. } @if(kit.grip){ +{{kit.grip}} agarre }</small
-        >
-      </button>
+      <p>Puntos de juego · Máximo 100. Cada pieza sustituye a la del mismo tipo. Puedes combinar piezas de distintos tipos.</p>
+    </div>
+    <div class="bench">
+      <div class="bar"><strong>Preparación · {{c.installed.length}} piezas</strong>
+        <button [disabled]="!c.installed.length" (click)="equip(0)">Volver a serie</button>
+      </div>
+      @if(c.installed.length){
+        <div class="fitted">
+          @for(id of c.installed;track id){
+            <button (click)="remove(id)" [attr.aria-label]="'Quitar '+kits[id].name">{{kits[id].name}} ×</button>
+          }
+        </div>
       }
+      <div class="categories" role="group" aria-label="Sección del taller">
+        @for(group of groups;track group;let i=$index){
+          <button [attr.aria-pressed]="section()===i" (click)="section.set(i)">{{group}}</button>
+        }
+      </div>
+      @if(section()===0){
+        <p>Stage 2 incluye {{bundle()}}. Sustituye a Stage 1. Si quitas una pieza necesaria también se retira la Stage 2.</p>
+      }
+      <div class="parts">
+        @for(kit of kits;track kit.name;let i=$index){
+          @if(kit.group===section() && compatible(i,c.engine.turbo)){
+            @let fitted=c.installed.includes(i);
+            <button class="part" [attr.aria-pressed]="fitted" (click)="fitted?remove(i):equip(i)">
+              {{fitted?'✓ ':''}}{{kit.name}}
+              <small>@if(kit.acc){ {{kit.acc>0?'+':''}}{{kit.acc}} acel. } @if(kit.speed){ {{kit.speed>0?'+':''}}{{kit.speed}} vel. } @if(kit.grip){ {{kit.grip>0?'+':''}}{{kit.grip}} agarre }</small>
+              @if(i===8){<small>+ piezas del paquete</small>}
+            </button>
+          }
+        }
+      </div>
     </div>
   </div>
 
@@ -92,6 +120,7 @@
       <small>RIVAL · {{rival.rarity}}</small
       ><br />{{rival.name}}<br />{{rival.owner}} · <b>{{stat(rival)}}</b>
     </div>
+    <button class="preview" (click)="listen(rival,'motor')">{{playing()===rival.id+':motor'?'■ Parar':'▶ Motor rival'}}</button>
   </div>
   <div aria-live="polite">
     <h3>{{rule.title}}</h3>
@@ -135,11 +164,11 @@
     @for(c of
     (mode()==='game'?hand.slice(0,3):mode()==='album'?collection():collection().slice(0,3));track
     c.id){
-    <button
+    <div class="slot"><button
       class="card"
       [style.--ink]="c.color"
       [attr.aria-pressed]="mode()==='game'?null:current()?.id===c.id"
-      (click)="mode()==='game'?play(c):selected.set(c.id)"
+      (click)="mode()==='game'?play(c):select(c.id)"
     >
       <small>{{c.rarity}} @if(isMine(c)){ · Tu coche }</small>
       <img [src]="c.image" alt="" loading="lazy" />
@@ -149,6 +178,11 @@
       >} @else {<span><b>{{c.cv||'—'}} CV</b> <b>{{c.year||'—'}}</b></span
       >}
     </button>
+    <button class="preview" [attr.aria-label]="(playing()===c.id+':motor'?'Parar ':'Escuchar motor de ')+c.name" (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
+    @if(mode()!=='game'){
+      <button class="preview" [attr.aria-label]="(playing()===c.id+':pops'?'Parar petardeo de ':'Escuchar petardeo de ')+c.name" (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Petardeo'}}</button>
+    }
+    </div>
     }
   </div>
   }
