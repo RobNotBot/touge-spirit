@@ -1,3 +1,4 @@
+import {VoiceMonitor} from '../walkies/voice-monitor';
 import {Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
@@ -9,7 +10,7 @@ type Info={games:string[]|null;slots:number[]};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
 @Component({
  selector:'app-discars',templateUrl:'./discars.html',styleUrl:'./discars.css',
- host:{'(window:pagehide)':'leave()', '(window:blur)':'release()'}
+ host:{'(document:visibilitychange)':'hideMonitor()', '(window:pagehide)':'leave()', '(window:blur)':'release()'}
 })
 export class Discars implements OnDestroy {
  readonly pass=inject(PassService);
@@ -44,11 +45,23 @@ export class Discars implements OnDestroy {
  private micRequest=0;
  private loaded=false;
 
+ hideMonitor(){if(document.hidden)this.monitor.stop()}
+ monitor=new VoiceMonitor();
+ async listen(){
+  if(this.monitor.active()||this.monitor.waiting()){this.monitor.stop();return}
+  this.error.set('');this.stopMic();
+  try{
+   const ctx=await this.audio();
+   if(!this.panel().nativeElement.open||this.mic()||this.busy()||this.context!==ctx)return;
+   await this.monitor.start(ctx,this.input(),this.noise());
+   void this.devices();
+  }catch{this.error.set('Comprueba los permisos del micrófono y el dispositivo de entrada.')}
+ }
  constructor(){
   effect(()=>{
-   const id=this.pass.userId(),profile=this.pass.profile(),dummy=this.pass.status();
+   const id=this.pass.userId(),profile=this.pass.profile(),accountStatus=this.pass.status();
    if(this.owner&&id!==this.owner){this.leave();this.panel().nativeElement.close();this.picker().nativeElement.close();this.games.set([]);this.draft.set([]);this.owner=''}
-   if(id&&profile&&dummy==='ready'&&id!==this.owner){this.owner=id;void this.info(true)}
+   if(id&&profile&&accountStatus==='ready'&&id!==this.owner){this.owner=id;void this.info(true)}
   });
  }
  fallback(e:Event,url:string){const img=e.target as HTMLImageElement;if(img.src===url)img.hidden=true;else img.src=url}
@@ -79,13 +92,13 @@ export class Discars implements OnDestroy {
   this.error.set('');void this.info();void this.devices();
   clearInterval(this.polling);this.polling=window.setInterval(()=>{if(!this.room())void this.info()},12000);
  }
- close(){clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
+ close(){this.monitor.stop();clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
  exit(){this.leave();void this.info()}
  volume(token:string,v:number){
   this.volumes.update(x=>({...x,[token]:v}));this.mix()
  }
  mix(){for(const [id,g] of this.gains)g.gain.value=this.deaf()?0:(this.volumes()[id]??100)*this.master()/10000}
- deafen(){this.deaf.update(x=>!x);if(this.deaf())this.stopMic();this.mix()}
+ deafen(){this.monitor.stop();this.deaf.update(x=>!x);if(this.deaf())this.stopMic();this.mix()}
  async devices(){
   try{
    const list=await navigator.mediaDevices.enumerateDevices();
@@ -93,7 +106,7 @@ export class Discars implements OnDestroy {
    if(typeof AudioContext!=='undefined'&&'setSinkId' in AudioContext.prototype)this.outputs.set(list.filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.deviceId!=='default'));
   }catch{}
  }
- changeInput(v:string){this.input.set(v);if(this.mic()){this.stopMic();void this.enable()}}
+ changeInput(v:string){this.monitor.stop();this.input.set(v);if(this.mic()){this.stopMic();void this.enable()}}
   private async audio(){
   const ctx=this.context??=new AudioContext();
   if(ctx.state!=='running')await ctx.resume();
@@ -102,12 +115,14 @@ export class Discars implements OnDestroy {
   return ctx;
  }
  async output(id:string){
+  this.monitor.stop();
   try{
    const ctx=await this.audio() as AudioContext & {setSinkId:(id:string)=>Promise<void>};
    await ctx.setSinkId(id);this.sink.set(id);await this.test();
   }catch{this.error.set('Elige la salida de sonido en el teléfono y prueba otra vez.')}
  }
  async test(){
+  this.monitor.stop();
   this.error.set('');
   try{
    const c=await this.audio();
@@ -121,6 +136,7 @@ export class Discars implements OnDestroy {
   }catch{this.error.set('No se pudo activar el audio. Comprueba los permisos.')}
  }
  async join(room:Room){
+  this.monitor.stop();
   if(this.room())return;
   if(!this.pass.userId())return;
   this.room.set(room);this.panel().nativeElement.scrollTop=0;this.error.set('');this.notice.set('');
@@ -199,6 +215,7 @@ export class Discars implements OnDestroy {
   }catch{}
  }
  async enable(){
+  this.monitor.stop();
   if(this.deaf()||this.busy()||!this.ready())return;
   this.busy.set(true);this.error.set('');
   const attempt=++this.micRequest;
@@ -255,6 +272,7 @@ export class Discars implements OnDestroy {
   this.mic.set(false);this.meter.set(0);
  }
  leave(){
+  this.monitor.stop();
   const token=this.token();
   this.generation++;this.mini.set(false);this.gains.clear();this.deaf.set(false);this.volumes.set({});this.sending=false;
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);

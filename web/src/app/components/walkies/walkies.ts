@@ -1,3 +1,4 @@
+import {VoiceMonitor} from '../walkies/voice-monitor';
 import {Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
@@ -60,11 +61,22 @@ export class Walkies implements OnDestroy {
  fixed(num:number){
   void this.join({id:'fixed-'+num,num,name:'Canal 0'+num,team:String(num),day:''});
  }
+ monitor=new VoiceMonitor();
+ async listen(){
+  if(this.monitor.active()||this.monitor.waiting()){this.monitor.stop();return}
+  this.error.set('');this.stopMic();
+  try{
+   const ctx=await this.audio();
+   if(!this.panel().nativeElement.open||this.mic()||this.busy()||this.context!==ctx)return;
+   await this.monitor.start(ctx,this.input(),true);
+   void this.devices();
+  }catch{this.error.set('Comprueba los permisos del micrófono y el dispositivo de entrada.')}
+ }
  constructor(){
   effect(()=>{ const id=this.pass.userId(); if(this.owner && id!==this.owner){this.leave();this.rooms.set([]);this.members.set([]);this.channels.set([])} });
  }
  async open(){
-  this.panel().nativeElement.showModal();
+  this.panel().nativeElement.showModal();void this.devices();
   this.error.set('');this.notice.set('');this.rooms.set([]);
   if(!this.pass.userId())return;
   this.owner=this.pass.userId()!;
@@ -82,17 +94,22 @@ export class Walkies implements OnDestroy {
   void this.devices();
   return ctx;
  }
+ inputs=signal<MediaDeviceInfo[]>([]);input=signal('');
+ changeInput(v:string){this.monitor.stop();this.input.set(v);if(this.mic()){this.stopMic();void this.enable()}}
  async devices(){
+  try{this.inputs.set((await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId&&d.deviceId!=='default'))}catch{}
   if(!this.context||!('setSinkId' in this.context))return;
   try{this.outputs.set((await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.deviceId!=='default'))}catch{}
  }
  async output(id:string){
+  this.monitor.stop();
   try{
    const ctx=await this.audio() as AudioContext & {setSinkId:(id:string)=>Promise<void>};
    await ctx.setSinkId(id);this.sink.set(id);await this.test();
   }catch{this.error.set('Elige la salida de sonido en el teléfono y prueba otra vez.')}
  }
  async test(){
+  this.monitor.stop();
   this.error.set('');
   try{
    const c=await this.audio();
@@ -123,6 +140,7 @@ export class Walkies implements OnDestroy {
   }
  }
  async join(room:Room){
+  this.monitor.stop();
   if(this.room())return;
   this.owner=this.pass.userId()??'';
   this.room.set(room);this.error.set('');this.notice.set('');
@@ -204,6 +222,7 @@ export class Walkies implements OnDestroy {
   }catch{}
  }
  async enable(){
+  this.monitor.stop();
   if(this.busy()||!this.ready())return;
   this.busy.set(true);this.error.set('');
   const attempt=++this.micRequest;
@@ -214,7 +233,7 @@ export class Walkies implements OnDestroy {
     if(attempt!==this.micRequest)return;
     this.loaded=true;
    }
-   const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+   const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:this.input()?{exact:this.input()}:undefined,echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
    if(attempt!==this.micRequest||document.hidden||!this.ready()){s.getTracks().forEach(t=>t.stop());return}
    this.stream=s;
    const node=this.processor=new AudioWorkletNode(c,'convoy-mic');node.connect(c.destination);
@@ -261,6 +280,7 @@ export class Walkies implements OnDestroy {
  }
  visibility(){if(document.hidden&&this.panel().nativeElement.open){this.leave();this.error.set('Radio desconectada al salir de la pantalla.')}}
  leave(){
+  this.monitor.stop();
   const token=this.token(),fixed=this.room()?.num;
   this.generation++;this.owner='';this.sending=false;
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);

@@ -38,7 +38,14 @@
  <b>0{{i+1}}</b><strong>{{name}}</strong><span>{{slots()[i]}} / 10　{{slots()[i]>=10?'Llena':'→'}}</span></button>}
  <button class="library" (click)="edit()">Mis juegos · {{games().length}}　→</button>
 }
-<details><summary>Micrófono y auriculares</summary>
+<div class="monitor">
+
+<p>Usa auriculares. Esta prueba apaga la transmisión y solo te oyes tú durante 30 segundos.</p>
+<button type="button" class="test" [disabled]="busy()||testing()||deaf()" (click)="listen()">{{monitor.active()?'Detener prueba':monitor.waiting()?'Cancelar prueba':'Escuchar mi voz'}}</button>
+@if(monitor.active()){
+<meter style="display:block;width:100%;height:18px" min="0" max="100" [value]="monitor.level()" aria-label="Nivel de entrada"></meter>
+<label>Retorno · {{monitor.gain()}} % <input type="range" min="0" max="100" [value]="monitor.gain()" (input)="monitor.adjust(+$any($event.target).value)"></label>
+}</div><details><summary>Micrófono y auriculares</summary>
 <label>Entrada<select [disabled]="busy()" [value]="input()" (change)="changeInput($any($event.target).value)">
 <option value="">Micro del sistema</option>@for(d of inputs();track d.deviceId){<option [value]="d.deviceId">{{d.label||'Micrófono '+($index+1)}}</option>}</select></label>
 <p>Activa el micro en una sala para detectar todos los dispositivos.</p>

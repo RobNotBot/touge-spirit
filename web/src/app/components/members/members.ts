@@ -68,7 +68,7 @@ export class Members {
  summary(p:Person){const games=p.games??[],q=this.query();return [...games].sort((a,b)=>Number(matchGame(b,q))-Number(matchGame(a,q))).slice(0,3).join(' · ')}
  results=computed(()=>{
    const q=fold(this.query());
-   return (this.people()??Array.from(this.ranks().values())).filter(p=>fold(p.alias).includes(q)||p.games?.some(g=>matchGame(g,q))).sort((a,b)=>a.alias.localeCompare(b.alias,'es'));
+   const people:Person[]=this.people()??Array.from(this.ranks().values());return people.filter(p=>fold(p.alias).includes(q)||p.games?.some(g=>matchGame(g,q))).sort((a,b)=>a.alias.localeCompare(b.alias,'es'));
  });
  reset(){this.seq++;this.people.set(null);this.selected.set(null);this.query.set('');this.loading.set(false)}
  async open(){
