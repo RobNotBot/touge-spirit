@@ -1,7 +1,9 @@
 @let m=match();
-<div class="tabletop">
+<div class="tabletop" #boardRoot>
+  <div #effectsHost class="tabletop__effects" aria-hidden="true"></div>
   <header>
     <strong>Vuelta {{m.turn}} · {{m.stage}}</strong>
+    <button class="fullscreen" type="button" (click)="toggleImmersive()">{{immersive()?'Reducir tablero':'Pantalla completa'}}</button>
     <button (click)="confirming.set(!confirming())">{{confirming()?'Seguir':'Salir'}}</button>
   </header>
   @if(confirming()){<button class="leave" (click)="leave.emit()">Salir sin recompensas</button>}
@@ -21,7 +23,7 @@
         @for(v of side.field;track v){
           <button class="unit" [style.--edge]="v.racer?.color" [class.tired]="v.spent"
             [class.attacking]="m.attackers.includes(v)" [class.chosen]="m.target===v"
-            [class.defender]="m.blocker(v)" [disabled]="!m.canPick(v)" (click)="m.pick(v)">
+            [class.defender]="m.blocker(v)" [disabled]="!m.canPick(v)" (click)="pick(v)">
             <img [src]="v.racer?.image" alt=""/>
             <strong>{{v.name}}</strong>
             <b>{{v.atk}} / {{v.hp}}</b>
@@ -51,7 +53,7 @@
     @for(c of m.me.hand;track c){
       <div class="slot">
         <button class="unit" [class.action]="!c.racer" [class.chosen]="m.selected===c"
-          [style.--edge]="c.racer?.color" [disabled]="!m.can(c)" (click)="m.use(c)">
+          [style.--edge]="c.racer?.color" [disabled]="!m.can(c)" (click)="use(c)">
           <span class="cost">{{c.cost}} ⛽</span>
           @if(c.racer;as r){<img [src]="r.image" alt=""/>}
           @else{<span class="glyph">{{c.action==='cancel'?'⚑':c.action==='guard'?'◇':c.action==='boost'?'↯':'峠'}}</span>}
@@ -61,7 +63,7 @@
           @if(!c.racer){<em>{{c.action==='boost'||c.action==='guard'||c.action==='cancel'?'Respuesta':'Preparación'}}</em>}
         </button>
         @if(m.main&&!m.converted&&m.me.cap<8){
-          <button class="pump" [attr.aria-label]="'Convertir '+c.name+' en depósito'" (click)="m.convert(c)">+1 depósito</button>
+          <button class="pump" [attr.aria-label]="'Convertir '+c.name+' en depósito'" (click)="convert(c)">+1 depósito</button>
         }
       </div>
     }
