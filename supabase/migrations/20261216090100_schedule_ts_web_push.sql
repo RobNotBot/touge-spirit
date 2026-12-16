@@ -1,0 +1,1 @@
+select cron.schedule('ts_web_push','* * * * *','select ts_push.tick();');

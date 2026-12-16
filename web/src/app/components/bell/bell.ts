@@ -10,6 +10,10 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
 @Component({
   selector: 'app-bell',
   styles: [`
+    .push-options{padding:10px;border:1px solid #394d74;background:#101d35;border-radius:12px;margin-bottom:12px;color:#fff;font-size:13px}
+    .push-options button{background:#2753ca;border:0;border-radius:8px;color:white;font:600 13px system-ui;padding:9px 12px;cursor:pointer;margin:6px 6px 2px 0}
+    .push-options button:disabled{opacity:.55}
+    .push-options p{font-size:12px;line-height:1.45;margin:4px 0;color:#ccdaef}
     .bell__btn.has-prizes{border-color:#ffcf72;color:#ffd583;background:#ffb63214}
     .has-prizes svg{animation:bell-ring 4.5s ease-in-out infinite;transform-origin:50% 15%}
     @keyframes bell-ring{0%,16%,100%{transform:rotate(0)}4%,12%{transform:rotate(14deg)}8%{transform:rotate(-14deg)}}
@@ -29,6 +33,22 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
       </button>
       @if (open()) {
         <div class="bell__panel" id="bell-list" role="region" aria-label="Avisos">
+          <div class="push-options">
+            <strong>Avisos con la web cerrada</strong>
+            @if(supported()){
+              @if(enabled()){
+                <p>Activos en este dispositivo</p>
+                <button type="button" [disabled]="busy()" (click)="change('test')">Probar</button>
+                <button type="button" [disabled]="busy()" (click)="change('remove')">Desactivar</button>
+              }@else{
+                <p>Recibe avisos de recompensas y novedades de tu cuenta en este dispositivo.</p>
+                <button type="button" [disabled]="busy()||!key()" (click)="change('add')">Activar avisos</button>
+              }
+            }@else{
+              <p>En iPhone o iPad, abre la web en Safari, pulsa Compartir → Añadir a pantalla de inicio y entra desde el icono. En otros dispositivos usa un navegador compatible.</p>
+            }
+            <p role="status">{{feedback()}}</p>
+          </div>
           @if(prizes().length){
             <p class="bell__title">Por reclamar · {{ prizes().length }}</p>
             <ul class="prizes">
@@ -89,6 +109,57 @@ export class Bell {
   protected visit(event:MouseEvent,link:string){
     event.preventDefault();this.open.set(false);this.scroll.goTo(link);
   }
+  protected readonly enabled=signal(false);
+  protected readonly busy=signal(false);
+  protected readonly feedback=signal('');
+  protected readonly key=signal('');
+  protected supported(){
+    return typeof navigator!=='undefined'&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+  }
+  private async checkDevice(){
+    if(!this.supported()||this.busy())return;
+    this.enabled.set(false);this.key.set('');this.feedback.set('');
+    const id=this.pass.userId();
+    try{
+      await navigator.serviceWorker.register('/ts-push.js',{scope:'/'});
+      const reg=await navigator.serviceWorker.ready;
+      const sub=await reg?.pushManager?.getSubscription();
+      const state=await this.pass.call<{key:string;active:boolean}>('ts_push_device',{p_action:'status',p_endpoint:sub?.endpoint??''});
+      if(id!==this.pass.userId())return;
+      if(!state.ok||!state.key)throw Error();
+      this.enabled.set(!!sub&&state.active);this.key.set(state.key);
+      if(Notification.permission==='denied')this.feedback.set('Permite las notificaciones en los ajustes del navegador.');
+    }catch{this.feedback.set('Servicio de avisos no disponible en este momento.')}
+  }
+  protected async change(action:'add'|'remove'|'test'){
+    if(this.busy())return;
+    this.busy.set(true);this.feedback.set('');
+    const id=this.pass.userId();
+    let created:PushSubscription|undefined;
+    try{
+      if(action==='add'&&await Notification.requestPermission()!=='granted'){
+        this.feedback.set('Permite las notificaciones en los ajustes de este sitio para activarlas.');return;
+      }
+      const reg=await navigator.serviceWorker.ready;
+      let sub=await reg.pushManager.getSubscription();
+      if(action==='add'){
+        if(sub)await sub.unsubscribe();
+        const raw=this.key().replace(/-/g,'+').replace(/_/g,'/');
+        const key=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
+        sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+        created=sub;
+      }
+      if(!sub||id!==this.pass.userId())throw Error();
+      const result=await this.pass.call('ts_push_device',{p_action:action,p_endpoint:sub.endpoint,p_keys:sub.toJSON().keys});
+      if(!result.ok)throw Error();
+      if(action==='remove')await sub.unsubscribe();
+      this.enabled.set(action!=='remove');
+      this.feedback.set(action==='remove'?'Avisos desactivados.':'Prueba solicitada. Comprueba las notificaciones de tu dispositivo.');
+    }catch{
+      if(created)await created.unsubscribe().catch(()=>false);
+      this.feedback.set(action==='test'?'Espera 20 segundos y vuelve a probar.':'No se pudo completar el cambio. Revisa los permisos y la conexión.');
+    }finally{this.busy.set(false)}
+  }
   private openedAt = 0;
 
   protected async toggle() {
@@ -96,6 +167,7 @@ export class Bell {
     this.open.set(next);
     this.openedAt = scrollY;
     if (next) {
+      void this.checkDevice();
       await this.pass.refreshAlerts();
       void this.pass.readNotices();
     }

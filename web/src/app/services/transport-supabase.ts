@@ -85,6 +85,13 @@ export class SupabaseTransport implements Transport {
   }
 
   async signOut() {
+    try {
+      const registration=await navigator.serviceWorker?.getRegistration('/');
+      const sub=await registration?.pushManager?.getSubscription();
+      if(sub){
+        await Promise.allSettled([sub.unsubscribe(),this.rpc('ts_push_device',{p_action:'remove',p_endpoint:sub.endpoint})]);
+      }
+    } catch { /* La salida de la cuenta sigue disponible sin soporte push. */ }
     const { error } = await this.db.auth.signOut();
     SupabaseTransport.fail(error);
   }
