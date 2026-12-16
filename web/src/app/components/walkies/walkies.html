@@ -18,6 +18,8 @@
  @if(error()){<p role="alert">{{error()}}</p>}
  @if(notice()){<p role="status">{{notice()}}</p>}
  @if(room()){
+ @if(callAudio.paused()){<button (click)="callAudio.resume(true)">Reanudar audio</button>}
+ @if(mic()&&auto()){<small>El micro sigue activo al cambiar de app o apagar la pantalla. Siléncialo para dejar de transmitir.</small>}
  <div class="controls">
  @if(!mic()){
  <button class="primary" [disabled]="!ready()||busy()" (click)="enable()">{{busy()?'Esperando permiso…':'Activar micrófono'}}</button>

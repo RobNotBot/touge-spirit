@@ -15,6 +15,8 @@
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(notice()){<p role="status">{{notice()}}</p>}
 @if(room();as r){
+ @if(callAudio.paused()){<button (click)="callAudio.resume(true)">Reanudar audio</button>}
+ @if(mic()&&auto()){<small>El micro sigue activo al cambiar de app o apagar la pantalla. Siléncialo para dejar de transmitir.</small>}
 <section class="hero"><small>{{ready()?'● EN LÍNEA':'CONECTANDO…'}}　 /　{{peers().length}} DE 10</small><h3>{{r.name}}</h3>
 <div class="bars" aria-hidden="true">@for(i of [2,6,9,3,7,5,8,2,4,8,2,5,6,3,8,4,6,2,4,7,3,6,2];track $index){
 <i [class.on]="speakers().length" [style.animation-delay.ms]="-83*$index" [style.height.px]="speakers().length?i*4:4"></i>}</div>
