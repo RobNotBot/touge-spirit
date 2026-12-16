@@ -11,6 +11,8 @@ const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ROUTER = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
 const MAX_POINTS = 10000;
 const MAX_ANCHORS = 50;
+const LIVE_INTERVAL_MS = 1000;
+const GPS_MIN_SEND_MS = 900;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
 const point = (p: unknown): p is Point => Array.isArray(p) && p.length === 2 &&
   typeof p[0] === 'number' && typeof p[1] === 'number' &&
@@ -117,7 +119,7 @@ function loadLeaflet(): Promise<any> {
               }
             }
             <div class="live-panel">
-              <div><h4>Convoys en directo</h4><p class="hint">Solo los inscritos y organizadores pueden ver las posiciones durante el día de la actividad. Se actualizan aproximadamente cada 5 segundos mientras el móvil tenga conexión.</p></div>
+              <div><h4>Convoys en directo</h4><p class="hint">Solo los inscritos y organizadores pueden ver las posiciones durante el día de la actividad. Se actualizan aproximadamente cada segundo mientras el navegador y la conexión lo permitan.</p></div>
               @if (canShare()) {
                 @if (sharing()) {<button class="map-btn danger" type="button" (click)="stopSharing()">Dejar de compartir GPS</button>}
                 @else {<button class="map-btn primary" type="button" [disabled]="stopping()" (click)="startSharing()">Compartir GPS de mi convoy</button>}
@@ -248,7 +250,7 @@ export class ConvoyMap implements OnDestroy {
     if(g!==this.generation)return;
     if(!r.ok){this.message.set('Mapa aún no disponible: '+r.error);return;}
     this.saved=valid(r.plan)?r.plan:null;this.restore();this.loaded.set(true);
-    this.fit();this.timer=setInterval(()=>{void this.poll();void this.refreshPlan();},5000);void this.poll();
+    this.fit();this.timer=setInterval(()=>{void this.poll();void this.refreshPlan();},LIVE_INTERVAL_MS);void this.poll();
   }
   private restore(){
     this.points.set(this.saved?.points??[]);this.anchors.set(this.saved?.anchors??[]);this.source.set(this.saved?.source??'manual');this.reviewed.set(false);
@@ -352,7 +354,7 @@ export class ConvoyMap implements OnDestroy {
   private async poll(){
     this.live.update(rows=>rows.filter(p=>Date.now()-Date.parse(p.updated_at)<45000));
     if(!this.activeDay()){this.live.set([]);return;}
-    if(this.liveBusy||!this.selected())return;
+    if(this.liveBusy||!this.selected()||document.hidden)return;
     const g=this.generation;this.liveBusy=true;
     const r=await this.pass.call<{ positions:Live[] }>('ts_map_live',{p_route:this.selected()});
     this.liveBusy=false;
@@ -386,7 +388,7 @@ export class ConvoyMap implements OnDestroy {
       if(token!==this.localToken)return;
       this.message.set('No se pudo seguir tu posición: '+(err.code===1?'permiso denegado':'GPS no disponible'));
       this.stopLocalGps();
-    },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+    },{enableHighAccuracy:true,maximumAge:LIVE_INTERVAL_MS,timeout:15000});
   }
   private stopLocalGps(){
     this.localToken++;
@@ -401,7 +403,7 @@ export class ConvoyMap implements OnDestroy {
     const sg=++this.shareGeneration;
     let requesting=false;
     const sample=()=>{
-      if(requesting||!this.sharing()||sg!==this.shareGeneration||route!==this.selected()||user!==this.pass.userId()||!this.canShare()||this.pingBusy||Date.now()-this.lastPing<4500)return;
+      if(requesting||!this.sharing()||sg!==this.shareGeneration||route!==this.selected()||user!==this.pass.userId()||!this.canShare()||this.pingBusy||Date.now()-this.lastPing<GPS_MIN_SEND_MS)return;
       requesting=true;
       navigator.geolocation.getCurrentPosition(pos=>{
         requesting=false;
@@ -412,16 +414,16 @@ export class ConvoyMap implements OnDestroy {
         this.pingPromise=this.pass.call('ts_map_ping',{p_route:route,p_lat:lat,p_lng:lng,p_accuracy:accuracy}).then(r=>{
           if(!this.sharing()||sg!==this.shareGeneration||route!==this.selected())return;
           if(!r.ok){this.message.set('No se pudo enviar el GPS: '+r.error);void this.stopSharing(false);}
-          else {this.message.set('GPS compartido con los inscritos.');void this.poll();}
+          else this.message.set('GPS compartido con los inscritos.');
         }).finally(()=>{this.pingBusy=false;});
       },err=>{
         requesting=false;
         if(!this.sharing()||sg!==this.shareGeneration)return;
         this.message.set(err.code===1?'Permiso de ubicación denegado.':'No se puede obtener la ubicación.');
         if(err.code===1)void this.stopSharing(false);
-      },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+      },{enableHighAccuracy:true,maximumAge:LIVE_INTERVAL_MS,timeout:15000});
     };
-    sample();this.gpsTimer=setInterval(sample,5000);
+    sample();this.gpsTimer=setInterval(sample,LIVE_INTERVAL_MS);
   }
   protected async stopSharing(notice=true){
     const was=this.sharing(), route=this.selected();
