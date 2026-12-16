@@ -253,3 +253,45 @@ it('conserva el mismo final para reintentar un fallo de red sin duplicar experie
   expect(game.current()!.xp).toBe(1);
   expect(game.failed()).toBe(false);
 });
+import { finish, fresh, wear, items } from './season';
+it('el pase desbloquea diseños y el primer duelo UTC duplica la entrega solo una vez', () => {
+  const first = finish(fresh());
+  expect(first.coins).toBe(50);
+  expect(first.owned).toContain('ice');
+  const second = finish(first);
+  expect(second.coins).toBe(75);
+  const check = items.find((i) => i.id === 'check')!;
+  expect(wear(first, check)).toBe(first);
+  const equipped = wear(second, check);
+  expect(equipped.coins).toBe(0);
+  expect(equipped.gear.sleeve).toBe('check');
+  expect(wear(equipped, check).coins).toBe(0);
+});
+it('las tácticas especiales agotan energía y no se reutilizan', () => {
+  const g = createGame();
+  g.start();
+  g.choose(2);
+  expect(g.bonus(g.hand[0])).toBe(3 * g.die);
+  g.play(g.hand[0]);
+  g.next();
+  g.choose(2);
+  expect(g.action).toBe(0);
+  expect(g.energy).toBe(1);
+  g.choose(3);
+  expect(g.action).toBe(0);
+  g.play(g.hand[0]);
+  g.next();
+  expect(g.energy).toBe(2);
+});
+it('asocia grabaciones solo a modelos o motores documentados', () => {
+  const list = createGame().all;
+  expect(list.find((c) => c.name === 'Honda S2000')!.recording?.name).toBe(
+    'Honda S2000',
+  );
+  expect(
+    list.find((c) => c.name === 'Hyundai i20 N')!.recording,
+  ).toBeUndefined();
+  expect(
+    list.filter((c) => !c.recording && !c.video).map((c) => c.name),
+  ).toEqual([]);
+});

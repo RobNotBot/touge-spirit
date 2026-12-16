@@ -9,6 +9,9 @@ import { Car, photoUrl } from './models';
 
 import { computed } from '@angular/core';
 import { PassService } from './services/pass.service';
+import { items, types, Wallet, finish, wear, fresh, today } from './season';
+import { DomSanitizer } from '@angular/platform-browser';
+import { recording, videos } from './recordings';
 import { edition } from './edition';
 
 import { kits, progression, stats, engineProfile } from './tuning';
@@ -40,6 +43,10 @@ export function deck(
         nextStep,
         steps,
         ...edition(c),
+        recording: recording(c),
+        video: videos[c.brand + ' ' + c.model],
+        brand: c.brand,
+        origin: c.origin,
         id: c.id,
         publicCarId: c.publicCarId,
         owner: c.owner,
@@ -80,13 +87,134 @@ export const rules = [
   styleUrl: './cards.css',
 })
 export class Cards {
+  readonly wallet = signal(fresh());
+  readonly items = items;
+  readonly types = types;
+  readonly tab = signal<'play' | 'pass' | 'shop'>('play');
+  readonly notice = signal('');
+  readonly today = today;
+  readonly lineup = signal<string[]>([]);
+  toggle(c: Card) {
+    this.lineup.update((ids) =>
+      ids.includes(c.id)
+        ? ids.filter((id) => id !== c.id)
+        : ids.length < 7
+          ? [...ids, c.id]
+          : ids,
+    );
+    try {
+      localStorage.setItem(this.key + '.lineup', JSON.stringify(this.lineup()));
+    } catch {
+      this.local = false;
+    }
+  }
+  async customize(item: (typeof items)[number]) {
+    if (this.syncing() || this.failed()) return;
+    const w = this.wallet();
+    this.notice.set('');
+    if (this.owner) {
+      this.syncing.set(true);
+      try {
+        const r = await this.pass.call<{ wallet: Wallet }>('arcade_wear', {
+          p_owner: this.owner,
+          p_item: item.id,
+          p_equip: w.gear[item.kind] !== item.id,
+        });
+        if (!r.ok || !r.wallet) {
+          this.notice.set(
+            'No se pudo aplicar. Actualiza el saldo antes de reintentar.',
+          );
+          return;
+        }
+        this.wallet.set(r.wallet);
+      } finally {
+        this.syncing.set(false);
+      }
+    } else this.saveWallet(wear(w, item));
+    this.notice.set(
+      item.name +
+        (this.wallet().gear[item.kind] === item.id ? ' equipado' : ' retirado'),
+    );
+  }
+  private saveWallet(w: Wallet) {
+    this.wallet.set(w);
+    try {
+      localStorage.setItem(this.key + '.season1', JSON.stringify(w));
+    } catch {
+      this.local = false;
+    }
+  }
+  energy = 3;
+  die = 0;
+  action = 0;
+  previous?: Card;
+  spent: number[] = [];
+  readonly tactics = [
+    {
+      name: 'Reservar',
+      cost: 0,
+      text: 'Recupera 1 de energía al acabar el tramo.',
+    },
+    { name: 'Rebufo', cost: 1, text: 'Suma 6 puntos de rendimiento.' },
+    {
+      name: 'A todo gas',
+      cost: 2,
+      text: 'Suma 3 veces el resultado del dado.',
+    },
+    {
+      name: 'Trazada interior',
+      cost: 3,
+      text: 'Compite por agarre en este tramo.',
+    },
+  ];
+  choose(i: number) {
+    if (
+      this.result ||
+      this.spent.includes(i) ||
+      this.tactics[i].cost > this.energy
+    )
+      return;
+    this.action = i;
+  }
+  get activeRule() {
+    return this.action === 3 ? rules[3] : this.rule;
+  }
+  bonus(c: Card) {
+    const combo =
+      this.previous && this.previous.origin === c.origin && c.origin !== 'OTROS'
+        ? 4
+        : 0;
+    return (
+      combo + (this.action === 1 ? 6 : this.action === 2 ? 3 * this.die : 0)
+    );
+  }
+  private readonly sanitizer = inject(DomSanitizer, { optional: true });
+  readonly videoId = signal('');
+  readonly frame = computed(() => {
+    const id = this.videoId();
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(id) || id !== this.current()?.video)
+      return null;
+    return this.sanitizer?.bypassSecurityTrustResourceUrl(
+      'https://www.youtube-nocookie.com/embed/' + id + '?rel=0',
+    );
+  });
   readonly garage = inject(GarageService);
   readonly pass = inject(PassService);
   readonly kits = kits;
+  private player?: HTMLAudioElement;
+  readonly sourceNote = signal('');
   private readonly audio = new EngineAudio();
   readonly playing = signal('');
   readonly soundError = signal(false);
   stop() {
+    if (this.player) {
+      this.player.pause();
+      this.player.removeAttribute('src');
+      this.player.load();
+      this.player = undefined;
+    }
+    this.sourceNote.set('');
+    this.videoId.set('');
     this.audio.stop();
     this.playing.set('');
   }
@@ -96,16 +224,55 @@ export class Cards {
       this.stop();
       return;
     }
+    this.stop();
     this.playing.set(token);
     this.soundError.set(false);
     try {
-      await this.audio.play(c, clip, () => this.playing.set(''));
+      const r = c.recording;
+      if (r) {
+        const player = (this.player = new Audio());
+        player.volume = 0.55;
+        const start = r.at[clip === 'motor' ? 0 : 1];
+        const end = start + 4;
+        const stop = () => {
+          if (player === this.player) this.stop();
+        };
+        player.ontimeupdate = () => {
+          if (player.currentTime >= end) stop();
+        };
+        player.onended = stop;
+        player.onpause = () => {
+          if (player.currentTime >= end - 0.25) stop();
+        };
+        player.onerror = () => {
+          if (this.player === player) {
+            stop();
+            this.soundError.set(true);
+          }
+        };
+        const url = player.canPlayType('audio/ogg; codecs="opus"')
+          ? r.path
+          : r.path.replace('/commons/', '/commons/transcoded/') +
+            '/' +
+            r.path.split('/').pop() +
+            '.mp3';
+        player.src = url + '#t=' + start + ',' + end;
+        this.sourceNote.set(r.name + ' · ' + r.author + ' · Wikimedia Commons');
+        await player.play();
+        return;
+      }
+      this.sourceNote.set('Simulación · ' + c.engine.label);
+      await this.audio.play(c, clip, () => this.stop());
     } catch {
       if (this.playing() === token) {
         this.stop();
         this.soundError.set(true);
       }
     }
+  }
+  stopAndShow(id: string) {
+    this.stop();
+    this.videoId.set(id);
   }
   select(id: string) {
     this.stop();
@@ -171,6 +338,26 @@ export class Cards {
   constructor() {
     let ids: string[] = [];
     try {
+      const picks = JSON.parse(
+        localStorage.getItem(this.key + '.lineup') || '[]',
+      );
+      if (Array.isArray(picks))
+        this.lineup.set(
+          [
+            ...new Set<string>(picks.filter((id) => typeof id === 'string')),
+          ].slice(0, 7),
+        );
+      if (!this.owner) {
+        const w = JSON.parse(
+          localStorage.getItem(this.key + '.season1') || 'null',
+        );
+        if (w && Array.isArray(w.owned) && w.gear && Number.isInteger(w.coins))
+          this.wallet.set(w);
+      }
+    } catch {
+      this.local = false;
+    }
+    try {
       const data: unknown = JSON.parse(localStorage.getItem(this.key) || '[]');
       if (Array.isArray(data))
         ids = [...new Set(data.filter((x) => typeof x === 'string'))];
@@ -209,6 +396,7 @@ export class Cards {
       const data = await this.pass.call<{
         ids: string[];
         xp: Record<string, number>;
+        wallet: Wallet;
       }>('arcade_progress', {
         p_owner: this.owner,
         p_seed: this.ids(),
@@ -217,6 +405,7 @@ export class Cards {
         p_prize: job?.prize ?? null,
       });
       if (!data.ok || !Array.isArray(data.ids)) throw Error('Arcade');
+      if (data.wallet) this.wallet.set(data.wallet);
       this.pending = undefined;
       this.apply(data.ids, new Map(Object.entries(data.xp)), job?.played ?? []);
       try {
@@ -270,6 +459,10 @@ export class Cards {
   }
   start() {
     if (this.syncing() || this.failed() || this.mode() === 'game') return;
+    this.energy = 3;
+    this.spent = [];
+    this.previous = undefined;
+    this.notice.set('');
     this.played = [];
     this.gains.set([]);
     this.stop();
@@ -278,13 +471,17 @@ export class Cards {
     this.result = '';
     const first = this.current();
     if (!first || this.collection().length < 7 || this.all.length < 12) return;
+    const lineup = this.lineup()
+      .map((id) => this.collection().find((c) => c.id === id))
+      .filter((c): c is Card => !!c);
+    const fixed =
+      lineup.length === 7
+        ? lineup
+        : [first, ...lineup.filter((c) => c.id !== first.id)];
     this.hand = [
-      first,
-      ...shuffle(this.collection().filter((c) => c.id !== first.id)).slice(
-        0,
-        6,
-      ),
-    ];
+      ...fixed,
+      ...shuffle(this.collection().filter((c) => !fixed.includes(c))),
+    ].slice(0, 7);
     this.opponents = shuffle(
       this.all.filter((c) => !this.hand.some((h) => h.id === c.id)),
     ).slice(0, 5);
@@ -292,24 +489,37 @@ export class Cards {
     this.mode.set('game');
   }
   stat(c: Card) {
-    if (this.rule === rules[0]) return c.cv ? c.cv + ' CV' : 'Sin CV';
-    if (this.rule === rules[4] || this.rule === rules[5])
-      return c.year || 'Sin año';
-    return this.rule.score(c) + ' pts';
+    const score = this.activeRule.score(c);
+    return this.activeRule === rules[0] ? score + ' CV' : score + ' pts';
   }
   pickRule() {
-    this.rule = rules[Math.floor(Math.random() * rules.length)];
+    this.action = 0;
+    this.die = 1 + Math.floor(Math.random() * 6);
+    this.rule = rules[1 + Math.floor(Math.random() * 3)];
   }
   play(c: Card) {
     this.stop();
     if (this.result || !this.hand.slice(0, 3).includes(c)) return;
     this.played.push(c.id);
-    const diff =
-      this.rule.score(c) - this.rule.score(this.opponents[this.round]);
+    const score = this.activeRule.score(c) + this.bonus(c);
+    const rival = this.activeRule.score(this.opponents[this.round]);
+    const diff = score - rival;
+    this.energy = Math.min(
+      5,
+      this.energy -
+        this.tactics[this.action].cost +
+        (this.action === 0 ? 1 : 0),
+    );
+    if (this.action) this.spent.push(this.action);
+    this.previous = c;
     if (diff > 0) this.wins++;
     if (diff < 0) this.losses++;
     this.result =
       c.name +
+      ' · ' +
+      score +
+      ' contra ' +
+      rival +
       ' · ' +
       (diff > 0 ? 'Ganas la ronda' : diff < 0 ? 'Pierdes la ronda' : 'Empate');
     this.hand = this.hand.filter((x) => x !== c);
@@ -343,6 +553,7 @@ export class Cards {
       }
       void this.sync();
     } else {
+      this.saveWallet(finish(this.wallet()));
       const values = new Map(this.experience());
       for (const id of this.played)
         values.set(id, Math.min(15, (values.get(id) ?? 0) + 1));

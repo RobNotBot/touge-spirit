@@ -32,6 +32,17 @@ const m = crypto.randomUUID(),
 assert.equal((await call(u)).ids.length, 7);
 assert.equal((await call(u, m, cards, 'h')).ids.length, 8);
 assert.equal((await call(u, m, cards, 'h')).xp.a, 1);
+const wear=async(item,equip=true)=>(await db.query('select public.arcade_wear($1,$2,$3) as data',[u,item,equip])).rows[0].data.wallet;
+assert.equal((await call(u)).wallet.coins,50);
+assert.equal((await wear('ice')).gear.skin,'ice');
+await assert.rejects(wear('prism'));
+await assert.rejects(wear('check'));
+await assert.rejects(wear('unknown'));
+assert.equal((await call(u,crypto.randomUUID(),cards)).wallet.coins,75);
+assert.equal((await wear('check')).coins,0);
+assert.equal((await wear('check')).coins,0);
+assert.equal((await wear('check',false)).gear.sleeve,'');
+assert.equal((await call(u,crypto.randomUUID(),cards)).wallet.owned.includes('wave'),true);
 await assert.rejects(call(v));
 await assert.rejects(call(u, crypto.randomUUID(), ['a', 'b', 'c', 'd', 'd']));
 await assert.rejects(db.query('select * from public.arcade_garages'));
