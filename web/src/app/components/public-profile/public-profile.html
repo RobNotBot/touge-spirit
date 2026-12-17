@@ -1,14 +1,8 @@
 @if (member(); as p) {
  <div class="driver-card member-card">
-   <div class="driver-cover" [attr.data-theme]="theme()">
-     @if (theme()==='luna-t1') {
-       <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none"></video>
-     } @else if (theme()==='navidad-t1') {
-       <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%;pointer-events:none"></video>
-     } @else if(cover();as ph) { <img [src]="pass.photoUrl(ph.src,1400)" alt=""> }
-     @else {<div class="driver-sun"></div><div class="driver-ridge"></div><span aria-hidden="true">峠</span>}
+   <app-profile-banner class="driver-cover" [theme]="theme()" [photo]="cover()">
      <small>TOUGE SPIRIT　/　{{pass.season()?.name}}</small>
-   </div>
+   </app-profile-banner>
    <div class="driver-id">
      <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="lg" />
      <div>
@@ -21,6 +15,7 @@
      </div>
      <div class="driver-level"><small>Nivel</small><strong>{{p.level}}</strong></div>
    </div>
+   <app-pin-case [visitor]="true" [publicCollection]="p.medals" />
    <div class="member-xp"><strong>{{p.xp}} XP</strong></div>
    <div class="me__stats driver-stats">
      <div><strong>{{ranked()?'#'+ranked():'—'}}</strong><span>Ranking</span></div>
@@ -30,22 +25,6 @@
  </div>
  <div class="member-layout">
    <div class="member-side">
-     <section class="member-panel">
-       <header><h3>Insignias</h3><span>{{p.medals.badges.length+(p.medals.founder?1:0)}}</span></header>
-       <div class="member-medals">
-       @if(p.medals.founder){
-         <div class="member-medal" [class.member-featured]="featured()==='founder'"><app-founder-badge /><strong>Fundador</strong>@if(featured()==='founder'){<small>Destacada</small>}</div>
-       }
-       @for(b of p.medals.badges;track $index){
-         <div class="member-medal" [class.member-featured]="featured()===badgeKey(b)">
-           @if(seasonPin(b.name,b.season);as pin){<app-founder-badge [pin]="pin" [owned]="true" [earned]="b.earned_on" /><strong>{{pin.name}}</strong>}
-           @else { @if(badgeImage(b);as src){<img [src]="src" alt="">}@else{<span class="member-medal-icon">✦</span>}<strong>{{b.name}}</strong>}
-           <small>{{featured()===badgeKey(b)?'Destacada · ':''}}{{b.season}}</small>
-         </div>
-       }
-       @if(!p.medals.founder&&!p.medals.badges.length){<p>Aún no ha conseguido insignias.</p>}
-       </div>
-     </section>
      <section class="member-panel">
        <header><h3>Títulos conseguidos</h3><span>{{p.inventory.titles.length}}</span></header>
        <div class="member-title-list">

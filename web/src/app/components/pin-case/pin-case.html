@@ -1,20 +1,4 @@
-@if (!visitor()) {
-  <ng-container *ngTemplateOutlet="display" />
-} @else {
-  <dialog #profileDialog class="pilot-dialog" aria-label="Perfil de piloto"
-    (click)="$event.target === profileDialog && profileDialog.close()">
-    <button class="close" type="button" aria-label="Cerrar perfil" (click)="profileDialog.close()">×</button>
-    @if (pilot(); as p) {
-      <app-avatar [photo]="p.avatar" [alias]="p.alias" size="sm" />
-      <h3>{{ p.alias }}</h3>
-      @if (p.level) { <small>Nivel {{ p.level }}</small> }
-      @if (p.title) { <p>{{ p.title }}</p> }
-      @if (loading()) { <p role="status">Cargando colección…</p> }
-      @else if (remote()) { <ng-container *ngTemplateOutlet="display" /> }
-      @else { <p>La colección aún no está disponible.</p> }
-    }
-  </dialog>
-}
+<ng-container *ngTemplateOutlet="display" />
 
 <ng-template #display>
   <div class="shelf">

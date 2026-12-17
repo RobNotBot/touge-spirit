@@ -1,3 +1,9 @@
+@if (preview()) {
+  <span class="mini preview" [attr.aria-label]="pin()?.name ?? 'Fundador'" role="img">
+    @if (pin(); as p) { <i class="piece" [attr.data-level]="p.level" aria-hidden="true"></i> }
+    @else { <span class="silver"></span> }
+  </span>
+} @else {
 <button class="mini" type="button" [attr.aria-label]="'Ver insignia de ' + (pin()?.name ?? 'Fundador')" aria-haspopup="dialog" (click)="detail.showModal()">
   @if (pin(); as p) {
       <i class="piece" [attr.data-level]="p.level" aria-hidden="true"></i>
@@ -33,3 +39,5 @@
     <ng-content />
   </div>
 </dialog>
+
+}

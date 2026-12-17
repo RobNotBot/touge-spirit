@@ -10,6 +10,7 @@ import { ChangeDetectionStrategy, Component, computed, input, inject } from '@an
 })
 export class FounderBadge {
   readonly pin = input<SeasonPin>();
+  readonly preview = input(false);
   readonly owned = input(false);
   readonly earned = input<string>();
   private readonly pass = inject(PassService);
