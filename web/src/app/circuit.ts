@@ -1,5 +1,8 @@
 import type { engineProfile } from './tuning';
 export interface Racer {
+  tier?: number;
+  rarity?: string;
+  video?: string;
   engine?: ReturnType<typeof engineProfile>;
   cv?: number;
   installed?: number[];

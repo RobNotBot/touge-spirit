@@ -4,7 +4,7 @@
   <div class="bar">
     <h2>Touge <em>Rivals</em></h2>
     @if(mode()!=='game'){
-    <button (click)="tab.set('play');mode.set(mode()==='album'?'home':'album')">
+    <button (click)="openAlbum()">
       {{mode()==='album'?'Volver al juego':'Mi colección'}} ·
       {{collection().length}}/{{all.length}}
     </button>
@@ -57,12 +57,13 @@
       <h3 role="status">{{wins>losses?'Victoria':wins===losses?'Empate':'Derrota'}} · {{wins}} — {{losses}}</h3>
       <p>{{recap}}</p>
       @if(gains().length){<ul aria-live="polite">@for(line of gains();track $index){<li>{{line}}</li>}</ul>}
-      @if(prize&&!failed()&&!syncing()){<p>Nueva carta · {{prize.name}} · {{prize.rarity}}</p>}
+      @if(prize&&!failed()&&!syncing()){<div class="won" [style.--ink]="prize.color" role="status"><img [src]="prize.image" alt=""/><div><small>Carta desbloqueada · {{prize.rarity}}</small><h3>{{prize.name}}</h3><button (click)="select(prize.id);focusWorkshopCard()">Ver en el taller →</button></div></div>}
     }
+    @if(target();as aim){<p [style.color]="aim.color">Objetivo de la próxima victoria · {{aim.name}} · {{aim.rarity}}</p>}
     <div class="launch">
       <small>5 contra 5 · 20 de vida · 27 cartas</small>
       <h3>Duelo de escuderías</h3>
-      <p>Despliega coches, reserva combustible y decide cuándo atacar o bloquear. Deja al rival sin vida para ganar una carta.</p>
+      <p>Despliega coches, reserva combustible y decide cuándo atacar o bloquear. Cada victoria desbloquea una carta nueva hasta completar el álbum.</p>
       @if(syncing()){<p role="status">Sincronizando tu garaje…</p>}
       @if(failed()){<p role="alert">No se pudo sincronizar.</p><button (click)="sync()">Reintentar</button>}
       <button class="primary" [disabled]="syncing()||failed()||all.length < 12||collection().length < 7" (click)="launch()">Jugar en mesa →</button>
@@ -98,22 +99,45 @@
       <h3>{{c.name}}</h3>
       <p>{{c.cv||'—'}} CV · {{c.year||'—'}}</p><p>Mesa · {{profile(c)}}</p>
       <div class="audio">
-        <small>{{sampleLabel(c)}}</small>
+        <small>{{takes.get(c.id,'motor')&&takes.get(c.id,'pops')?'Grabaciones propias':sampleLabel(c)}}</small>
         <div>
           <button (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
-          <button (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Segundo corte'}}</button>
+          <button (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':takes.get(c.id,'pops')?'▶ Petardeos':'▶ Segundo corte'}}</button>
         </div>
       </div>
+      @for(target of [c];track target.id){<details class="takes">
+        <summary>Mis sonidos · Motor y petardeos</summary>
+        <p>Selecciona un audio propio de hasta 12 MB y el segundo de inicio. Se guardan hasta dos segundos por corte en este navegador. Cambia el inicio y vuelve a guardar para ajustar el corte.</p>
+        @for(kind of ['motor','pops'];track kind){
+          @let clip=kind==='motor'?'motor':'pops';
+          <strong>{{kind==='motor'?'Motor · al salir a pista':'Petardeos · al atacar'}}</strong>
+          <input #file type="file" accept="audio/*" [attr.aria-label]="'Audio de '+kind" />
+          <label>Inicio (s) <input #offset type="number" min="0" step="0.1" value="0"/></label>
+          <button [disabled]="takes.busy()" (click)="takes.save(c.id,clip,file,offset.valueAsNumber)">Guardar corte</button>
+          @if(takes.get(c.id,clip)){
+            <button (click)="listen(c,clip)">▶ Probar</button>
+            <button [disabled]="takes.busy()" (click)="stop();takes.save(c.id,clip)">Quitar</button>
+          }
+        }
+        <p role="status">{{takes.message()}}</p>
+      </details>}
       @if(!c.recording){<a href="/sfx/creditos.txt" target="_blank" rel="noopener">Fuentes de audio ↗</a>}
       @if(c.recording;as rec){
         <p class="note"><a [href]="rec.url" target="_blank" rel="noopener noreferrer">{{rec.author}} · Wikimedia Commons ↗</a> · <a [href]="'https://creativecommons.org/licenses/'+rec.license+'/'" target="_blank" rel="noopener noreferrer">CC {{rec.license}}</a>. Puede variar el año, el motor o el escape.</p>
       }
+      @if(c.name==="Honda Prelude 2.0i (BB9)"){<a href="https://commons.wikimedia.org/wiki/File:Honda_Prelude_-_engine_and_exhaust_sound_(YouTube_L8Bb5oBwi7M).opus" target="_blank" rel="noopener">Referencia adicional · Prelude III 2.0 modificado ↗</a>}
       @if(c.video){
         <div class="footage">
-          <button (click)="frame()?videoId.set(''):(stopAndShow(c.video))">{{frame()?'Cerrar vídeo':'▶ Vídeo real del modelo'}}</button>
+          @if(c.name==='Hyundai i20 N'){
+            <button class="primary" (click)="stopAndShow(c.video)">▶ i20 N 1.6 Turbo · Carolewski</button>
+          <button (click)="stopAndShow('Oxw6Up1vgNY')">▶ i20 N · Petardeos y salida</button>
+            <a href="https://www.hyundai.news/uk/articles/press-releases/hyundai-motor-reveals-teaser-of-the-all-new-i20-n.html" target="_blank" rel="noopener">Escape oficial · Preproducción ↗</a>
+          }
+          @if(frame()){<button (click)="videoId.set('')">Cerrar vídeo</button>}
+          @else if(c.name!=='Hyundai i20 N'){<button (click)="stopAndShow(c.video)">▶ Vídeo real del modelo</button>}
           @if(frame(); as url){
             <iframe [src]="url" title="Referencia de vídeo del modelo" allowfullscreen></iframe>
-            <a [href]="'https://www.youtube.com/watch?v='+c.video" target="_blank" rel="noopener noreferrer">Abrir en YouTube ↗</a>
+            <a [href]="'https://www.youtube.com/watch?v='+videoId()" target="_blank" rel="noopener noreferrer">Abrir en YouTube ↗</a>
           }
           <p class="note">Referencia externa de la familia del coche. La versión y las modificaciones pueden variar.</p>
         </div>
@@ -225,21 +249,39 @@
   @if(result){<button class="primary" (click)="next()">
     {{round===4?'Ver resultado':'Siguiente ronda'}} →</button
   >} } @else if(mode()==='album'){
-  <p>
-    Ediciones de colección · Común, rara, épica y legendaria. La rareza no
-    modifica las cifras del coche.
-  </p>
+  <h3 id="arena-album">Álbum · {{collection().length}} / {{all.length}}</h3>
+  <progress aria-label="Colección" [max]="all.length" [value]="collection().length"></progress>
+  <p>Reúne 9 cartas para optar a raras, 13 para épicas y 19 para legendarias. Puedes elegir una carta disponible como objetivo o recibir una al azar al ganar. Tu coche y las cartas que ya tenías se conservan.</p>
+  <div class="tabs">
+    <button [attr.aria-pressed]="grade()===-1" (click)="grade.set(-1)">Todas</button>
+    @for(level of levels;track level;let i=$index){<button [attr.aria-pressed]="grade()===i" (click)="grade.set(i)">{{level}}</button>}
+  </div>
+  @if(missing().length){<h3>Por desbloquear</h3>
+    <div class="missing">
+      @for(c of visibleLocked();track c.id){
+        @let ready=pool().includes(c);
+        <div class="locked"><button [disabled]="!ready||syncing()||failed()" [attr.aria-pressed]="target()?.id===c.id" [style.--ink]="c.color" (click)="aim(c)">
+          <img [src]="c.image" loading="lazy" alt=""/><small>{{c.rarity}} · {{c.owner}}</small><strong>{{c.name}}</strong>
+          <span>{{target()?.id===c.id?'✓ Objetivo · Quitar':ready?'Elegir al ganar':'Faltan '+(minimum[c.tier]-collection().length)+' cartas'}}</span>
+        </button>
+        @if(c.video){<a [href]="'https://www.youtube.com/watch?v='+c.video" target="_blank" rel="noopener noreferrer">▶ Vídeo del modelo ↗</a>}
+        @else if(c.recording){<a [href]="c.recording.url" target="_blank" rel="noopener noreferrer">▶ Grabación ↗</a>}
+        </div>
+      }@empty{<p>Ya tienes todas las cartas de esta rareza.</p>}
+    </div>
+  }@else{<p>Álbum completo.</p>}
+  <button (click)="openAlbum()">Volver a jugar ↑</button><h3>En tu garaje</h3>
    } @if(!result){
   @if(mode()==='game'){<p>Tu mano · {{hand.length}} cartas disponibles</p>}
   <div class="grid" [class.album]="mode()==='album'">
     @for(c of
-    (mode()==='game'?hand.slice(0,3):mode()==='album'?collection():collection().slice(0,3));track
+    (mode()==='game'?hand.slice(0,3):mode()==='album'?visibleOwned():collection().slice(0,3));track
     c.id){
     <div class="slot"><button
       class="card"
       [style.--ink]="c.color"
       [attr.aria-pressed]="mode()==='game'?null:current()?.id===c.id"
-      (click)="mode()==='game'?play(c):select(c.id)"
+      (click)="mode()==='game'?play(c):select(c.id);mode()==='album'&&focusWorkshopCard()"
     >
       <small>{{c.rarity}} @if(isMine(c)){ · Tu coche }</small>
       <img [src]="c.image" alt="" loading="lazy" />
@@ -251,7 +293,7 @@
     </button>
     <button class="preview" [attr.aria-label]="(playing()===c.id+':motor'?'Parar ':'Escuchar motor de ')+c.name" (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
     @if(mode()!=='game'){
-      <button class="preview" [attr.aria-label]="(playing()===c.id+':pops'?'Parar sonido de ':'Escuchar segundo sonido de ')+c.name" (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Segundo corte'}}</button>
+      <button class="preview" [attr.aria-label]="(playing()===c.id+':pops'?'Parar sonido de ':'Escuchar segundo sonido de ')+c.name" (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':takes.get(c.id,'pops')?'▶ Petardeos':'▶ Segundo corte'}}</button>
     }
     </div>
     }

@@ -1,3 +1,4 @@
+import { GarageAudio } from './garage-audio';
 import { signal } from '@angular/core';
 import type { Piece, Racer } from './circuit';
 import { sampleFor, sampleLabel } from './engine-audio';
@@ -109,7 +110,7 @@ export class TableAudio {
   readonly motors = signal(85);
   readonly error = signal(false);
   private last = 0;
-  constructor() {
+  constructor(private library?: GarageAudio) {
     try {
       const data = JSON.parse(localStorage.getItem('ts.table.mix') || 'null');
       if (data)
@@ -182,7 +183,12 @@ export class TableAudio {
     return request;
   }
   source(r: Racer) {
-    return sampleLabel(r);
+    const motor = this.library?.get(r.id, 'motor'),
+      pops = this.library?.get(r.id, 'pops');
+    if (motor && pops) return 'Motor y petardeos · Tus grabaciones';
+    return [motor ? 'Motor propio' : pops ? 'Petardeos propios' : '', sampleLabel(r)]
+      .filter(Boolean)
+      .join(' · ');
   }
   private buffer(key: string, make: () => Float32Array) {
     let b = this.cache.get(key);
@@ -241,14 +247,28 @@ export class TableAudio {
   async engine(r?: Racer, attack = false, pan = 0, delay = 0) {
     if (!this.ctx || !this.master || !this.volume() || !this.motors() || !r) return;
     const version = ++this.revision;
-    const clip = await this.load(sampleFor(r).id);
+    await this.library?.ready;
+    if (!this.ctx || version !== this.revision) return;
+    const take = this.library?.get(r.id, attack ? 'pops' : 'motor');
+    const clip = take
+      ? this.ctx.createBuffer(1, take.length, GarageAudio.rate)
+      : await this.load(sampleFor(r).id);
+    if (take && clip) clip.getChannelData(0).set(take);
     if (!this.ctx || version !== this.revision || !this.volume() || !this.motors()) return;
     if (!clip) {
       this.error.set(true);
       return;
     }
     this.activeMotor?.stop();
-    this.activeMotor = this.play(clip, pan, delay, this.motors() / 100, 1, attack ? 1.25 : 0, 1.24);
+    this.activeMotor = this.play(
+      clip,
+      pan,
+      delay,
+      this.motors() / 100,
+      1,
+      attack && !take ? 1.25 : 0,
+      take ? clip.duration : 1.24,
+    );
   }
   visibility(hidden: boolean) {
     if (this.ctx) {

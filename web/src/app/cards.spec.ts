@@ -415,3 +415,31 @@ it('activa Overboost solo en el primer ataque de cada salida', () => {
   m.attackers = [a];
   expect(m.power(a)).toBe(a.atk);
 });
+
+it('reserva las rarezas superiores y permite elegir un premio sin duplicados', () => {
+  const game = createGame();
+  expect(game.collection().every((c) => c.tier === 0)).toBe(true);
+  for (const [count, max] of [
+    [7, 0],
+    [9, 1],
+    [13, 2],
+    [19, 3],
+  ]) {
+    game.save(
+      [...game.all]
+        .sort((a, b) => a.tier - b.tier)
+        .slice(0, count)
+        .map((c) => c.id),
+    );
+    expect(Math.max(...game.pool().map((c) => c.tier))).toBe(max);
+  }
+  const prize = game.pool().find((c) => c.tier === 3)!;
+  game.aim(prize);
+  game.launch();
+  game.board!.ai.life = 0;
+  game.board!.phase = 'over';
+  game.settle();
+  expect(game.prize?.id).toBe(prize.id);
+  expect(game.target()).toBeUndefined();
+  expect(game.collection().filter((c) => c.id === prize.id)).toHaveLength(1);
+});

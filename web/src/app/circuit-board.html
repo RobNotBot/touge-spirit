@@ -34,6 +34,7 @@
             class="unit"
             [attr.data-id]="mine ? i : i + m.me.field.length"
             [style.--edge]="v.racer?.color"
+            [attr.data-grade]="v.racer?.tier"
             [class.tired]="v.spent"
             [class.hot]="m.attackers.includes(v)"
             [class.chosen]="m.target === v || m.blocker(v)"
@@ -115,6 +116,7 @@
           [class.valid]="m.can(c)"
           [class.chosen]="m.selected === c"
           [style.--edge]="c.racer?.color"
+          [attr.data-grade]="c.racer?.tier"
           (pointerenter)="$event.pointerType === 'mouse' && sound.cue('slide')"
           (pointerdown)="down($event)"
           (pointermove)="move($event)"
@@ -124,7 +126,11 @@
         >
           <span class="cost">{{ c.cost }}</span>
           @if (c.racer; as r) {
-            <img [src]="r.image" alt="" draggable="false" />
+            <img [src]="r.image" alt="" draggable="false" /><span
+              class="rank"
+              [attr.aria-label]="r.rarity"
+              >{{ ['◆', '◆◆', '◆◆◆', '◆◆◆◆'][r.tier ?? 0] }}</span
+            >
           } @else {
             <span class="glyph" [attr.data-action]="c.action">{{
               c.action === 'cancel'
@@ -166,7 +172,39 @@
                 {{ r.speed }}
               </p>
               <b>{{ m.power(c) }} ataque / {{ m.armor(c) }} resistencia</b>
-              <p>{{ sound.source(r) }}</p>
+              <p [style.color]="r.color">{{ r.rarity }} · {{ sound.source(r) }}</p>
+              @if (r.name === 'Hyundai i20 N') {
+                <button class="go" (click)="film.set('motor')">▶ i20 N · Carolewski</button>
+                <button (click)="film.set('pops')">▶ i20 N · Petardeos</button>
+                @if (film() === 'motor') {
+                  <iframe
+                    title="Hyundai i20 N 1.6 Turbo · Carolewski"
+                    src="https://www.youtube-nocookie.com/embed/j-cdwKmsQyo?rel=0"
+                    allowfullscreen
+                  ></iframe>
+                } @else if (film() === 'pops') {
+                  <iframe
+                    title="i20 N · Escape y salida"
+                    src="https://www.youtube-nocookie.com/embed/Oxw6Up1vgNY?rel=0"
+                    allowfullscreen
+                  ></iframe>
+                }
+                @if (film()) {
+                  <button (click)="film.set('')">Cerrar vídeo</button>
+                }
+              }
+              @if (r.video) {
+                <a
+                  [href]="
+                    'https://www.youtube.com/watch?v=' +
+                    (film() === 'pops' ? 'Oxw6Up1vgNY' : r.video)
+                  "
+                  target="_blank"
+                  rel="noopener"
+                  >Vídeo del modelo ↗</a
+                >
+              }
+              <p>Sonidos de la partida</p>
               <button (click)="sound.engine(r)">▶ Motor</button>
               <button (click)="sound.engine(r, true)">▶ Ataque</button>
             }
@@ -216,7 +254,8 @@
               <p role="alert">Audio no disponible en este navegador.</p>
             }
             <p>
-              Solo se reproducen grabaciones reales. Si falta la del modelo, la carta indica qué otro motor estás escuchando.
+              Solo se reproducen grabaciones reales. Si falta la del modelo, la carta indica qué
+              otro motor estás escuchando.
             </p>
             <a href="/sfx/creditos.txt" target="_blank" rel="noopener">Fuentes y licencias ↗</a>
           } @else if (panel() === 'exit') {
