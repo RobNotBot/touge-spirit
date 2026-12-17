@@ -182,7 +182,7 @@ export function recording(c: Car) {
 
 // Referencias externas por modelo. No se descargan ni se reproducen sin intervención.
 export const videos: Record<string, string> = {
-  'Hyundai i20 N': 'QqGFV1AxTlA',
+  'Hyundai i20 N': 'j-cdwKmsQyo',
   'Toyota Celica T23 (7ª Gen)': '6vX86taKKKw',
   'Toyota Celica GT-i AT160': 'cJcocj-wrKM',
   'Toyota Celica AT200': 'S6k8xgoAqH8',

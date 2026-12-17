@@ -1,3 +1,4 @@
+import { GarageAudio } from './garage-audio';
 import { TableAudio } from './table-audio';
 import { Circuit, plans, piece } from './circuit';
 import { CircuitBoard } from './circuit-board';
@@ -185,7 +186,12 @@ export class Cards {
   readonly videoId = signal('');
   readonly frame = computed(() => {
     const id = this.videoId();
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(id) || id !== this.current()?.video) return null;
+    if (
+      !/^[a-zA-Z0-9_-]{11}$/.test(id) ||
+      (id !== this.current()?.video &&
+        !(this.current()?.name === 'Hyundai i20 N' && id === 'Oxw6Up1vgNY'))
+    )
+      return null;
     return this.sanitizer?.bypassSecurityTrustResourceUrl(
       'https://www.youtube-nocookie.com/embed/' + id + '?rel=0',
     );
@@ -199,6 +205,8 @@ export class Cards {
   readonly playing = signal('');
   readonly soundError = signal(false);
   stop() {
+    this.ownSource?.stop();
+    this.ownSource = undefined;
     if (this.player) {
       this.player.pause();
       this.player.removeAttribute('src');
@@ -220,6 +228,27 @@ export class Cards {
     this.playing.set(token);
     this.soundError.set(false);
     try {
+      const take = this.takes.get(c.id, clip);
+      if (take) {
+        const ctx = (this.personal ??= new AudioContext());
+        await ctx.resume();
+        if (this.playing() !== token) return;
+        const node = (this.ownSource = ctx.createBufferSource());
+        const b = ctx.createBuffer(1, take.length, GarageAudio.rate);
+        b.getChannelData(0).set(take);
+        node.buffer = b;
+        node.connect(ctx.destination);
+        node.onended = () => {
+          node.disconnect();
+          if (this.ownSource === node) {
+            this.ownSource = undefined;
+            this.stop();
+          }
+        };
+        this.sourceNote.set(c.name + ' · Grabación propia');
+        node.start();
+        return;
+      }
       const r = c.recording;
       const sample = sampleFor(c);
       const play = async (local: boolean) => {
@@ -284,6 +313,8 @@ export class Cards {
     this.selected.set(id);
   }
   ngOnDestroy() {
+    this.takes.close();
+    void this.personal?.close();
     this.stop();
     this.mixer?.close();
     this.mixer = undefined;
@@ -291,6 +322,9 @@ export class Cards {
   private readonly owner = this.pass.radioClient?.() ? this.pass.userId() : null;
   readonly cloud = !!this.owner;
   private readonly key = 'touge.cards.v1' + (this.pass.userId() ? '.' + this.pass.userId() : '');
+  readonly takes = new GarageAudio(this.key);
+  private personal?: AudioContext;
+  private ownSource?: AudioBufferSourceNode;
   private readonly experience = signal(new Map<string, number>());
   readonly syncing = signal(false);
   readonly failed = signal(false);
@@ -323,6 +357,39 @@ export class Cards {
   isMine(c: Card) {
     return !!c.publicCarId && this.mine().has(c.publicCarId);
   }
+  readonly levels = ['Común', 'Rara', 'Épica', 'Legendaria'];
+  readonly minimum = [0, 9, 13, 19];
+  readonly grade = signal(-1);
+  readonly goal = signal('');
+  readonly missing = computed(() => {
+    const owned = new Set(this.collection().map((c) => c.id));
+    return this.all
+      .filter((c) => !owned.has(c.id))
+      .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
+  });
+  readonly pool = computed(() => {
+    const locked = this.missing(),
+      count = this.collection().length;
+    const available = locked.filter((c) => this.minimum[c.tier] <= count);
+    // Los catálogos pequeños también deben poder completarse.
+    return available.length ? available : locked.filter((c) => c.tier === locked[0]?.tier);
+  });
+  readonly target = computed(() => this.pool().find((c) => c.id === this.goal()));
+  readonly visibleOwned = computed(() =>
+    this.collection().filter((c) => this.grade() < 0 || c.tier === this.grade()),
+  );
+  readonly visibleLocked = computed(() =>
+    this.missing().filter((c) => this.grade() < 0 || c.tier === this.grade()),
+  );
+  aim(c: Card) {
+    if (!this.pool().includes(c) || this.mode() === 'game') return;
+    this.goal.set(this.target()?.id === c.id ? '' : c.id);
+    try {
+      localStorage.setItem(this.key + '.goal', this.goal());
+    } catch {
+      this.local = false;
+    }
+  }
   selected = signal('');
   readonly current = computed(
     () => this.collection().find((c) => c.id === this.selected()) ?? this.collection()[0],
@@ -340,6 +407,7 @@ export class Cards {
   constructor() {
     let ids: string[] = [];
     try {
+      this.goal.set(localStorage.getItem(this.key + '.goal') || '');
       const picks = JSON.parse(localStorage.getItem(this.key + '.lineup') || '[]');
       if (Array.isArray(picks))
         this.lineup.set(
@@ -374,10 +442,9 @@ export class Cards {
       this.local = false;
     }
     const available = this.all.filter((c) => ids.includes(c.id)).length;
-    const add = shuffle(this.all.filter((c) => !ids.includes(c.id) && !this.isMine(c))).slice(
-      0,
-      Math.max(0, 7 - available),
-    );
+    const add = shuffle(this.all.filter((c) => !ids.includes(c.id) && !this.isMine(c)))
+      .sort((a, b) => a.tier - b.tier)
+      .slice(0, Math.max(0, 7 - available));
     this.save([...ids, ...add.map((c) => c.id)]);
     if (this.owner) void this.sync();
   }
@@ -464,7 +531,7 @@ export class Cards {
       return;
     this.start();
     this.board = new Circuit(this.hand.slice(0, 5), this.opponents, this.plan);
-    this.mixer = new TableAudio();
+    this.mixer = new TableAudio(this.takes);
     this.mixer.unlock();
     this.mixer.preload([
       ...this.board.me.pool,
@@ -473,6 +540,20 @@ export class Cards {
       ...this.board.ai.hand,
     ]);
     this.focusGame();
+  }
+  openAlbum() {
+    this.tab.set('play');
+    this.mode.set(this.mode() === 'album' ? 'home' : 'album');
+    if (this.mode() === 'album')
+      requestAnimationFrame(() =>
+        document.getElementById('arena-album')?.scrollIntoView({ block: 'start' }),
+      );
+    else this.focusGame();
+  }
+  focusWorkshopCard() {
+    requestAnimationFrame(() =>
+      document.querySelector('.arena .workshop')?.scrollIntoView({ block: 'start' }),
+    );
   }
   focusGame() {
     if (typeof document !== 'undefined')
@@ -576,9 +657,7 @@ export class Cards {
   }
   private reward() {
     if (this.wins > this.losses) {
-      this.prize = shuffle(
-        this.all.filter((c) => !this.collection().some((h) => h.id === c.id)),
-      )[0];
+      this.prize = this.target() ?? shuffle(this.pool())[0];
     }
     if (this.owner) {
       this.pending = {

@@ -31,6 +31,7 @@ export class CircuitBoard {
   readonly finish = output<void>();
   readonly leave = output<void>();
   readonly mix = input.required<TableAudio>();
+  readonly film = signal<'motor' | 'pops' | ''>('');
   readonly panel = signal('');
   readonly preview = signal<Piece | undefined>(undefined);
   readonly lines = signal<string[]>([]);
@@ -124,11 +125,141 @@ export class CircuitBoard {
       if (!this.destroyRef.destroyed) this.spawnSparks?.(x, y);
     }, delay * 1000);
   }
+  // La trayectoria usa las posiciones previas al daño, incluso si desaparecen ambas cartas.
+  private strike(a: Piece, target: HTMLElement | null, delay: number, blocked: boolean) {
+    const from = this.unit(a)?.getBoundingClientRect(),
+      to = target?.getBoundingClientRect();
+    if (!from || !to || this.reduce) return;
+    const dx = to.left + to.width / 2 - from.left - from.width / 2,
+      dy = to.top + to.height / 2 - from.top - from.height / 2;
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const color = a.racer?.color || '#b9ecff';
+    const tier = a.racer?.tier ?? 0;
+    const spawn = (
+      x: number,
+      y: number,
+      style: string,
+      frames: Keyframe[],
+      wait: number,
+      duration: number,
+      text = '',
+    ) => {
+      const el = document.createElement('span');
+      el.setAttribute('aria-hidden', 'true');
+      el.style.cssText =
+        'position:fixed;z-index:7;pointer-events:none;left:' +
+        x +
+        'px;top:' +
+        y +
+        'px;color:' +
+        color +
+        ';' +
+        style;
+      el.textContent = text;
+      this.root.append(el);
+      const fx = el.animate(frames, {
+        delay: wait * 1000,
+        duration,
+        fill: 'both',
+        easing: 'cubic-bezier(.15,.55,.3,1)',
+      });
+      fx.onfinish = fx.oncancel = () => el.remove();
+    };
+    const x = from.left + from.width / 2,
+      y = from.top + from.height / 2;
+    for (let i = -tier; i <= tier; i++) {
+      const len = Math.min(145, Math.hypot(dx, dy) * 0.44);
+      const transform = 'rotate(' + angle + 'deg) translateY(' + i * 5 + 'px)';
+      spawn(
+        x,
+        y,
+        'height:' +
+          (i ? 1 : 4) +
+          'px;width:' +
+          len +
+          'px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,currentColor,white);box-shadow:0 0 8px currentColor;border-radius:20px',
+        [
+          { opacity: 0, transform: transform + ' scaleX(0)' },
+          { opacity: 1, transform: transform + ' scaleX(1)', offset: 0.28 },
+          {
+            opacity: 1,
+            transform: transform + ' translateX(' + (Math.hypot(dx, dy) - len) + 'px)',
+            offset: 0.85,
+          },
+          {
+            opacity: 0,
+            transform: transform + ' translateX(' + Math.hypot(dx, dy) + 'px) scaleX(.05)',
+          },
+        ],
+        delay,
+        290,
+      );
+    }
+    spawn(
+      x + dx,
+      y + dy,
+      'border:3px solid currentColor;border-radius:' +
+        (blocked ? '18%' : '50%') +
+        ';width:65px;height:65px;box-shadow:inset 0 0 16px currentColor,0 0 18px currentColor;',
+      [
+        { opacity: 0, transform: 'translate(-50%,-50%) scale(.12)' },
+        { opacity: 1, offset: 0.2 },
+        { opacity: 0, transform: 'translate(-50%,-50%) scale(' + (1.35 + tier * 0.3) + ')' },
+      ],
+      delay + 0.22,
+      420,
+    );
+    if (blocked)
+      spawn(
+        x + dx,
+        y + dy,
+        'font-weight:900;font-size:12px;padding:4px 8px;background:#061329;border:1px solid currentColor;border-radius:5px;',
+        [
+          { opacity: 0, transform: 'translate(-50%,0)' },
+          { opacity: 1, offset: 0.2 },
+          { opacity: 0, transform: 'translate(-50%,-48px)' },
+        ],
+        delay + 0.24,
+        760,
+        'BLOQUEO',
+      );
+  }
+  private damage(amount: number, defending: boolean) {
+    const rect = this.root
+      .querySelector(defending ? '.home .life' : '.foe .life')
+      ?.getBoundingClientRect();
+    if (!rect || this.reduce || amount <= 0) return;
+    const el = document.createElement('b');
+    el.style.cssText =
+      'position:fixed;z-index:8;pointer-events:none;color:#ffaf7a;font:900 italic 30px var(--font-display);text-shadow:0 2px 6px black;left:' +
+      rect.right +
+      'px;top:' +
+      rect.top +
+      'px';
+    el.textContent = '−' + amount;
+    this.root.append(el);
+    const fx = el.animate(
+      [
+        { opacity: 0, scale: '.5' },
+        { opacity: 1, scale: '1.2', offset: 0.27 },
+        { opacity: 1, offset: 0.7 },
+        { opacity: 0, translate: '12px -24px' },
+      ],
+      { delay: 250, duration: 910, fill: 'both' },
+    );
+    fx.onfinish = fx.oncancel = () => el.remove();
+  }
   private checkEnd() {
     const m = this.match();
     if (m.phase !== 'over' || this.ending()) return;
     const result = Math.sign(m.me.life - m.ai.life);
-    this.ending.set(result === 0 ? 'Empate' : result > 0 ? 'Victoria' : 'Derrota');
+    const show = () =>
+      this.ending.set(result === 0 ? 'Empate' : result > 0 ? 'Victoria' : 'Derrota');
+    if (this.reduce) show();
+    else
+      setTimeout(() => {
+        if (!this.destroyRef.destroyed) show();
+      }, 650);
     this.mix().cue(result === 0 ? 'tie' : result > 0 ? 'win' : 'lose', 0, 0.28);
     this.timer = setTimeout(() => this.finish.emit(), 1800);
   }
@@ -150,8 +281,9 @@ export class CircuitBoard {
           target = b
             ? this.unit(b)
             : this.root.querySelector<HTMLElement>(defending ? '.home .life' : '.foe .life');
-        this.impact(target, delay + 0.12);
-        if (i < 3) mix.cue(b ? 'block' : 'hit', defending ? -0.35 : 0.35, delay + 0.12);
+        this.strike(a, target, delay, !!b);
+        this.impact(target, delay + 0.24);
+        if (i < 3) mix.cue(b ? 'block' : 'hit', defending ? -0.35 : 0.35, delay + 0.24);
         if (i === 0) mix.engine(a.racer, true, defending ? -0.35 : 0.35);
         if (!this.reduce)
           this.unit(a)?.animate(
@@ -166,6 +298,7 @@ export class CircuitBoard {
     } else mix.cue('turn');
     m.advance();
     if (resolve) {
+      this.damage(life - (defending ? m.me : m.ai).life, defending);
       let lost = false;
       for (const { c, node } of fighters) {
         if (!node || m.me.field.includes(c) || m.ai.field.includes(c)) continue;
@@ -193,12 +326,12 @@ export class CircuitBoard {
               { filter: 'brightness(2)', offset: 0.28 },
               { opacity: 0, translate: '40px 18px', rotate: '18deg', scale: '.55' },
             ],
-            550,
+            { delay: 160, duration: 550 },
           );
           effect.onfinish = () => copy.remove();
         }
       }
-      if (lost) mix.cue('wreck', 0, 0.23);
+      if (lost) mix.cue('wreck', 0, 0.34);
       if (life > (defending ? m.me : m.ai).life && !this.reduce)
         this.root
           .querySelector(defending ? '.home .life' : '.foe .life')
@@ -253,6 +386,7 @@ export class CircuitBoard {
       this.dragged = false;
       return;
     }
+    this.film.set('');
     this.preview.set(c);
     this.mix().cue('slide');
   }
