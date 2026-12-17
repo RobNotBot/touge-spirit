@@ -488,3 +488,26 @@ it('reserva las rarezas superiores y permite elegir un premio sin duplicados', (
   expect(game.target()).toBeUndefined();
   expect(game.collection().filter((c) => c.id === prize.id)).toHaveLength(1);
 });
+
+import { signature } from './signature';
+import { TableAudio } from './table-audio';
+it('personaliza el ataque por modelo y conserva la firma de cada carta', () => {
+  const racer = match().me.hand[0].racer!;
+  const styles = ['Hyundai i20 N', 'Mazda MX-5', 'BMW E46 M3', 'Volkswagen Golf GTI'].map((name) =>
+    signature({ ...racer, name }),
+  );
+  expect(new Set(styles.map((v) => v.kind)).size).toBe(4);
+  expect(signature({ ...racer, name: 'Hyundai i20 N' })).toEqual(styles[0]);
+  expect(signature({ ...racer, tier: 3 }).rays).toBeGreaterThan(
+    signature({ ...racer, tier: 0 }).rays,
+  );
+});
+it('alterna tres cortes por coche sin cambiar el tono del motor', () => {
+  const audio = new TableAudio(),
+    racer = match().me.hand[0].racer!;
+  const engine = vi.spyOn(audio, 'engine').mockResolvedValue(undefined);
+  for (let i = 0; i < 4; i++) audio.attack(racer, 0, false);
+  const cuts = engine.mock.calls.map((args) => args[4]);
+  expect(new Set(cuts.slice(0, 3)).size).toBe(3);
+  expect(cuts[3]).toBe(cuts[0]);
+});
