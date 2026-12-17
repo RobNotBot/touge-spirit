@@ -1,7 +1,7 @@
 @if(mini()&&room()){
- <div class="dock" [class.liveDock]="speakers().length">
+ <div class="dock" [class.liveDock]="liveCount()" [attr.data-health]="health()">
   <button class="dockRoom" (click)="open()">
-   <span class="statusDot" [class.connected]="ready()"></span><span><strong>{{room()?.name}}</strong><small>{{ready()?'Discars · '+(mic()?'Micro activo':'En escucha'):'Conectando…'}}</small></span>
+   <span class="statusDot" [class.connected]="health()==='connected'"></span><span><strong>{{room()?.name}}</strong><small>{{health()==='connected'?'Discars · '+(mic()?'Micro activo':'En escucha'):connectionLabel()}}</small></span>
   </button>
   <button (click)="toggleMic()" [disabled]="deaf()||busy()||!ready()" [class.micActive]="mic()">{{mic()?'Silenciar':'Micro'}}</button><button class="red" (click)="exit()">Salir</button>
  </div>
@@ -23,15 +23,27 @@
 @if(notice()){<p role="status">{{notice()}}</p>}
 @if(room();as r){
  @if(callAudio;as player){@if(player.paused()){<button (click)="player.resume(true)">Reanudar audio</button>}}
- <section class="voiceHero activeHero" [attr.data-tone]="rooms[+r.team-1].accent" [class.transmitting]="speakers().length">
+ <section class="voiceHero activeHero" [attr.data-tone]="rooms[+r.team-1].accent" [class.transmitting]="liveCount()">
  <img class="heroPhoto" [src]="rooms[+r.team-1].image" alt="">
  <div class="heroContent">
-  <div class="heroStatus"><span class="connection"><i class="statusDot" [class.connected]="ready()"></i>{{ready()?'CONECTADO':'CONECTANDO…'}}</span><span class="capacityText">{{peers().length}} / 10</span></div>
+  <div class="heroStatus"><span class="connection" [attr.data-health]="health()" role="status"><i class="statusDot" [class.connected]="health()==='connected'" aria-hidden="true"></i>{{connectionLabel()}}</span><span class="capacityText">{{peers().length}} / 10</span></div>
   <h3>{{r.name}}</h3>
   <p class="speakerLabel">{{liveCount()?liveCount()+ (liveCount()===1?' persona hablando':' personas hablando'):ready()?'Nadie está hablando':'Estableciendo conexión de voz'}}</p>
   <div class="capacity" [attr.aria-label]="peers().length+' de 10 plazas ocupadas'">@for(i of capacity;track i){<i [class.filled]="i<peers().length"></i>}</div>
+  @if(peers().length){
+   <div class="linkTelemetry" [attr.data-health]="health()">
+    <span>Enlaces de voz <b>{{linkedCount()}} / {{peers().length}}</b></span>
+    <div class="linkSegments" aria-hidden="true">@for(p of orderedPeers();track p.token){<i [class.linked]="activeLinks().includes(p.token)"></i>}</div>
+   </div>
+  }
  </div>
 </section>
+@if(connectionHint();as hint){
+ <div class="connectionNotice" [attr.data-health]="health()">
+  <p>{{hint}}</p>
+  @if(networkOnline()){<button type="button" class="quiet" [disabled]="syncing()" (click)="retryConnection()">{{syncing()?'Comprobando…':'Reintentar'}}</button>}
+ </div>
+}
 <section class="voiceRoster" aria-label="Participantes y actividad de voz">
  <div class="rosterHeader"><h3>En directo <span>{{peers().length}} / 10</span></h3><span class="liveCount" [class.active]="liveCount()">{{liveCount()}} hablando</span></div>
  <div class="liveGrid">
@@ -80,8 +92,8 @@
 <p class="mixHelp">Ajusta cada voz. Silenciar a alguien aquí no afecta a los demás.</p>
 <div class="peerGrid">
 @for(p of orderedPeers();track p.token){
- <div class="peer" [class.speaking]="speakers().includes(p.token)">
- <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="speakers().includes(p.token)" [banner]="activity()[p.token]?.banner||''" [game]="p.token===token()?playing():activity()[p.token]?.game||''">
+ <div class="peer" [class.speaking]="pilotState(p)==='speaking'">
+ <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="pilotState(p)==='speaking'" [banner]="activity()[p.token]?.banner||''" [game]="p.token===token()?playing():activity()[p.token]?.game||''">
  <small>{{pilotStateLabel(p)}}</small></ts-voice-card>
  @if(p.token!==token()){
  <label>Volumen · {{heardVolume(p.token)}} %<input type="range" min="0" max="150" [attr.aria-label]="'Volumen de '+p.alias" [value]="heardVolume(p.token)" (input)="volume(p.token,+$any($event.target).value)"></label>
