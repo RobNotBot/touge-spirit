@@ -1,0 +1,74 @@
+<div class="blast" aria-hidden="true">
+  <div class="fire"></div>
+  <div class="wave"></div>
+  @for (s of sparks; track $index) {
+    <i
+      class="spark"
+      [style.--angle]="s.angle + 'deg'"
+      [style.--reach]="s.length + 'vmin'"
+      [style.--wait]="s.delay + 'ms'"
+    ></i>
+  }
+  @for (d of debris; track $index) {
+    <div
+      class="flight"
+      [style.--dx]="d.x + 'vmin'"
+      [style.--rise]="-d.rise + 'vmin'"
+      [style.--turn]="d.spin + 'deg'"
+      [style.--wait]="d.delay + 'ms'"
+    >
+      <div class="fall">
+        <svg class="nut" [style.width]="d.size + 'vmin'" viewBox="0 0 64 68">
+          <path
+            fill="#442621"
+            fill-rule="evenodd"
+            d="M2 25 32 8 62 25V51L32 68 2 51Z M20 38a12 12 0 1 0 24 0 12 12 0 1 0-24 0"
+          />
+          <path
+            fill="url(#chrome)"
+            stroke="#ffdaa0"
+            fill-rule="evenodd"
+            d="M2 18 32 1 62 18V46L32 63 2 46Z M19 32a13 13 0 1 0 26 0 13 13 0 1 0-26 0"
+          />
+          <circle cx="32" cy="32" r="15" fill="none" stroke="#38211b" stroke-width="4" />
+        </svg>
+      </div>
+    </div>
+  }
+  <svg class="piston" viewBox="0 0 200 224">
+    <defs>
+      <linearGradient id="chrome" x1="0" x2="1" y1="0" y2=".15">
+        <stop stop-color="#4c3a34" />
+        <stop offset=".18" stop-color="#cba990" />
+        <stop offset=".28" stop-color="#fff5df" />
+        <stop offset=".55" stop-color="#8c8280" />
+        <stop offset=".8" stop-color="#443937" />
+        <stop offset="1" stop-color="#ffc783" />
+      </linearGradient>
+    </defs>
+    <g stroke="#281819" stroke-width="3">
+      <g class="rod">
+        <path d="M84 67H116L114 154A32 32 0 1 1 86 154Z" fill="url(#chrome)" />
+        <path d="M94 86H106L108 145H92Z" fill="#503d37" />
+        <circle cx="100" cy="182" r="19" fill="#211614" stroke="#ffbd79" />
+        <path d="M64 184H136M73 198H127" />
+      </g>
+      <g class="head">
+        <path fill="url(#chrome)" d="M38 18Q100 4 162 18V98H126Q100 77 74 98H38Z" />
+        <path stroke-width="6" d="M38 28H162M38 40H162M38 53H162" />
+        <circle cx="100" cy="72" r="12" fill="#372a26" stroke="#d8c0a3" />
+        <path
+          class="crack"
+          d="M133 15 114 38 134 34 119 61 131 57 115 91 143 53 131 54 151 25 133 29 147 16Z"
+          fill="#ffb436"
+          stroke="#aa3211"
+        />
+      </g>
+    </g>
+  </svg>
+</div>
+<div class="result" role="status">
+  <strong>Motor gripado</strong>
+  <h2>Derrota</h2>
+  <b>{{ score() }}</b>
+</div>
