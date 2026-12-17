@@ -12,7 +12,7 @@
  <button class="quiet" (click)="panel.close()">{{room()?'Minimizar':'Cerrar'}}</button>
 </header>
 @if(invited();as n){
-<section class="hero inviteHero" [attr.data-tone]="rooms[n-1].accent"><img class="heroPhoto" [src]="rooms[n-1].image" alt=""><div class="heroContent"><small>INVITACIÓN A DISCARS</small><h3>{{names[n-1]}}</h3>
+<section class="voiceHero inviteHero" [attr.data-tone]="rooms[n-1].accent"><img class="heroPhoto" [src]="rooms[n-1].image" alt=""><div class="heroContent"><small>INVITACIÓN A DISCARS</small><h3>{{names[n-1]}}</h3>
 @if(pass.userId()){
 <button class="main" [disabled]="slots()[n-1]>=10" (click)="join({name:names[n-1],team:''+n})">{{slots()[n-1]>=10?'Sala completa':'Entrar con el micro apagado'}}</button>
 }@else if(pass.status()==='loading'){<p>Comprobando sesión…</p>}
@@ -23,7 +23,7 @@
 @if(notice()){<p role="status">{{notice()}}</p>}
 @if(room();as r){
  @if(callAudio;as player){@if(player.paused()){<button (click)="player.resume(true)">Reanudar audio</button>}}
- <section class="hero activeHero" [attr.data-tone]="rooms[+r.team-1].accent" [class.transmitting]="speakers().length">
+ <section class="voiceHero activeHero" [attr.data-tone]="rooms[+r.team-1].accent" [class.transmitting]="speakers().length">
  <img class="heroPhoto" [src]="rooms[+r.team-1].image" alt="">
  <div class="heroContent">
   <div class="heroStatus"><span class="connection"><i class="statusDot" [class.connected]="ready()"></i>{{ready()?'CONECTADO':'CONECTANDO…'}}</span><span class="capacityText">{{peers().length}} / 10</span></div>
@@ -49,7 +49,7 @@
 @if(playing()||autoGame()){<button (click)="chooseGame('')">Dejar de compartir</button>}
 <details><summary>Detectar en Windows</summary><p><a download href="/discars.ps1">Descarga la utilidad</a> y ejecútala con PowerShell. Lee los procesos localmente y escribe el juego reconocido en discars-live.json en el escritorio. Selecciona ese archivo en Chrome o Edge. Cierra la utilidad con Ctrl+C.</p>
 <button (click)="detect()">Seleccionar archivo</button></details><small role="status">{{hint()}}</small></details>
-<button class="library inviteAction" (click)="invite(+r.team)">Invitar a esta sala <span>↗</span></button>
+<button class="library inviteAction" (click)="invite(+r.team)">Invitar a esta sala <i appIcon="external"></i></button>
 @if(mic()){
 <div class="micMeter"><label>Nivel de entrada <span>{{meter()}}%</span></label><meter min="0" max="100" [value]="meter()" aria-label="Nivel del micro"></meter></div>
 <div class="tools"><button (click)="handsFree()">{{auto()?'Cambiar a pulsar para hablar':'Usar voz automática'}}</button>
@@ -77,7 +77,7 @@
    <div class="roomTop"><span class="roomNumber">0{{i+1}}</span><span class="capacityText">{{slots()[i]}} / 10</span></div>
    <h4>{{name}}</h4><p>{{rooms[i].desc}}</p>
    <div class="capacity" [attr.aria-label]="slots()[i]+' de 10 plazas ocupadas'">@for(j of capacity;track j){<i [class.filled]="j<slots()[i]"></i>}</div>
-   <div class="roomActions"><button class="main" [disabled]="slots()[i]>=10" (click)="join({name:name,team:''+(i+1)})">{{slots()[i]>=10?'Sala completa':'Entrar'}} <span aria-hidden="true">→</span></button><button class="quiet inviteBtn" [attr.aria-label]="'Invitar a '+name" (click)="invite(i+1)">Invitar ↗</button></div>
+   <div class="roomActions"><button class="main" [disabled]="slots()[i]>=10" (click)="join({name:name,team:''+(i+1)})">{{slots()[i]>=10?'Sala completa':'Entrar'}} <span aria-hidden="true">→</span></button><button class="quiet inviteBtn" [attr.aria-label]="'Invitar a '+name" (click)="invite(i+1)">Invitar <i appIcon="external"></i></button></div>
   </div>
  </article>}
  </div>
@@ -130,7 +130,7 @@
 <header><small>DISCARS　/　INVITAR</small><button (click)="sharePanel.close()">Cerrar</button></header>
 <h3>{{names[sharing()-1]}}</h3>
 <p>Comparte la sala con tu grupo. Para entrar necesitan iniciar sesión. El enlace no reserva plaza.</p>
-<a class="inviteLink wa" [href]="whatsapp()" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp ↗</a>
+<a class="inviteLink wa" [href]="whatsapp()" target="_blank" rel="noopener noreferrer">Compartir por WhatsApp <i appIcon="external"></i></a>
 <input type="text" aria-label="Enlace de la sala" readonly [value]="inviteUrl()" (click)="$any($event.target).select()">
 <div class="tools"><button (click)="copyLink()">Copiar enlace</button>
 @if(canShare){<button class="main" (click)="shareLink()">Otras apps…</button>}</div>

@@ -39,12 +39,12 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 [data-tone]{--accent:#87f5bc;--accent-bg:#112c24}
 [data-tone=grid]{--accent:#81dffc;--accent-bg:#122d3b}
 [data-tone=box]{--accent:#ffcb86;--accent-bg:#392719}
-.roomCard,.hero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #456259;border-radius:15px;background:#15282e;min-width:0}
+.roomCard,.voiceHero{position:relative;isolation:isolate;overflow:hidden;border:1px solid #456259;border-radius:15px;background:#15282e;min-width:0}
 .roomCard{min-height:223px;display:flex;flex-direction:column;justify-content:flex-end;transition:border-color .2s,box-shadow .2s}
 .roomCard:hover{border-color:var(--accent);box-shadow:0 5px 26px #0005}
 .roomPhoto,.heroPhoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-3;opacity:.85}
-.roomCard::after,.hero::after{content:'';position:absolute;inset:0;z-index:-2;background:linear-gradient(0deg,#080f15 0%,#080f15eb 26%,#0a141acc 49%,#0a141a26 100%)}
-.roomCard::before,.hero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(130deg,var(--accent-bg),transparent 65%);opacity:.28;pointer-events:none}
+.roomCard::after,.voiceHero::after{content:'';position:absolute;inset:0;z-index:-2;background:linear-gradient(0deg,#080f15 0%,#080f15eb 26%,#0a141acc 49%,#0a141a26 100%)}
+.roomCard::before,.voiceHero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(130deg,var(--accent-bg),transparent 65%);opacity:.28;pointer-events:none}
 .roomContent{padding:14px;display:grid;gap:5px}
 .roomTop,.heroStatus{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .roomTop{margin-bottom:20px}
@@ -61,8 +61,8 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 .roomActions .inviteBtn{white-space:nowrap}
 .library{width:100%;margin:12px 0 0;padding:13px 15px;text-align:left;background:linear-gradient(110deg,#1b3532,#112129);display:flex;align-items:center;justify-content:space-between;gap:10px}
 .gameLibrary strong{display:block;font:800 17px 'Chakra Petch',system-ui,sans-serif}.gameLibrary small{margin-top:3px;color:#adc5bd}
-.hero{margin:16px 0 10px;min-height:170px;text-align:center;border-color:#577168}
-.hero::after{background:linear-gradient(90deg,#081317f3,#08131780 65%,#081317c4),linear-gradient(0deg,#081317ec,transparent 85%)}
+.voiceHero{margin:16px 0 10px;min-height:170px;text-align:center;border-color:#577168}
+.voiceHero::after{background:linear-gradient(90deg,#081317f3,#08131780 65%,#081317c4),linear-gradient(0deg,#081317ec,transparent 85%)}
 .heroPhoto{object-position:center 52%}
 .heroContent{padding:18px;position:relative}
 .heroContent h3{margin:15px 0 5px;font:850 italic clamp(29px,6vw,43px)/1.04 'Saira',system-ui,sans-serif;overflow-wrap:anywhere}
@@ -90,7 +90,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,s
 .privacyHint{color:#c3b9a2;border-left:2px solid #806c4b;padding-left:9px;font-size:12px;margin:9px 0}
 .tools{flex-wrap:wrap;margin:10px 0}.tools button{flex:auto}
 .ptt{touch-action:none;user-select:none;min-height:45px}
-.peerGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.peerGrid{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .peer{flex-wrap:wrap;justify-content:flex-end;padding:6px;border:1px solid #34494a;border-radius:16px;background:#0e1a20;min-width:0;gap:6px}
 .peer.speaking{border-color:#85f1b6;box-shadow:0 0 12px #63e9a519}
 .peer label{flex:1;min-width:70px;font-size:11px;color:#b4c7c4;padding-left:4px}.peer label input{width:100%}.peer button{font-size:11px;padding:8px}
@@ -146,3 +146,5 @@ input[type=search]{font-size:16px}
 .headphonesIcon::before,.headphonesIcon::after{content:'';position:absolute;bottom:0;background:currentColor;width:5px;height:8px;border-radius:2px;left:-2px}
 .headphonesIcon::after{left:auto;right:-2px}
 .micIcon.iconOff,.headphonesIcon.iconOff{background:linear-gradient(48deg,transparent 45%,currentColor 46% 52%,transparent 53%)}
+
+.inviteBtn i,.inviteAction i,.wa i{display:inline-flex;align-items:center;width:12px;height:12px;vertical-align:middle;font-size:12px}
