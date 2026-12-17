@@ -3,14 +3,15 @@
   <button class="dockRoom" (click)="open()">
    <span class="statusDot" [class.connected]="health()==='connected'"></span><span><strong>{{room()?.name}}</strong><small>{{health()==='connected'?'Discars · '+(mic()?'Micro activo':'En escucha'):connectionLabel()}}</small></span>
   </button>
-  <button (click)="toggleMic()" [disabled]="deaf()||busy()||!ready()" [class.micActive]="mic()">{{mic()?'Silenciar':'Micro'}}</button><button class="red" (click)="exit()">Salir</button>
+  <button (click)="toggleMic()" [disabled]="busy()||(!mic()&&(!ready()||deaf()))" [class.micActive]="mic()">{{mic()?'Silenciar':'Micro'}}</button><button class="red" (click)="exit()">Salir</button>
  </div>
 }
-<dialog #panel class="discars" aria-label="Discars" (close)="close()">
+<dialog #panel class="discars" [class.inCall]="room()&&pass.userId()" aria-label="Discars" (close)="close()">
 <header class="masthead">
  <div class="brand"><div class="brandMark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div><small>TOUGE SPIRIT / COMUNICACIONES</small><h2>DISCARS<span>.</span></h2></div></div>
  <button class="quiet" (click)="panel.close()">{{room()?'Minimizar':'Cerrar'}}</button>
 </header>
+<div #content class="discarsContent" [attr.tabindex]="room()?0:null" [attr.role]="room()?'region':null" [attr.aria-label]="room()?'Sala de voz y ajustes':null">
 @if(invited();as n){
 <section class="voiceHero inviteHero" [attr.data-tone]="rooms[n-1].accent"><img class="heroPhoto" [src]="rooms[n-1].image" alt=""><div class="heroContent"><small>INVITACIÓN A DISCARS</small><h3>{{names[n-1]}}</h3>
 @if(pass.userId()){
@@ -67,13 +68,6 @@
   <button type="button" [disabled]="!customMix()" (click)="resetMix()">Restablecer</button></div>
  }
 </section>
-<div class="callControls">
- <button class="controlButton micControl" [class.micActive]="mic()" [disabled]="!ready()||busy()||deaf()" (click)="toggleMic()">
-  <span class="controlSymbol"><span class="micIcon" [class.iconOff]="!mic()" aria-hidden="true"><i></i></span></span><strong>{{busy()?'Permiso…':mic()?'Silenciar':'Activar micro'}}</strong><small>{{mic()?'MICRÓFONO ENCENDIDO':'MICRÓFONO APAGADO'}}</small>
- </button>
- <button class="controlButton" [class.deafActive]="deaf()" (click)="deafen()"><span class="controlSymbol"><span class="headphonesIcon" [class.iconOff]="deaf()" aria-hidden="true"></span></span><strong>{{deaf()?'Recuperar audio':'Ensordecer'}}</strong><small>{{deaf()?'SIN AUDIO':'ESCUCHANDO'}}</small></button>
- <button class="controlButton exitControl" (click)="exit()"><span class="controlSymbol"><i appIcon="logout"></i></span><strong>Salir</strong><small>DESCONECTAR</small></button>
-</div>
 @if(mic()&&auto()){<p class="privacyHint">Tu micro sigue activo al minimizar o cambiar de app. Siléncialo para dejar de transmitir.</p>}
 
 <details class="presence"><summary>◈　{{playing()?'Jugando a '+playing():'Mostrar a qué juego'}}　⌄</summary>
@@ -85,8 +79,6 @@
 <button class="library inviteAction" (click)="invite(+r.team)">Invitar a esta sala <i appIcon="external"></i></button>
 @if(mic()){
 <div class="micMeter"><label>Nivel de entrada <span>{{meter()}}%</span></label><meter min="0" max="100" [value]="meter()" aria-label="Nivel del micro"></meter></div>
-<div class="tools"><button (click)="handsFree()">{{auto()?'Cambiar a pulsar para hablar':'Usar voz automática'}}</button>
-@if(!auto()){<button class="ptt" [class.main]="held()" (pointerdown)="press($event)" (pointerup)="release()" (lostpointercapture)="release()" (pointercancel)="release()" (keydown.space)="$event.preventDefault();press()" (keyup.space)="release()" (blur)="release()">Mantén para hablar</button>}</div>
 }@else{<p>Micro apagado. Solo escuchas si tienes el audio activo.</p>}
 <div class="sectionHeading"><h3>Volumen individual</h3><span>{{peers().length}} pilotos</span></div>
 <p class="mixHelp">Ajusta cada voz. Silenciar a alguien aquí no afecta a los demás.</p>
@@ -154,7 +146,34 @@
 <label>Volumen general · {{master()}} %<input type="range" min="0" max="100" [value]="master()" (input)="setMaster(+$any($event.target).value)"></label>
 <button [disabled]="testing()||deaf()" (click)="test()">Probar auriculares</button>
 </details>
-}</dialog>
+}
+</div>
+@if(room();as current){@if(pass.userId()){
+<footer class="callDeck" aria-label="Controles de la llamada" [attr.data-tone]="rooms[+current.team-1].accent" [attr.data-health]="health()">
+ <div class="deckStatus">
+  <span class="deckRoom"><i class="statusDot" [class.connected]="health()==='connected'" aria-hidden="true"></i>{{current.name}}</span>
+  <span class="deckActivity" [class.live]="liveCount()" [title]="callActivityLabel()">{{callActivityLabel()}}</span>
+ </div>
+ @if(mic()){
+ <div class="deckMode">
+ @if(!auto()){
+  <button type="button" class="ptt" [class.main]="held()" [disabled]="!ready()" [attr.aria-pressed]="held()" aria-label="Mantén pulsado para hablar" (pointerdown)="press($event)" (pointerup)="release()" (lostpointercapture)="release()" (pointercancel)="release()" (keydown.space)="pressKey($event)" (keyup.space)="$event.preventDefault();release()" (keydown.enter)="pressKey($event)" (keyup.enter)="$event.preventDefault();release()" (contextmenu)="$event.preventDefault()" (blur)="release()">{{held()?'Transmitiendo…':'Mantén para hablar'}}</button>
+ }@else{
+  <div class="modeState"><b>Voz automática</b><small>Sigue activo al minimizar</small></div>
+ }
+ <button type="button" class="modeToggle quiet" (click)="handsFree()">{{auto()?'Pulsar para hablar':'Voz automática'}}</button>
+ </div>
+ }
+<div class="callControls">
+ <button class="controlButton micControl" [class.micActive]="mic()" [disabled]="busy()||(!mic()&&(!ready()||deaf()))" (click)="toggleMic()">
+  <span class="controlSymbol"><span class="micIcon" [class.iconOff]="!mic()" aria-hidden="true"><i></i></span></span><strong>{{busy()?'Permiso…':mic()?'Silenciar micro':'Activar micro'}}</strong><small>{{mic()?'ABIERTO':'APAGADO'}}</small>
+ </button>
+ <button class="controlButton" [class.deafActive]="deaf()" (click)="deafen()"><span class="controlSymbol"><span class="headphonesIcon" [class.iconOff]="deaf()" aria-hidden="true"></span></span><strong>{{deaf()?'Recuperar audio':'Ensordecer'}}</strong><small>{{deaf()?'SIN AUDIO':'ESCUCHANDO'}}</small></button>
+ <button class="controlButton exitControl" (click)="exit()"><span class="controlSymbol"><i appIcon="logout"></i></span><strong>Salir</strong><small>DE LA SALA</small></button>
+</div>
+</footer>
+}}
+</dialog>
 <dialog #picker aria-label="¿A qué juegas?">
 <header><div><small>DISCARS　/　TU COLECCIÓN</small><h2>¿A qué juegas?</h2></div><button (click)="picker.close()">Ahora no</button></header>
 <p>Elige todos los que quieras. Si tu perfil es público, otros miembros podrán encontrarte por juego. Puedes cambiarlo en Discars.</p>

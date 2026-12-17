@@ -1,0 +1,57 @@
+/* Keep the room scrollable independently of the safety-critical call controls. */
+dialog.discars.inCall[open]{
+ display:flex;flex-direction:column;height:min(92dvh,940px);max-height:92dvh;
+ overflow:hidden;padding:0;--call-gutter:clamp(14px,3vw,26px)
+}
+.inCall .masthead{flex:none;padding:var(--call-gutter) var(--call-gutter) 12px}
+.inCall .masthead button{flex:none;min-height:44px}
+.inCall .discarsContent{
+ flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;padding:0 var(--call-gutter) 14px;scroll-padding-block:12px
+}
+.inCall .discarsContent:focus-visible{outline:2px solid var(--mint);outline-offset:-3px}
+.callDeck{
+ display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;align-items:stretch;gap:7px;flex:none;min-width:0;padding:8px var(--call-gutter) max(10px,env(safe-area-inset-bottom));
+ border-top:1px solid #426459;background:linear-gradient(110deg,#1b302c,#101b24 70%);
+ box-shadow:0 -8px 26px #0005;z-index:2
+}
+.deckStatus{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font:650 12px system-ui}
+.deckRoom{display:flex;align-items:center;gap:6px;flex:none;color:var(--accent)}
+.deckActivity{min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c0d0cc}
+.deckActivity.live{color:#9affbb;font-weight:800}
+.callDeck:is([data-health=connecting],[data-health=recovering],[data-health=partial]) .deckActivity:not(.live){color:#ffe0a2}
+.callDeck[data-health=offline] .deckActivity{color:#ffc1b8}
+.callDeck[data-health=offline] .statusDot{background:#ff9487;box-shadow:none}
+.callDeck .callControls{margin:0;gap:6px;grid-template-columns:1.2fr 1.15fr .8fr}
+.callDeck .controlButton{
+ min-height:58px;grid-template-columns:26px minmax(0,1fr);grid-template-rows:auto auto;
+ justify-items:start;gap:3px 6px;padding:8px 10px;text-align:left
+}
+.callDeck .controlSymbol{grid-row:1/3;align-self:center;width:26px;height:26px}
+.callDeck .controlButton strong{font-size:13px}
+.callDeck .controlButton small{font-size:10px}
+.deckMode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
+.deckMode .ptt{min-height:44px;touch-action:none;user-select:none;-webkit-touch-callout:none;overflow-wrap:anywhere;border-color:#76b9a2}
+.deckMode .ptt.main{border-color:var(--mint);color:#08241b;background:var(--mint)}
+.modeToggle{min-height:44px;padding:7px 10px;font-size:12px}
+.modeState{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 10px;border:1px solid #426459;border-radius:10px;background:#102822}
+.modeState b{font-size:12px;color:#c5fbe4}.modeState small{font-size:10px;letter-spacing:0}
+@media(max-width:680px){
+ dialog.discars.inCall[open]{height:94dvh;max-height:94dvh;--call-gutter:14px}
+ .inCall .masthead{padding:10px var(--call-gutter)}
+}
+@media(max-width:460px){
+ .callDeck .controlButton{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;justify-items:center;text-align:center;padding:6px 3px;gap:3px;min-height:65px}
+ .callDeck .controlSymbol{grid-row:auto;width:24px;height:21px}
+ .callDeck .controlButton strong{font-size:11px}
+ .callDeck .controlButton small{font-size:8px}
+ .deckStatus,.modeToggle{font-size:11px}
+ .modeToggle{max-width:118px}
+}
+@media(max-height:440px){
+ .inCall .masthead{padding-top:6px;padding-bottom:6px}
+ .inCall .brand h2{font-size:25px}
+ .inCall .brandMark{width:32px;height:32px}
+ .callDeck{gap:5px;padding-top:5px;padding-bottom:6px}
+ .callDeck .controlButton{min-height:46px;padding-top:5px;padding-bottom:5px}
+}
