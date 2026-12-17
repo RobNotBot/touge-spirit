@@ -1,0 +1,229 @@
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 37%, #622717ad, #100b0aed 73%);
+  animation: veil 0.26s both;
+  pointer-events: auto;
+}
+.blast {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: 0;
+  height: 0;
+}
+.piston,
+.fire,
+.wave,
+.nut {
+  position: absolute;
+  translate: -50% -50%;
+}
+.piston {
+  width: 26vmin;
+  rotate: -18deg;
+  filter: drop-shadow(0 1.5vmin 1vmin #0009);
+  animation: jam 0.44s both;
+}
+.head,
+.rod {
+  transform-origin: 100px 95px;
+  animation: split 0.7s 0.36s cubic-bezier(0.15, 0.83, 0.3, 1) both;
+}
+.rod {
+  animation-name: snap;
+}
+.crack {
+  animation: veil 0.1s 0.32s both;
+}
+.fire {
+  width: 85vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    #fffccb 2%,
+    #ffc249 19%,
+    #fb5514 32%,
+    #9f200d80 57%,
+    transparent
+  );
+  animation: burst 1.24s 0.32s both;
+}
+.wave {
+  width: 34vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1vmin solid #ffdb8d;
+  box-shadow:
+    0 0 4vmin #ff5722,
+    inset 0 0 4vmin #ff5722;
+  animation: ring 0.65s 0.35s both;
+}
+.spark {
+  position: absolute;
+  width: 8vmin;
+  height: 0.42vmin;
+  background: linear-gradient(90deg, transparent, #ff782b, #fffbd7);
+  transform-origin: left;
+  rotate: var(--angle);
+  animation: shoot 0.73s calc(0.32s + var(--wait)) both;
+}
+.flight,
+.fall {
+  position: absolute;
+}
+.flight {
+  animation: fly 1.38s calc(0.32s + var(--wait)) linear both;
+}
+.fall {
+  animation: drop 1.38s calc(0.32s + var(--wait)) both;
+}
+.nut {
+  filter: drop-shadow(0 0.55vmin 0.4vmin #000a);
+  animation: spin 1.38s calc(0.32s + var(--wait)) linear both;
+}
+.result {
+  position: absolute;
+  top: 57%;
+  width: 100%;
+  text-align: center;
+  text-transform: uppercase;
+  animation: stamp 0.34s 0.72s both;
+  text-shadow: 0 3px 14px #000;
+}
+strong {
+  font: 800 clamp(12px, 2.4vmin, 26px) var(--font-tech);
+  padding: 0.25em 0.9em;
+  letter-spacing: 0.28em;
+  color: #180e0c;
+  background: #ffac56;
+  text-shadow: none;
+}
+h2 {
+  font: 900 italic clamp(40px, 12vmin, 128px)/1 var(--font-display);
+  letter-spacing: 0.035em;
+  margin: 0.16em 0 0.1em;
+  color: #fff4d6;
+}
+b {
+  font: 800 clamp(18px, 4vmin, 44px) var(--font-tech);
+  color: #ffc58c;
+}
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes jam {
+  0% {
+    scale: 1.55;
+    opacity: 0;
+  }
+  30%,
+  65% {
+    translate: -54% -56%;
+  }
+  48%,
+  82% {
+    translate: -46% -44%;
+  }
+}
+@keyframes split {
+  to {
+    transform: translate(-9px, -15px) rotate(-12deg);
+  }
+}
+@keyframes snap {
+  to {
+    transform: translate(7px, 11px) rotate(21deg);
+  }
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    scale: 0.1;
+  }
+  14% {
+    opacity: 1;
+    scale: 0.82;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.45;
+  }
+}
+@keyframes ring {
+  from {
+    scale: 0.1;
+  }
+  to {
+    scale: 3;
+    opacity: 0;
+  }
+}
+@keyframes shoot {
+  0% {
+    transform: scaleX(0);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(var(--reach)) scaleX(0.24);
+    opacity: 0;
+  }
+}
+@keyframes fly {
+  0% {
+    opacity: 0;
+  }
+  4%,
+  67% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(var(--dx));
+    opacity: 0;
+  }
+}
+@keyframes drop {
+  0% {
+    animation-timing-function: ease-out;
+  }
+  34% {
+    transform: translateY(var(--rise));
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translateY(72dvh);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(var(--turn)) rotateY(540deg);
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+  70% {
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  * {
+    animation: none !important;
+  }
+  .fire,
+  .wave,
+  .flight,
+  .spark {
+    display: none;
+  }
+}

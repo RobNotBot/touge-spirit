@@ -14,7 +14,7 @@
       <i [style.transform]="'translateY(' + -n * n * 1.6 + 'px) rotate(' + -n * 5 + 'deg)'">峠</i>
     }
   </div>
-  <header [attr.inert]="panel() || preview() ? true : null">
+  <header [attr.inert]="m.phase === 'over' || panel() || preview() ? true : null">
     <strong>峠 <span>TOUGE</span> ARENA</strong>
     <b>V{{ m.turn }} · {{ m.phase === 'cpu' ? 'RIVAL' : 'TU TURNO' }}</b>
     <button (click)="panel.set('audio')">Audio {{ sound.volume() ? '' : '×' }}</button>
@@ -24,7 +24,7 @@
   @for (side of [m.ai, m.me]; track side) {
     @let mine = side === m.me;
     <section
-      [attr.inert]="panel() || preview() ? true : null"
+      [attr.inert]="m.phase === 'over' || panel() || preview() ? true : null"
       [class.foe]="!mine"
       [class.home]="mine"
       [attr.aria-label]="mine ? 'Tu pista' : 'Pista rival'"
@@ -83,7 +83,7 @@
       </button>
     </section>
     @if (!mine) {
-      <div class="control" [attr.inert]="panel() || preview() ? true : null">
+      <div class="control" [attr.inert]="m.phase === 'over' || panel() || preview() ? true : null">
         <div class="track">
           @for (label of m.sectors; track label; let lane = $index) {
             <div class="slot">
@@ -146,7 +146,7 @@
       </div>
     }
   }
-  <div class="bar" [attr.inert]="panel() || preview() ? true : null">
+  <div class="bar" [attr.inert]="m.phase === 'over' || panel() || preview() ? true : null">
     <small role="status">{{ m.log[0] }}</small>
     @if (m.redraw) {
       <button (click)="m.mulligan(); sound.cue('deal'); sound.cue('deal', 0.3, 0.14)">
@@ -154,7 +154,7 @@
       </button>
     }
   </div>
-  <div class="hand" [attr.inert]="panel() || preview() ? true : null">
+  <div class="hand" [attr.inert]="m.phase === 'over' || panel() || preview() ? true : null">
     <div class="fan">
       @for (c of m.me.hand; track c; let i = $index) {
         @let offset = i - (m.me.hand.length - 1) / 2;
@@ -211,7 +211,9 @@
       }
     </div>
   </div>
-  @if (ending() || panel() || preview()) {
+  @if (ending() === 'Derrota') {
+    <app-breakdown [score]="m.me.life + ' — ' + m.ai.life" />
+  } @else if (ending() || panel() || preview()) {
     <div class="shade" (click)="close()">
       <article (click)="$event.stopPropagation()">
         @if (ending()) {

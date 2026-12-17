@@ -1,3 +1,4 @@
+import { Breakdown } from './breakdown';
 import { launch, hitTime, signature } from './signature';
 import { TableAudio } from './table-audio';
 import {
@@ -17,6 +18,7 @@ import { Circuit, Piece, Order } from './circuit';
 
 @Component({
   selector: 'app-circuit',
+  imports: [Breakdown],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './circuit-board.html',
   styleUrl: './circuit-board.css',
@@ -40,6 +42,7 @@ export class CircuitBoard {
   private drag?: { el: HTMLElement; x: number; y: number; ghost?: HTMLElement };
   private dragged = false;
 
+  private reveal?: ReturnType<typeof setTimeout>;
   private timer?: ReturnType<typeof setTimeout>;
   private overflow = '';
   private get root() {
@@ -60,6 +63,7 @@ export class CircuitBoard {
     });
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
+      clearTimeout(this.reveal);
 
       this.removePixiTicker?.();
       this.pixiApp?.destroy({ removeView: true }, { children: true });
@@ -71,6 +75,7 @@ export class CircuitBoard {
     this.mix().visibility(document.hidden);
   }
   close() {
+    if (this.match().phase === 'over') return;
     if (this.preview()) this.preview.set(undefined);
     else this.panel.set(this.panel() ? '' : 'exit');
   }
@@ -105,15 +110,21 @@ export class CircuitBoard {
     const m = this.match();
     if (m.phase !== 'over' || this.ending()) return;
     const result = Math.sign(m.me.life - m.ai.life);
-    const show = () =>
+    const breakdown = result < 0 && !this.reduce;
+    const show = () => {
+      if (this.destroyRef.destroyed) return;
       this.ending.set(result === 0 ? 'Empate' : result > 0 ? 'Victoria' : 'Derrota');
+      if (breakdown) {
+        this.mix().cue('seize');
+        this.mix().cue('wreck', -0.25, 0.36);
+        this.mix().cue('block', 0.46, 0.86);
+        this.mix().cue('block', -0.4, 1.08);
+      }
+    };
     if (this.reduce) show();
-    else
-      setTimeout(() => {
-        if (!this.destroyRef.destroyed) show();
-      }, 650);
-    this.mix().cue(result === 0 ? 'tie' : result > 0 ? 'win' : 'lose', 0, 0.28);
-    this.timer = setTimeout(() => this.finish.emit(), 1800);
+    else this.reveal = setTimeout(show, 650);
+    if (!breakdown) this.mix().cue(result === 0 ? 'tie' : result > 0 ? 'win' : 'lose', 0, 0.28);
+    this.timer = setTimeout(() => this.finish.emit(), breakdown ? 3400 : 1800);
   }
   advance() {
     const m = this.match();

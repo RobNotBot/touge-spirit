@@ -440,6 +440,7 @@ it('genera efectos audibles con margen y duración acotada', () => {
     'guard',
     'cancel',
     'win',
+    'seize',
     'lose',
     'tie',
   ] as const) {
