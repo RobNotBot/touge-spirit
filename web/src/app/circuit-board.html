@@ -1,6 +1,7 @@
 @let m = match(); @let sound = mix();
 <dialog
   #boardRoot
+  [attr.data-step]="tick()"
   aria-label="Touge Arena"
   (pointerdown)="sound.unlock()"
   (keydown)="sound.unlock()"
@@ -9,7 +10,7 @@
   <div #effectsHost class="rain" aria-hidden="true"></div>
   <header [attr.inert]="panel() || preview() ? true : null">
     <strong>峠 <span>TOUGE</span> ARENA</strong>
-    <b>V{{ m.turn }} · {{ m.curves ? 'CURVAS' : 'RECTA' }}</b>
+    <b>V{{ m.turn }} · {{ m.phase === 'cpu' ? 'RIVAL' : 'TU TURNO' }}</b>
     <button (click)="panel.set('audio')">Audio {{ sound.volume() ? '' : '×' }}</button>
     <button (click)="panel.set('help')" aria-label="Cómo jugar">?</button>
     <button (click)="panel.set('exit')">Salir</button>
@@ -23,42 +24,45 @@
       [attr.aria-label]="mine ? 'Tu pista' : 'Pista rival'"
     >
       <div class="pilot">
-        <strong class="life">♥ {{ side.life }}</strong
-        ><b>{{ mine ? 'Tú' : 'Rival' }}</b>
+        <button
+          class="life"
+          [class.valid]="!mine && m.canAim()"
+          [disabled]="mine || !m.canAim()"
+          (click)="aim()"
+        >
+          ♥ {{ side.life }}</button
+        ><b
+          >{{ mine ? 'Tu base' : 'Base rival' }} {{ side.bonus ? '+2' : '' }}
+          {{ side.trap ? '⚑' : '' }}</b
+        >
         <div class="fuel">⛽ {{ side.fuel }}/{{ side.cap }}</div>
         <meter min="0" [max]="side.cap" [value]="side.fuel" aria-label="Combustible"></meter>
       </div>
       <div class="field">
-        @for (v of side.field; track v; let i = $index) {
+        @if (side.lastPlace; as venue) {
+          <img class="scenery" [src]="'/img/tramos/' + venue.id + '.webp'" [alt]="venue.name" />
+        }
+        @for (v of m.garage(side); track v) {
           <button
             class="unit"
-            [attr.data-id]="mine ? i : i + m.me.field.length"
+            [attr.data-id]="m.index(v)"
             [style.--edge]="v.racer?.color"
             [attr.data-grade]="v.racer?.tier"
             [class.tired]="v.spent"
-            [class.hot]="m.attackers.includes(v)"
-            [class.chosen]="m.target === v || m.blocker(v)"
+            [class.chosen]="m.selected === v"
             [class.valid]="m.canPick(v)"
             (click)="pick(v)"
           >
             <img [src]="v.racer?.image" alt="" />
             <em>{{
-              v.spent
-                ? 'Agotado'
-                : m.attackers.includes(v)
-                  ? 'Ataca'
-                  : m.blocker(v)
-                    ? 'Bloquea'
-                    : v.newcomer
-                      ? 'Entra'
-                      : 'Listo'
+              v.frozen ? 'Freno' : v.spent ? 'Agotado' : v.newcomer ? 'Entra' : '⛽ ' + m.cost(v)
             }}</em>
             <strong>{{ v.name }}</strong><small>{{ v.special || v.trait }}</small>
             <b>{{ m.power(v) }} / {{ m.armor(v) }}</b>
           </button>
         } @empty {
           <span class="empty">{{
-            mine ? 'Arrastra aquí o toca una carta' : 'Pista rival vacía'
+            side.lastPlace?.name ?? (mine ? 'Arrastra aquí o toca una carta' : 'Boxes del rival')
           }}</span>
         }
       </div>
@@ -69,39 +73,59 @@
     </section>
     @if (!mine) {
       <div class="control" [attr.inert]="panel() || preview() ? true : null">
-        <button (click)="panel.set('log')" aria-label="Registro">☷ <span>Registro</span></button>
-        <div aria-live="polite">
-          <strong>{{ m.stage }}</strong>
-          <p>{{ m.hint }}</p>
-          @if (m.stack.length) {
-            <button class="stack" (click)="panel.set('log')">
-              ↯ {{ m.stack.length }} · {{ m.stack[m.stack.length - 1].card.name }}
+        <div class="track">
+          @for (label of m.sectors; track label; let lane = $index) {
+            <div class="slot">
+              <small>{{ label }} · {{ ['+1 ATQ', '+1 RES', '0 ⛽'][lane] }}</small>
+              @if (m.at(lane); as v) {
+                @let own = m.me.field.includes(v);
+                <button
+                  class="runner"
+                  [class.enemy]="!own"
+                  [class.valid]="m.canPick(v)"
+                  [class.chosen]="m.selected === v"
+                  [attr.data-id]="m.index(v)"
+                  (click)="pick(v)"
+                >
+                  <img [src]="v.racer?.image" alt="" />
+                  <small
+                    >{{ own ? 'TÚ' : 'RIVAL' }} ·
+                    {{ v.frozen ? 'Freno' : v.spent ? 'Agotado' : '⛽ ' + m.cost(v) }}</small
+                  >
+                  <span>{{ v.name }}</span>
+                  <b>{{ m.power(v) }} / {{ m.armor(v) }} {{ v.trait === 'Guardia' ? '◆' : '' }}</b>
+                </button>
+              } @else {
+                <button
+                  class="open"
+                  [disabled]="!m.canAim(lane)"
+                  [class.valid]="m.canAim(lane)"
+                  (click)="aim(lane)"
+                >
+                  {{ m.canAim(lane) ? 'Ocupar' : 'Libre' }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+        <div class="orders">
+          <div aria-live="polite">{{ m.hint }}</div>
+          @if (m.selected) {
+            <button (click)="m.selected = undefined">Cancelar</button>
+          } @else {
+            <button class="go" [disabled]="m.phase !== 'player'" (click)="advance()">
+              Fin de turno →
             </button>
           }
         </div>
-        @if (m.selected) {
-          <button (click)="m.selected = undefined; sound.cue('slide')">Cancelar</button>
-        } @else {
-          <button class="go" (click)="advance()">{{ m.button }} →</button>
-        }
       </div>
     }
   }
-  <svg class="links" aria-hidden="true">
-    <defs>
-      <marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-        <path d="M0 0 L6 3 L0 6Z" fill="#ffb465" />
-      </marker>
-    </defs>
-    @for (line of lines(); track line) {
-      <path [attr.d]="line" stroke="#ffb465" fill="none" stroke-width="3" marker-end="url(#tip)" />
-    }
-  </svg>
   <div class="bar" [attr.inert]="panel() || preview() ? true : null">
     <small role="status">{{ m.log[0] }}</small>
     @if (m.redraw) {
       <button (click)="m.mulligan(); sound.cue('deal'); sound.cue('deal', 0.3, 0.14)">
-        Cambiar mano
+        Cambiar últimas 3
       </button>
     }
   </div>
@@ -131,6 +155,9 @@
               [attr.aria-label]="r.rarity"
               >{{ ['◆', '◆◆', '◆◆◆', '◆◆◆◆'][r.tier ?? 0] }}</span
             >
+          } @else if (c.place; as place) {
+            <img [src]="'/img/tramos/' + place.id + '.webp'" alt="" draggable="false" />
+            <span class="rank">{{ place.rarity }}</span>
           } @else {
             <span class="glyph" [attr.data-action]="c.action">{{
               c.action === 'cancel'
@@ -208,22 +235,26 @@
               <button (click)="sound.engine(r)">▶ Motor</button>
               <button (click)="sound.engine(r, true)">▶ Ataque</button>
             }
+            @if (c.place; as place) {
+              <img [src]="'/img/tramos/' + place.id + '.webp'" [alt]="place.name" />
+              <b>Lugar · {{ place.rarity }}</b>
+            }
+            @if (c.racer) {
+              <p>Maniobra · {{ m.cost(c) }} ⛽</p>
+            }
             <p>{{ c.cost }} ⛽ · {{ c.info }}</p>
             @if (m.me.hand.includes(c)) {
               <button class="go" [disabled]="!m.can(c)" (click)="use(c)">
                 {{
                   m.can(c)
                     ? c.racer
-                      ? 'Salir a pista'
+                      ? 'Desplegar en boxes'
                       : 'Jugar'
                     : c.cost > m.me.fuel
                       ? 'Falta combustible'
-                      : 'No disponible en esta fase'
+                      : m.reason(c)
                 }}
               </button>
-              @if (m.main && !m.converted && m.me.cap < 8) {
-                <button (click)="convert(c)">Convertir en +1 depósito</button>
-              }
             }
           } @else if (panel() === 'audio') {
             <h2>Mezcla de sonido</h2>
@@ -265,48 +296,38 @@
           } @else if (panel() === 'help') {
             <h2>Manual de pista</h2>
             <p>
-              Ambos empezáis con 20 de vida y dos de combustible. Cada turno robas una carta y
-              recargas el depósito. Convierte una carta por turno para aumentar su capacidad hasta
-              ocho. El combustible que reserves sirve para defender.
+              Reduce la base rival de 20 a 0. Toca una carta o arrástrala a boxes. Empiezas con 4 de
+              combustible. En cada nueva vuelta robas una carta y recargas uno más, hasta 10.
             </p>
             <p>
-              El primer número es ataque, el segundo resistencia. Los coches nuevos pueden bloquear,
-              pero deben esperar para atacar. Los coches que atacan se agotan hasta tu siguiente
-              turno.
+              Elige un coche listo y un sector libre o rival. Cada maniobra cuesta el combustible
+              indicado y agota el coche. Salida rápida permite mover al entrar.
             </p>
             <p>
-              Elige atacantes. Tu rival asigna defensores. Cuando te toque defender, toca cada
-              atacante y un bloqueador distinto. Toca otra vez al atacante para quitar su bloqueo.
-              El daño entre coches es simultáneo. Si alcanza la resistencia, ese coche va al
-              desguace. El daño restante se borra al final del combate. Sin bloqueo, se resta vida.
+              Desde un sector puedes atacar la base (♥) o cualquier coche rival. Primero elimina las
+              Guardias ◆ en sectores. El Interior da +1 de ataque, el Vértice +1 de resistencia y el
+              Exterior permite atacar gratis.
             </p>
             <p>
-              Tras los bloqueos puedes jugar respuestas. La última se resuelve primero. Cada coche
-              de tu quinteto aparece tres veces, junto a doce cartas de acción. Si necesitas robar
-              sin cartas, pierdes. Desde la vuelta 13 ambos perdéis vida progresivamente.
+              Ataque / resistencia. Ambos se dañan a la vez y las heridas se conservan. Si
+              sobrevives desde boxes y eliminas al defensor, ocupas su sector. Arrastre pasa el
+              exceso de daño a la base. Relevo devuelve 1 de combustible al caer.
             </p>
             <p>
-              Salida rápida permite atacar al entrar. Guardia evita el agotamiento al atacar.
-              Arrastre pasa el daño sobrante al rival. Relevo devuelve un combustible al salir de
-              pista.
+              Overboost suma 2 solo al primer ataque. Peso pluma esquiva un golpe de hasta 4. Seis
+              en línea gana 1 ataque por vuelta hasta +3. Autoblocante suma 2 de resistencia en
+              sectores.
             </p>
             <p>
-              Overboost suma 2 en el primer ataque. Peso pluma esquiva el primer bloqueo si recibe
-              hasta 4. Seis en línea gana 1 ataque por vuelta hasta +3. Autoblocante suma 2 de
-              resistencia en curvas.
+              15 coches, 9 maniobras y 3 copias del lugar elegido. ⚑ anula un ataque. Pulsa el mazo
+              para ver el historial. Con 10 cartas descartas el siguiente robo. Robar sin mazo
+              supone perder. Desde la vuelta 13 ambas bases reciben daño creciente.
             </p>
-            <p>
-              Toca una carta para verla o arrástrala a tu pista. Las iluminadas están disponibles. ▤
-              Mano · ⚙ Desguace · El número bajo el mazo indica las cartas que quedan.
-            </p>
+            <a href="/img/tramos/creditos.txt" target="_blank" rel="noopener"
+              >Fotografías y licencias ↗</a
+            >
           } @else {
             <h2>Registro</h2>
-            @for (move of m.stack; track move) {
-              <p>
-                ↯ {{ move.side === m.me ? 'Tú' : 'Rival' }} · {{ move.card.name }}
-                {{ move.target?.name }}
-              </p>
-            }
             @for (s of [m.me, m.ai]; track s) {
               <p>
                 {{ s === m.me ? 'Tu desguace' : 'Desguace rival' }} ·

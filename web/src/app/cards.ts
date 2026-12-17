@@ -1,6 +1,6 @@
 import { GarageAudio } from './garage-audio';
 import { TableAudio } from './table-audio';
-import { Circuit, plans, piece } from './circuit';
+import { Circuit, plans, piece, venues, Venue } from './circuit';
 import { CircuitBoard } from './circuit-board';
 import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { GarageService } from './services/garage.service';
@@ -512,6 +512,8 @@ export class Cards {
     }
   }
   readonly plans = plans;
+  readonly venues = venues;
+  location: Venue = venues[0];
   plan = 0;
   profile(c: Card) {
     const p = piece(c);
@@ -530,7 +532,12 @@ export class Cards {
     )
       return;
     this.start();
-    this.board = new Circuit(this.hand.slice(0, 5), this.opponents, this.plan);
+    this.board = new Circuit(
+      this.hand.slice(0, 5),
+      this.opponents,
+      this.plan,
+      this.location.runs <= this.wallet().runs ? this.location : venues[0],
+    );
     this.mixer = new TableAudio(this.takes);
     this.mixer.unlock();
     this.mixer.preload([

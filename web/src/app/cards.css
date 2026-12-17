@@ -436,3 +436,11 @@ button:disabled:not(.card) {
 .locked{display:flex;flex-direction:column;gap:8px}
 .locked button{width:100%;flex:1}
 .locked a{font-size:.84rem;color:#a6d7ff}
+.venues{display:flex;gap:10px;overflow-x:auto;max-width:100%;padding:5px 2px 12px;scroll-snap-type:x proximity}
+.venues button{display:flex;flex:1 0 158px;flex-direction:column;align-items:stretch;gap:6px;white-space:normal;text-align:left;padding:7px;scroll-snap-align:start;background:#101b2c;color:#edf6ff;border:1px solid #35485a;border-radius:12px}
+.venues button[aria-pressed=true]{border-color:#8ce5ff;box-shadow:inset 0 0 18px #3abaff36}
+.venues button:disabled{opacity:.82}
+.venues img{width:100%;height:100px;object-fit:cover;border-radius:7px}
+.venues button:disabled img{filter:saturate(.55)}
+.venues span,.venues small{font-size:12px;line-height:1.35;color:#c9d8e6}
+.venues b{margin-top:auto;color:#8ce5ff}

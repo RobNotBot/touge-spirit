@@ -619,3 +619,35 @@ h2 {
 [data-grade].valid{outline:2px solid var(--a);outline-offset:1px}
 [data-grade].hot,[data-grade].chosen{outline:2px solid #ffab4a;box-shadow:0 0 14px #ff895c}
 article iframe{display:block;width:100%;max-height:46dvh;aspect-ratio:16/9;border:0;margin-block:10px}
+.control{display:grid;grid-template-columns: minmax(0, 3fr) minmax(0,1fr);gap:10px;background:linear-gradient(115deg,#263645,#0b1421 60%,#122438)}
+.track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-width:780px;width:100%;justify-self:center}
+.slot{display:grid;gap:4px;color:#cbd9ed}
+.slot>small{font:800 .85em var(--font-tech);text-transform:uppercase}
+.runner,.open{height:clamp(62px,10dvh,118px);position:relative;overflow:hidden;padding:4px;border-radius:8px}
+.open:disabled,.life:disabled{opacity:1;cursor:default}
+.open:disabled{border:1px dashed #7b8b9b80;background:repeating-linear-gradient(120deg,#0e172291 0 9px,#24344899 10px 11px);color:#92a4bc}
+.runner{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;border:2px solid var(--a);isolation:isolate}
+.runner.enemy{border-color:var(--r)}
+.runner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.runner>*:not(img){background:#031221df;padding:1px 5px;border-radius:4px}
+.runner small{color:var(--a)}
+.enemy small{color:var(--r)}
+.runner b{align-self:flex-end}
+.runner.valid,.life.valid,.open.valid,.runner.chosen{outline:2px solid #bcff65;outline-offset:1px;box-shadow:0 0 16px #b8ff5766}
+.orders{display:grid;gap:8px;justify-items:center}
+@media(max-width:680px) and (min-height:541px){
+.control{grid-template-columns:1fr;gap:5px}
+.orders{display:flex;justify-content:space-between;text-align:left}
+.orders .go{max-width:none;white-space:nowrap;min-height:32px}
+.runner{font-size:11px}
+.runner span{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+}
+@media(max-height:540px){
+.runner,.open{height:13dvh;font-size:10px}
+.runner span{display:none}
+.slot>small{font-size:9px}
+.orders{font-size:10px;gap:2px}
+}
+.field{position:relative;isolation:isolate}
+.scenery{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;opacity:.5;border-radius:inherit;pointer-events:none}
+.empty{text-shadow:0 2px 6px #000;background:#07101e9c;padding:5px;border-radius:4px}
