@@ -2,6 +2,8 @@ import type {CallAudio} from '../walkies/call-audio';
 import {VoiceCard,connectMic,voiceBus} from '../walkies/voice-card';
 import {VoiceMonitor} from '../walkies/voice-monitor';
 import {Icon} from '../icon/icon';
+import {Avatar} from '../avatar/avatar';
+import type {CarPhoto} from '../../services/pass-api';
 import {afterNextRender,input,untracked,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
@@ -10,9 +12,10 @@ import {catalog,matchGame} from './games';
 import {playDiscarsCue, type DiscarsCue} from './sound';
 type Room={name:string;team:string};
 type Pilot={alias:string;token:string;topic:string;mic:boolean;deaf:boolean};
-type Info={games:string[]|null;slots:number[]};
+type RoomMember={alias:string|null;avatar:CarPhoto|null};
+type Info={games:string[]|null;slots:number[];roster?:RoomMember[][]};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
-@Component({imports:[VoiceCard,Icon],
+@Component({imports:[VoiceCard,Icon,Avatar],
  selector:'app-discars',templateUrl:'./discars.html',styleUrl:'./discars.css',
  host:{'(document:visibilitychange)':'visibility()', '(window:pagehide)':'leave()', '(window:blur)':'release()'}
 })
@@ -27,9 +30,28 @@ export class Discars implements OnDestroy {
   {image:'/img/garage/nissan-370z-nismo-fer-71cdcb7a-640.webp',desc:'Tu escuadrón de voz',accent:'box'}
  ];
  readonly capacity=Array.from({length:10},(_,i)=>i);
- readonly waveform=[2,4,7,3,9,5,8,2,6,9,4,7,3,8,4,6,2,7,4,9,3,5,2];
  readonly total=computed(()=>this.slots().reduce((a,b)=>a+b,0));
- readonly speakingNames=computed(()=>this.peers().filter(p=>this.speakers().includes(p.token)).map(p=>p.token===this.token()?'Tú':p.alias).join(', '));
+ readonly presenceRoster=signal<RoomMember[][]|null>(null);
+ readonly liveCount=computed(()=>this.peers().filter(p=>this.pilotState(p)==='speaking').length);
+ pilotState(p:Pilot):'speaking'|'listening'|'muted'|'deaf'|'connecting'{
+  if(!this.online().includes(p.token))return 'connecting';
+  const self=p.token===this.token();
+  if(self&&this.deaf())return 'deaf';
+  if(self&&!this.mic())return 'muted';
+  if(this.speakers().includes(p.token))return 'speaking';
+  if(!self&&p.deaf)return 'deaf';
+  return (self?this.mic():p.mic)?'listening':'muted';
+ }
+ pilotStateLabel(p:Pilot){
+  switch(this.pilotState(p)){
+   case 'speaking':return 'Hablando';
+   case 'listening':return 'En silencio';
+   case 'muted':return 'Micro apagado';
+   case 'deaf':return 'Sin audio';
+   default:return 'Conectando';
+  }
+ }
+ pilotPhoto(p:Pilot){return p.token===this.token()?this.pass.profile()?.avatar:this.pass.ranking().find(r=>r.alias===p.alias)?.avatar}
  readonly orderedPeers=computed(()=>[...this.peers()].sort((a,b)=>Number(b.token===this.token())-Number(a.token===this.token())));
  readonly effects=signal(true);
  readonly fxVolume=signal(40);
@@ -67,6 +89,7 @@ export class Discars implements OnDestroy {
  volumes=signal<Record<string,number>>({});master=signal(100);sensitivity=signal(2);
  private gains=new Map<string,GainNode>();
  private polling=0;
+ private destroyed=false;
  room=signal<Room|null>(null);
  peers=signal<Pilot[]>([]); token=signal('');
  me=computed(()=>this.peers().find(p=>p.token===this.token()));
@@ -187,7 +210,7 @@ export class Discars implements OnDestroy {
   effect(()=>{if(this.request())untracked(()=>this.open())});
   effect(()=>{
    const id=this.pass.userId(),profile=this.pass.profile(),accountStatus=this.pass.status();
-   if(this.owner&&id!==this.owner){this.leave();this.panel().nativeElement.close();this.picker().nativeElement.close();this.games.set([]);this.draft.set([]);this.owner=''}
+   if(this.owner&&id!==this.owner){this.leave();this.panel().nativeElement.close();this.picker().nativeElement.close();this.games.set([]);this.draft.set([]);this.presenceRoster.set(null);this.slots.set([0,0,0]);this.owner=''}
    if(id&&profile&&accountStatus==='ready'&&id!==this.owner){this.owner=id;void this.info(true)}
   });
  }
@@ -198,6 +221,7 @@ export class Discars implements OnDestroy {
   if(id!==this.pass.userId())return;
   if(!r.ok){if(!prompt)this.error.set(r.error);return}
   this.slots.set(r.slots);
+  this.presenceRoster.set(Array.isArray(r.roster)&&r.roster.length===3?r.roster:null);
   if(prompt||!this.picker().nativeElement.open)this.games.set(r.games??[]);
   if(prompt&&this.invited()){this.clearInvite();if(!this.panel().nativeElement.open)this.open();return}
   if(prompt&&r.games===null&&!this.picker().nativeElement.open)this.edit();
@@ -218,7 +242,7 @@ export class Discars implements OnDestroy {
  open(){
   this.mini.set(false);if(!this.panel().nativeElement.open)this.panel().nativeElement.showModal();
   this.error.set('');void this.info();void this.devices();
-  clearInterval(this.polling);this.polling=window.setInterval(()=>{if(!this.room())void this.info()},12000);
+  clearInterval(this.polling);this.polling=window.setInterval(()=>{if(!this.room()&&!document.hidden)void this.info()},5000);
  }
  close(){this.monitor.stop();clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
  exit(){const end=this.fx('exit');this.leave(end);void this.info()}
@@ -413,7 +437,7 @@ export class Discars implements OnDestroy {
   this.micRequest++;this.busy.set(false);this.release();this.auto.set(false);this.hang=0;
   this.stream?.getTracks().forEach(t=>t.stop());this.stream=undefined;
   if(this.processor){this.processor.port.onmessage=null;this.processor.disconnect();this.processor=undefined}
-  this.mic.set(false);this.meter.set(0);
+  this.mic.set(false);this.meter.set(0);this.until.delete(this.token());this.speakers.update(keys=>keys.filter(key=>key!==this.token()));
  }
  leave(fxEnd=0){
   this.monitor.stop();
@@ -431,7 +455,7 @@ export class Discars implements OnDestroy {
   for(const l of this.links.values())void db?.removeChannel(l.ch);
   this.links.clear();this.activity.set({});this.chooseGame('');this.until.clear();this.online.set([]);this.speakers.set([]);
   this.room.set(null);this.token.set('');this.peers.set([]);this.loading.set(false);this.notice.set('');
-  if(token)void this.pass.call('ts_discars',{p_action:'leave',p_token:token});
+  if(token)void this.pass.call('ts_discars',{p_action:'leave',p_token:token}).then(()=>{if(!this.destroyed&&!this.room()&&this.panel().nativeElement.open)void this.info()});
  }
- ngOnDestroy(){clearInterval(this.polling);this.leave()}
+ ngOnDestroy(){this.destroyed=true;clearInterval(this.polling);this.leave()}
 }
