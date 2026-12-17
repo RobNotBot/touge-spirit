@@ -1,36 +1,30 @@
 import { seasonPin } from '../founder-badge/season-pins';
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { PassService } from '../../services/pass.service';
-import type { CarPhoto } from '../../services/pass-api';
 import { FounderBadge } from '../founder-badge/founder-badge';
-import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 
-type Medal = { name: string; season: string; earned_on?: string };
-type Collection = { founder: boolean; badges: Medal[]; selected: string | null };
+export type Medal = { name: string; season: string; earned_on?: string };
+export type Collection = { founder: boolean; badges: Medal[]; selected: string | null };
 type Pin = Medal & { key: string; image?: string; dragon: boolean };
-type Pilot = { alias: string; avatar: CarPhoto | null; title?: string | null; level?: number };
 
 @Component({
   selector: 'app-pin-case',
-  imports: [NgTemplateOutlet, FounderBadge, Avatar, Icon],
+  imports: [NgTemplateOutlet, FounderBadge, Icon],
   templateUrl: './pin-case.html',
   styleUrl: './pin-case.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PinCase {
   protected readonly seasonPin = seasonPin;
+  /** A collection supplied by another member is strictly read-only. */
   readonly visitor = input(false);
+  readonly publicCollection = input<Collection | null>(null);
   private readonly pass = inject(PassService);
-  private readonly profileDialog = viewChild.required<ElementRef<HTMLDialogElement>>('profileDialog');
-  protected readonly pilot = signal<Pilot | null>(null);
-  protected readonly remote = signal<Collection | null>(null);
-  protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   protected readonly inspecting = signal<Pin | null>(null);
-  private request = 0;
   protected readonly opening = signal(false);
 
   protected async openCase(cabinet: HTMLDialogElement) {
@@ -41,27 +35,15 @@ export class PinCase {
       // Prepare every pin before the first frame of the lid animation.
       const images = Array.from(cabinet.querySelectorAll('img'));
       await Promise.allSettled(images.map(image => image.decode()));
-      if (!cabinet.isConnected || (this.visitor() && !this.profileDialog().nativeElement.open)) return;
+      if (!cabinet.isConnected) return;
       cabinet.showModal();
     } finally {
       this.opening.set(false);
     }
   }
 
-  async visit(pilot: Pilot) {
-    const id = ++this.request;
-    this.pilot.set(pilot);
-    this.remote.set(null);
-    this.loading.set(true);
-    this.profileDialog().nativeElement.showModal();
-    const result = await this.pass.call<Collection>('ts_pin_case', {p_alias:pilot.alias});
-    if (id !== this.request) return;
-    if (result.ok && Array.isArray(result.badges)) this.remote.set(result);
-    this.loading.set(false);
-  }
-
   protected readonly collection = computed<Collection | null>(() => {
-    if (this.visitor()) return this.remote();
+    if (this.visitor()) return this.publicCollection();
     const me = this.pass.profile();
     if (!me) return null;
     return {

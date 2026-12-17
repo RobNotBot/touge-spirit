@@ -69,23 +69,7 @@
 .driver-page [data-theme] { --sky:#16215c; --horizon:#896cfb; --sun:#a4faff; }
 .driver-page [data-theme="sunset"] { --sky:#621543; --horizon:#fa6445; --sun:#ffdf89; }
 .driver-page [data-theme="jade"] { --sky:#093347; --horizon:#1eb49b; --sun:#ceff94; }
-.driver-cover {
-  height:clamp(158px,22vw,260px); position:relative; isolation:isolate; overflow:hidden;
-  background:linear-gradient(168deg,#050922,var(--sky) 35%,var(--horizon) 76%,#fbc0db);
-}
-.driver-cover img, .driver-choices img { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
-.driver-sun {
-  position:absolute; width:clamp(108px,17vw,205px); aspect-ratio:1; top:14%; right:19%; border-radius:50%;
-  background:linear-gradient(var(--sun),#ffffff66); box-shadow:0 0 70px var(--horizon);
-  mask-image:linear-gradient(#000 45%,transparent 45%),repeating-linear-gradient(#000 0 8px,transparent 8px 11px);
-}
-.driver-ridge, .driver-cover:not([data-theme="car"])::before, .driver-cover:not([data-theme="car"])::after {
-  content:""; position:absolute; inset:0; background:#0b102b;
-  clip-path:polygon(0 41%,9% 51%,17% 34%,22% 43%,26% 40%,40% 64%,47% 54%,53% 62%,58% 59%,65% 71%,73% 80%,87% 56%,92% 61%,100% 47%,100% 100%,0 100%);
-}
-.driver-cover:not([data-theme="car"])::before { transform:scaleX(-1) translateY(-12%); opacity:.42; }
-.driver-cover:not([data-theme="car"])::after { transform:scaleX(-1) translateY(16%); background:#060916; }
-.driver-cover > span { position:absolute; left:15%; top:-16%; font:900 clamp(160px,24vw,280px)/1 var(--font-jp); transform:skew(-12deg); color:#ffffff13; }
+.driver-choices img { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; }
 .driver-cover small, .driver-cover button { position:absolute; z-index:1; top:1rem; text-shadow:0 1px 5px #000; }
 .driver-cover small { left:var(--pad); font:700 .73rem var(--font-tech); letter-spacing:.14em; text-transform:uppercase; max-width:55%; }
 .driver-cover button { right:1rem; background:#060918aa; color:white; padding:.55rem .85rem; border:1px solid #ffffff50; border-radius:20px; font-size:.8rem; }
@@ -127,8 +111,6 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   .driver-card { animation:club-in .4s var(--ease); }
-  .driver-sun { animation:driver-rise .85s var(--ease); }
-  @keyframes driver-rise { from { transform:translateY(45%); opacity:.3; } }
 }
 
 .driver-grid.edit-mode { grid-template-columns:minmax(0,1fr); }
@@ -139,9 +121,6 @@
 .driver-page [data-theme="ice"] { --sky:#134b9e; --horizon:#68caff; --sun:#fff; }
 .driver-page [data-theme="neon"] { --sky:#410e80; --horizon:#f122a8; --sun:#8ffff7; }
 .driver-page [data-theme="gold"] { --sky:#763317; --horizon:#e59e18; --sun:#fffbbb; }
-.driver-cover[data-theme="gold"] .driver-sun { width:27%; top:5%; mask-image:none; }
-.driver-cover[data-theme="neon"] .driver-sun { background:transparent; border:5px solid var(--sun); }
-.driver-cover[data-theme="ice"] .driver-ridge { background:linear-gradient(180deg,#fff 40%,#3768a9 48%,#071535 75%); }
 .driver-choices.bonus-choices button { min-height:86px; }
 .driver-choices.bonus-choices button:disabled { cursor:not-allowed; opacity:.82; }
 .bonus-choices small { display:block; margin-top:.25rem; font:600 .78rem var(--font-tech); }
@@ -155,10 +134,6 @@
 button.ts-visit, .driver-people button.ts-visit { color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; text-align:inherit; border:0; border-bottom:1px dotted #88a6cc; border-radius:0; background:none; padding:0; cursor:pointer; max-width:100%; overflow-wrap:anywhere; }
 button.ts-visit:hover {color:#b7d7ff}
 
-.driver-cover[data-theme="navidad-t1"]::before,.driver-cover[data-theme="navidad-t1"]::after { display:none; }
 .driver-choices.bonus-choices button[data-theme="navidad-t1"] { background:linear-gradient(#060d2380,#060d23aa),url('/img/recompensas/navidad-t1.webp') center/cover; }
 
-.driver-cover[data-theme="luna-t1"] { background:#091126; }
-.driver-cover[data-theme="luna-t1"]::before { inset:-18px; transform:none; clip-path:none; opacity:.72; background:url('/img/recompensas/luna-t1.webp') center/cover; filter:blur(14px); }
-.driver-cover[data-theme="luna-t1"]::after { display:none; }
 .driver-choices.bonus-choices button[data-theme="luna-t1"] { background:linear-gradient(#05071c55,#080826be),url('/img/recompensas/luna-t1.webp') center/cover; }

@@ -1,21 +1,11 @@
 @if (p(); as me) {
   <div #topCard class="driver-card">
-    <div class="driver-cover" [attr.data-theme]="theme()">
-      @if (theme() === 'luna-t1') {
-        <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4" style="position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none"></video>
-      } @else if (theme() === 'navidad-t1') {
-        <video aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4" style="position:absolute;inset:0;object-position:50% 32%;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none"></video>
-      } @else if (cover(); as ph) {
-        <img [src]="pass.photoUrl(ph.src, 1400)" alt="">
-      } @else {
-        <div class="driver-sun"></div><div class="driver-ridge"></div>
-        <span aria-hidden="true">峠</span>
-      }
+    <app-profile-banner class="driver-cover" [theme]="theme()" [photo]="cover()">
       <small>TOUGE SPIRIT　 /　 {{ pass.season()?.name }}</small>
       <button type="button" class="edit-driver" [disabled]="busy()" [attr.aria-expanded]="editing()" (click)="toggleEdit()">
         <i [appIcon]="editing() ? 'circle-check' : 'pen'"></i> {{ editing() ? 'Listo' : 'Editar perfil' }}
       </button>
-    </div>
+    </app-profile-banner>
     <div class="driver-id">
       <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="me.frame" size="lg" />
       <div>

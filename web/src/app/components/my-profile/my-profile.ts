@@ -1,3 +1,4 @@
+import { ProfileBanner } from '../profile-banner/profile-banner';
 import { ProfileGames } from '../profile-games/profile-games';
 import { ScrollService } from '../../services/scroll.service';
 import { GarageDoor } from '../garage-door/garage-door';
@@ -17,7 +18,7 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 /** Mi perfil: foto (por defecto la de mi coche), título, racha, historial, misiones y recompensas. */
 @Component({
   selector: 'app-my-profile',
-  imports: [ProfileGames, GarageDoor, PinCase, TitleInfo, Icon, Avatar, PlateTool],
+  imports: [ProfileBanner, ProfileGames, GarageDoor, PinCase, TitleInfo, Icon, Avatar, PlateTool],
   templateUrl: './my-profile.html',
   styleUrl: './my-profile.css',
   encapsulation: ViewEncapsulation.None,

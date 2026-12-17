@@ -1,6 +1,7 @@
 :host { display:inline-flex; vertical-align:middle; max-width:100%; }
 button { display:grid; place-items:center; background:none; border:none; padding:0; color:inherit; cursor:pointer; }
 button:focus-visible { outline:2px solid #bee2ff; outline-offset:2px; }
+.mini.preview { display:grid;place-items:center; }
 .mini { width:44px; height:44px; max-width:100%; }
 .mini .silver { width:var(--pin-size,24px); height:var(--pin-size,24px); max-width:100%; }
 .silver {
