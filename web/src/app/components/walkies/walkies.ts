@@ -7,15 +7,14 @@ import {PassService} from '../../services/pass.service';
 import {playRadioCue,Squelch,type RadioCue} from './radio-sound';
 import {RadioVoiceFilter} from './radio-voice';
 
-type Member={id:string;alias:string;num:number|null};
-type Directory={channels:{num:number;count:number}[];members:Member[]};
+import {availableFor,channelCounts,channelName,fixedChannelNumbers,type RadioMember as Member,type RadioDirectory as Directory} from './channel-directory';
 type Room={num?:number;id:string;name:string;day:string;team:string};
 type Pilot={alias:string;token:string;topic:string;role:'Piloto'|'Líder'|'Cierre'|'Admin'};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
 type Session={type:string};
 @Component({imports:[VoiceCard],
  selector:'app-walkies',
- templateUrl:'./walkies.html', styleUrl:'./walkies.css',
+ templateUrl:'./walkies.html', styleUrls:['./walkies.css','./walkies-admin.css'],
  host:{'(window:pagehide)':'leave()', '(window:blur)':'release(false)', '(document:visibilitychange)':'visibility()', '(window:offline)':'networkChanged(false)', '(window:online)':'networkChanged(true)'}
 })
 export class Walkies implements OnDestroy {
@@ -102,26 +101,67 @@ export class Walkies implements OnDestroy {
  private wake?:WakeLockSentinel;
  private micRequest=0;
  private loaded=false;
- channels=signal<Directory['channels']>([]);
- members=signal<Member[]>([]);
- filter=signal(''); saving=signal(false);
- matches=computed(()=>this.members().filter(m=>m.alias.toLowerCase().includes(this.filter().trim().toLowerCase())));
- async directory(member?:Member,value=''){
-  if(this.saving()||!this.pass.userId())return;
+ readonly channels=signal<Directory['channels']>([]);
+ readonly members=signal<Member[]>([]);
+ readonly filter=signal('');
+ readonly saving=signal(false);
+ readonly directoryReady=signal(false);
+ readonly directoryError=signal('');
+ readonly assignmentNotice=signal('');
+ readonly pendingMember=signal<string|null>(null);
+ readonly adminView=signal(false);
+ readonly selectedChannel=signal(1);
+ readonly onlyUnassigned=signal(false);
+ readonly fixedChannelNumbers=fixedChannelNumbers;
+ readonly channelName=channelName;
+ readonly assignmentCounts=computed(()=>channelCounts(this.members()));
+ readonly assignedMembers=computed(()=>this.members().filter(m=>m.num===this.selectedChannel()));
+ readonly availableMembers=computed(()=>availableFor(this.members(),this.selectedChannel(),this.filter(),this.onlyUnassigned()));
+ private directoryVersion=0;
+ private directoryTimer=0;
+ private resetDirectory(){
+  ++this.directoryVersion;this.saving.set(false);this.directoryReady.set(false);
+  this.channels.set([]);this.members.set([]);this.directoryError.set('');this.assignmentNotice.set('');
+  this.pendingMember.set(null);this.adminView.set(false);this.selectedChannel.set(1);
+  this.filter.set('');this.onlyUnassigned.set(false);
+ }
+ showAdmin(show:boolean){
+  if(show&&(!this.pass.isAdmin()||!this.pass.userId()||this.room()))return;
+  this.adminView.set(show);
+  if(show&&!this.directoryReady())void this.directory();
+  this.panel().nativeElement.scrollTop=0;
+ }
+ selectChannel(num:number){
+  if(this.saving()&&this.pendingMember())return;
+  this.selectedChannel.set(num);this.filter.set('');this.assignmentNotice.set('');
+ }
+ async directory(member?:Member,num:number|null=null){
   const user=this.pass.userId();
-  this.saving.set(true);
-  this.error.set('');this.notice.set('');
+  if(this.saving()||!user||this.room()||!this.panel().nativeElement.open)return;
+  if(member&&(!this.pass.isAdmin()||!this.adminView()||!this.members().some(m=>m.id===member.id&&m.num!==num)||
+    (num!==null&&!fixedChannelNumbers.some(n=>n===num))))return;
+  const version=++this.directoryVersion;
+  this.saving.set(true);this.pendingMember.set(member?.id??null);
+  if(member){this.directoryError.set('');this.assignmentNotice.set('')}
   try{
    const r=await this.pass.call<Directory>('ts_fixed_radio',member?
-    {p_action:'assign',p_member:member.id,p_num:Number(value)||null}:{p_action:'list'});
-   if(user!==this.pass.userId())return;
-   if(!r.ok){this.error.set(r.error);return}
-   this.channels.set(r.channels);this.members.set(r.members);
-   if(member)this.notice.set(member.alias+(value?' · Canal 0'+value:' · Sin canal fijo'));
-  }finally{this.saving.set(false)}
+    {p_action:'assign',p_member:member.id,p_num:num}:{p_action:'list'});
+   if(user!==this.pass.userId()||version!==this.directoryVersion)return;
+   if(!r.ok){this.directoryError.set(r.error);return}
+   if(!Array.isArray(r.channels)||!Array.isArray(r.members)){
+    this.directoryError.set('No se pudo cargar el directorio de canales.');return;
+   }
+   this.channels.set(r.channels);this.members.set(this.pass.isAdmin()?r.members:[]);
+   this.directoryReady.set(true);this.directoryError.set('');
+   if(member){
+    if(r.members.some(m=>m.id===member.id&&m.num===num))this.assignmentNotice.set(member.alias+(num===null?' · Sin canal asignado':' · Asignado a '+channelName(num)));
+    else this.directoryError.set('No se ha podido confirmar la asignación. Actualiza el directorio.');
+   }
+  }finally{if(version===this.directoryVersion){this.saving.set(false);this.pendingMember.set(null)}}
  }
  fixed(num:number){
-  void this.join({id:'fixed-'+num,num,name:'Canal 0'+num,team:String(num),day:''});
+  if(!this.channels().some(c=>c.num===num))return;
+  void this.join({id:'fixed-'+num,num,name:channelName(num),team:String(num),day:''});
  }
  monitor=new VoiceMonitor();
  async listen(){
@@ -142,19 +182,34 @@ export class Walkies implements OnDestroy {
     if(saved&&typeof saved.on==='boolean'&&Number.isFinite(saved.volume))this.setRadioEffects(saved.on,saved.volume)
    }catch{}
   });
-  effect(()=>{ const id=this.pass.userId(); if(this.owner && id!==this.owner){this.leave();this.rooms.set([]);this.members.set([]);this.channels.set([])} });
+  effect(()=>{
+   const id=this.pass.userId();
+   if(this.owner&&id!==this.owner){
+    this.close();this.panel().nativeElement.close();
+   }
+  });
  }
  async open(){
+  if(this.panel().nativeElement.open)return;
   this.panel().nativeElement.showModal();void this.devices();
-  this.error.set('');this.notice.set('');this.rooms.set([]);
+  this.error.set('');this.notice.set('');this.rooms.set([]);this.resetDirectory();
   if(!this.pass.userId())return;
   this.owner=this.pass.userId()!;
   const seq=this.generation;
-  this.loading.set(true);this.channels.set([]);this.members.set([]);this.filter.set('');void this.directory();
+  this.loading.set(true);void this.directory();
+  clearInterval(this.directoryTimer);
+  // A member already looking at Walkies can see an administrator's assignment
+  // without signing out, reloading the site or activating their microphone.
+  this.directoryTimer=window.setInterval(()=>{
+   if(!document.hidden&&!this.room()&&this.panel().nativeElement.open)void this.directory();
+  },8000);
   const r=await this.pass.call<{rooms:Room[]}>('ts_walk',{p_action:'list'});
   if(seq!==this.generation)return;
   this.loading.set(false);
   if(r.ok)this.rooms.set(r.rooms);else this.error.set(r.error);
+ }
+ close(){
+  clearInterval(this.directoryTimer);this.owner='';this.leave();this.resetDirectory();this.rooms.set([]);
  }
  private async audio(){
   const ctx=this.context??=new AudioContext();
@@ -394,7 +449,7 @@ export class Walkies implements OnDestroy {
  leave(){
   this.monitor.stop();
   const token=this.token(),fixed=this.room()?.num;
-  this.generation++;this.owner='';this.sending=false;
+  this.generation++;this.sending=false;
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);
   this.stopMic();this.squelch.reset();this.testing.set(false);this.duck(false);
   void this.wake?.release();this.wake=undefined;
@@ -407,9 +462,9 @@ export class Walkies implements OnDestroy {
   this.links.clear();this.activity.set({});this.until.clear();this.online.set([]);this.speakers.set([]);
   this.room.set(null);this.token.set('');this.peers.set([]);this.loading.set(false);this.notice.set('');
   if(token)void this.pass.call(fixed?'ts_fixed_radio':'ts_walk',{p_action:'leave',p_token:token}).then(()=>{
-   if(fixed&&!this.destroyed&&this.panel().nativeElement.open&&!this.room())void this.directory();
+   if(!this.destroyed&&this.panel().nativeElement.open&&!this.room())void this.directory();
   });
  }
  private destroyed=false;
- ngOnDestroy(){this.destroyed=true;this.leave()}
+ ngOnDestroy(){this.destroyed=true;clearInterval(this.directoryTimer);this.owner='';this.resetDirectory();this.leave()}
 }

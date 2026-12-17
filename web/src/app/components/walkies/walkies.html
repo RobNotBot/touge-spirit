@@ -1,4 +1,4 @@
-<dialog #panel aria-label="Walkies de convoy" (close)="leave()">
+<dialog #panel aria-label="Walkies de convoy" (close)="close()">
  <div class="shell">
   <header class="masthead">
    <div class="brand"><div class="brandIcon" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div><small>TOUGE SPIRIT / RADIO DE CONVOY</small><h2>WALKIES<span>.</span></h2></div></div>
@@ -6,6 +6,58 @@
   </header>
   @if(error()){<p role="alert">{{error()}}</p>}
   @if(notice()){<p role="status">{{notice()}}</p>}
+  @if(pass.userId()&&pass.isAdmin()&&!room()){
+  <div class="walkieNav" role="group" aria-label="Secciones de Walkies">
+   <button type="button" [class.selected]="!adminView()" [attr.aria-pressed]="!adminView()" (click)="showAdmin(false)">Radio</button>
+   <button type="button" [class.selected]="adminView()" [attr.aria-pressed]="adminView()" (click)="showAdmin(true)"><span class="adminGlyph" aria-hidden="true"><i></i><i></i><i></i></span> Administración</button>
+  </div>
+  }
+  @if(adminView()&&pass.isAdmin()&&!room()){
+   <section class="channelAdmin" aria-label="Administración de canales">
+    <div class="adminIntro">
+     <div><h3>Administrar canales</h3><p>Elige un canal y añade o mueve miembros. Entrarán con su cuenta y el micro apagado.</p></div>
+     <button type="button" class="quiet" [disabled]="saving()" (click)="directory()">{{saving()&&!pendingMember()?'Actualizando…':'Actualizar'}}</button>
+    </div>
+    @if(directoryError()){<p role="alert">{{directoryError()}}</p>}
+    @if(!directoryReady()){
+     <p class="directoryLoading" role="status">{{saving()?'Cargando miembros…':'No se ha cargado el directorio. Pulsa Actualizar para reintentar.'}}</p>
+    }@else{
+     <div class="directorySummary"><span><strong>{{members().length-assignmentCounts()[0]}} / {{members().length}}</strong> miembros asignados</span><span>{{assignmentCounts()[0]}} sin canal</span></div>
+     <div class="adminChannels" role="group" aria-label="Selecciona canal para gestionar">
+      @for(n of fixedChannelNumbers;track n){
+       <button type="button" [class.selected]="selectedChannel()===n" [attr.aria-pressed]="selectedChannel()===n" [disabled]="!!pendingMember()" (click)="selectChannel(n)" [attr.aria-label]="channelName(n)+', '+assignmentCounts()[n]+' asignados'">
+        <span>{{channelName(n)}}</span><strong>{{assignmentCounts()[n]}}</strong><small>Asignados</small>
+       </button>
+      }
+     </div>
+     <div class="adminChannelHeader"><h3>{{channelName(selectedChannel())}}</h3><span><i class="dot ok" aria-hidden="true"></i>{{assignmentCounts()[selectedChannel()]}} asignados</span></div>
+     <p class="adminWarning">Mover o quitar a un miembro lo desconecta del canal anterior. Los admins tienen acceso a los siete.</p>
+     <div class="adminFeedback" role="status">{{pendingMember()?'Guardando cambio…':assignmentNotice()}}</div>
+     <div class="adminLists">
+      <section class="memberPanel" aria-label="Añadir miembros al canal">
+       <div class="memberHeading"><h4>Añadir miembros</h4><span>{{availableMembers().length}}</span></div>
+       <label class="srOnly" for="walkieMemberSearch">Buscar miembros por alias</label>
+       <input id="walkieMemberSearch" type="search" placeholder="Buscar por alias…" [value]="filter()" (input)="filter.set($any($event.target).value)">
+       <label class="unassignedFilter"><input type="checkbox" [checked]="onlyUnassigned()" (change)="onlyUnassigned.set($any($event.target).checked)"> Solo sin canal</label>
+       <ul class="adminMembers">
+        @for(m of availableMembers();track m.id){
+         <li><div class="memberIdentity"><span class="memberInitial" aria-hidden="true">{{m.alias.slice(0,2).toUpperCase()}}</span><div><strong>{{m.alias}}</strong><small>{{channelName(m.num)}}</small></div></div><button type="button" class="addMember" [class.transfer]="m.num!==null" [disabled]="saving()" [attr.aria-label]="(m.num===null?'Añadir a ':'Mover a ')+m.alias+' al '+channelName(selectedChannel())" (click)="directory(m,selectedChannel())">{{pendingMember()===m.id?'Guardando…':m.num===null?'Añadir':'Mover aquí'}}</button></li>
+        }@empty{<li class="emptyMembers">No hay miembros que coincidan.</li>}
+       </ul>
+      </section>
+      <section class="memberPanel" aria-label="Miembros asignados al canal">
+       <div class="memberHeading"><h4>Miembros asignados</h4><span>{{assignedMembers().length}}</span></div>
+       <p>Con acceso, no necesariamente conectados.</p>
+       <ul class="adminMembers">
+        @for(m of assignedMembers();track m.id){
+         <li><div class="memberIdentity"><span class="memberInitial" aria-hidden="true">{{m.alias.slice(0,2).toUpperCase()}}</span><div><strong>{{m.alias}}</strong><small>Acceso asignado</small></div></div><button type="button" class="removeMember" [disabled]="saving()" [attr.aria-label]="'Quitar a '+m.alias+' del '+channelName(selectedChannel())" (click)="directory(m,null)">{{pendingMember()===m.id?'Guardando…':'Quitar'}}</button></li>
+        }@empty{<li class="emptyMembers">Este canal aún no tiene miembros.</li>}
+       </ul>
+      </section>
+     </div>
+    }
+   </section>
+  }@else{
   <div class="station">
    <div class="radioColumn">
     <div class="radioAssembly" [attr.data-mode]="radioMode()">
@@ -68,25 +120,16 @@
     }@else{
      <div class="sectionHeading"><div><h3>Tus canales</h3><p>Selecciona una frecuencia de convoy.</p></div>@if(pass.userId()){<button class="quiet refresh" [disabled]="saving()" (click)="directory()">{{saving()?'Actualizando…':'Actualizar'}}</button>}</div>
      @if(!pass.userId()){<p>Inicia sesión para ver tus canales.</p>}
-     @else if(loading()){<p>Buscando canales…</p>}
      @else{
+      @if(directoryError()){<p role="alert">{{directoryError()}}</p>}
+      @if(!directoryReady()&&saving()){<p>Buscando canales…</p>}
       @if(channels().length){<div class="bank">
        @for(c of channels();track c.num){
-        <button [class.tuned]="c.count>0" (click)="fixed(c.num)" [attr.aria-label]="'Entrar al canal '+c.num+' en modo escucha'"><div class="bankTop"><small>CH</small><i class="dot" [class.ok]="c.count>0"></i></div><b>{{('0'+c.num).slice(-2)}}</b><span>{{c.count?c.count+' en línea':'Libre'}}</span></button>
+        <button [class.tuned]="c.count>0" (click)="fixed(c.num)" [attr.aria-label]="'Entrar al canal '+c.num+' en modo escucha'"><div class="bankTop"><small>CH</small><i class="dot" [class.ok]="c.count>0"></i></div><b>{{('0'+c.num).slice(-2)}}</b><span>{{c.count?c.count+' en línea':'En espera'}}</span></button>
        }
       </div>}
-      @else if(!saving()&&!error()){<p>Sin canal fijo asignado.</p>}
-      @if(pass.isAdmin()){
-       <details class="settings"><summary>Asignar canales <span>{{members().length}} miembros</span></summary>
-        <p>Los administradores pueden entrar en los siete. Cada miembro tiene un canal fijo, independiente de las rutas.</p>
-        <input type="search" placeholder="Buscar por alias" aria-label="Buscar por alias" [value]="filter()" (input)="filter.set($any($event.target).value)">
-        <div class="crew">
-         @for(m of matches();track m.id){
-          <label class="person"><strong>{{m.alias}}</strong><select [value]="m.num||''" [disabled]="saving()" (change)="directory(m,$any($event.target).value); $any($event.target).value=m.num||''"><option value="" [selected]="!m.num">Sin canal</option>@for(n of [1,2,3,4,5,6,7];track n){<option [value]="n" [selected]="m.num===n">Canal 0{{n}}</option>}</select></label>
-         }@empty{<p>Sin resultados</p>}
-        </div>
-       </details>
-      }
+      @else if(directoryReady()&&!directoryError()){<p class="noAssignment">Aún no tienes un canal fijo asignado. Cuando administración te asigne uno, aparecerá aquí automáticamente.</p>}
+      @if(loading()){<p>Buscando convoys…</p>}
       @if(rooms().length){<div class="sectionHeading routeHeading"><h3>Convoys de ruta</h3></div>}
       @for(r of rooms();track r.id){
        <button class="route" (click)="join(r)"><div><small>CONVOY {{r.team}} · {{r.day}}</small><strong>{{r.name}}</strong><span>Entrar en modo escucha</span></div><b aria-hidden="true">→</b></button>
@@ -121,5 +164,6 @@
     <p class="safety">Configúralo antes de salir. Deja los controles al copiloto. La voz depende de la cobertura y puede llegar con retraso.</p>
    </div>
   </div>
+  }
  </div>
 </dialog>
