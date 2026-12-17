@@ -61,9 +61,22 @@
   <div class="station">
    <div class="radioColumn">
     <div class="radioAssembly" [attr.data-mode]="radioMode()">
-     <div class="radioTop" aria-hidden="true"><div class="antenna"><i></i></div><div class="knob tuning"></div><div class="knob power"></div></div>
+     <div class="radioTop">
+      <div class="antenna" aria-hidden="true"><i></i></div>
+      <label class="volumeDial" title="Desliza la rueda hacia la derecha o izquierda">
+       <span>VOL <b>{{walkieVolume()}}%</b></span>
+       <span class="knob tuning" [style.--turn]="(-.9+walkieVolume()*.018)+'rad'" aria-hidden="true"></span>
+       <input type="range" min="0" max="100" step="1" [value]="walkieVolume()" (input)="setWalkieVolume(+$any($event.target).value)" aria-label="Rueda superior de volumen de Walkies">
+      </label>
+      <div class="knob power" aria-hidden="true"></div>
+     </div>
      <section class="radioBody" aria-label="Radio Walkies">
       <div class="radioRibs" aria-hidden="true"></div>
+      <label class="sideVolume" title="Volumen de Walkies">
+       <span aria-hidden="true">+</span>
+       <input type="range" min="0" max="100" step="1" [value]="walkieVolume()" (input)="setWalkieVolume(+$any($event.target).value)" aria-label="Volumen lateral de Walkies" [style.--level]="walkieVolume()+'%'">
+       <span aria-hidden="true">−</span>
+      </label>
       <div class="radioPlate"><strong>TOUGE<span>SPIRIT</span></strong><div class="lamp" [attr.aria-label]="radioLabel()"><i aria-hidden="true"></i><b>{{radioMode()==='tx'?'TX':radioMode()==='rx'?'RX':radioMode()==='standby'?'ON':'STBY'}}</b></div></div>
       <div class="screenBezel">
        <div class="display">
@@ -92,7 +105,7 @@
        <button class="ptt" (click)="handsFree()" aria-label="Desactivar manos libres"><span class="pttIcon" aria-hidden="true"></span><strong>MANOS LIBRES</strong><small>Toca para volver a PTT</small></button>
       }
       @if(mic()){<div class="level" role="meter" aria-label="Nivel del micrófono" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="meter()"><div [style.width.%]="meter()"></div></div>}
-      <div class="radioBottom"><span>TS / 峠</span><span>{{radioMode()==='tx'?'TX':radioMode()==='rx'?'RX':'PTT'}}</span></div>
+      <div class="radioBottom"><span>VOL {{walkieVolume()}}% / 峠</span><span>{{radioMode()==='tx'?'TX':radioMode()==='rx'?'RX':'PTT'}}</span></div>
      </section>
     </div>
     @if(room()){
@@ -136,6 +149,20 @@
       }
      }
     }
+    <details class="settings" open>
+     <summary>Prioridad de voz <span>{{musicPriority()?(musicFocusActive()?'VOZ ACTIVA':'Activada'):'Desactivada'}}</span></summary>
+     <label class="toggle"><input type="checkbox" [checked]="musicPriority()" (change)="setMusicPriority($any($event.target).checked)"> Priorizar la voz frente a la música</label>
+     <p>Reduce la música de esta web mientras hablas o recibes voz. Spotify, YouTube y otras apps dependen del sistema del teléfono.</p>
+     @if(systemFocusSupported()){<p>El modo llamada puede mantener la música reducida mientras el micro esté abierto.</p>}
+     @else{<p>Este navegador no permite bajar directamente otras apps. El sistema puede reducir o pausar su reproducción.</p>}
+    </details>
+    <details class="settings">
+     <summary>Botón físico PTT <span>{{volumeKeyEnabled()?'Activado':'Desactivado'}}</span></summary>
+     <label class="toggle"><input type="checkbox" [checked]="volumeKeyEnabled()" (change)="setVolumeKey($any($event.target).checked)"> Usar volumen + para hablar</label>
+     <p>Prepara el micro en el canal. Mantén volumen + y suelta para dejar de transmitir, si tu móvil envía esa tecla al navegador.</p>
+     @if(volumeKeyEnabled()){<p role="status">{{volumeKeySeen()?'Botón detectado.':'Aún no se ha detectado el botón. Si no responde, utiliza el PTT en pantalla.'}}</p>}
+     <p>La rueda superior y la barra lateral regulan el audio de Walkies sin cambiar el volumen general del teléfono.</p>
+    </details>
     <details class="settings sounds">
      <summary>Sonidos de radio <span>{{radioVoice()?'Voz radio':'Voz natural'}}</span></summary>
      <label class="toggle"><input type="checkbox" [checked]="radioVoice()" (change)="setRadioVoice($any($event.target).checked)"> Voz estilo walkie</label>

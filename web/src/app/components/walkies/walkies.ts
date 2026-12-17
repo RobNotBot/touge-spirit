@@ -1,5 +1,7 @@
-import type {CallAudio} from '../walkies/call-audio';
-import {VoiceCard,connectMic,voiceBus} from '../walkies/voice-card';
+import {isVolumeUp} from './volume-key';
+import type {WalkiePlayback} from './walkie-playback';
+import {MusicFocus,type BrowserAudioSession} from './music-focus';
+import {VoiceCard,connectMic} from '../walkies/voice-card';
 import {VoiceMonitor} from '../walkies/voice-monitor';
 import {afterNextRender,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
@@ -11,11 +13,10 @@ import {availableFor,channelCounts,channelName,fixedChannelNumbers,type RadioMem
 type Room={num?:number;id:string;name:string;day:string;team:string};
 type Pilot={alias:string;token:string;topic:string;role:'Piloto'|'Líder'|'Cierre'|'Admin'};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
-type Session={type:string};
 @Component({imports:[VoiceCard],
  selector:'app-walkies',
- templateUrl:'./walkies.html', styleUrls:['./walkies.css','./walkies-admin.css'],
- host:{'(window:pagehide)':'leave()', '(window:blur)':'release(false)', '(document:visibilitychange)':'visibility()', '(window:offline)':'networkChanged(false)', '(window:online)':'networkChanged(true)'}
+ templateUrl:'./walkies.html', styleUrls:['./walkies.css','./walkies-admin.css','./walkies-controls.css'],
+ host:{'(window:pagehide)':'leave()', '(window:keydown)':'volumeKeyDown($event)', '(window:keyup)':'volumeKeyUp($event)', '(window:blur)':'release(false)', '(document:visibilitychange)':'visibility()', '(window:offline)':'networkChanged(false)', '(window:online)':'networkChanged(true)'}
 })
 export class Walkies implements OnDestroy {
  readonly pass=inject(PassService);
@@ -54,6 +55,53 @@ export class Walkies implements OnDestroy {
   this.radioVoice.set(enabled);this.voiceFilter?.setRadio(enabled);
   try{localStorage.setItem('ts:walkies-voice',enabled?'radio':'natural')}catch{}
  }
+ readonly walkieVolume=signal(100);
+ readonly volumeKeyEnabled=signal(true);
+ readonly volumeKeySeen=signal(false);
+ private volumeKeyHeld=false;
+ private keyWatchdog=0;
+ private master?:GainNode;
+ private mix?:DynamicsCompressorNode;
+ private outputBus(c:AudioContext){
+  if(!this.mix){
+   const mix=this.mix=c.createDynamicsCompressor();
+   mix.threshold.value=-10;mix.knee.value=8;mix.ratio.value=8;mix.attack.value=.004;mix.release.value=.16;
+   this.master=c.createGain();this.master.gain.value=this.walkieVolume()/100;
+   mix.connect(this.master).connect(c.destination);
+  }
+  return this.mix;
+ }
+ setWalkieVolume(value:number){
+  if(!Number.isFinite(value))return;
+  const level=Math.round(Math.max(0,Math.min(100,value)));
+  this.walkieVolume.set(level);
+  if(this.master)this.master.gain.setTargetAtTime(level/100,this.master.context.currentTime,.018);
+  try{localStorage.setItem('ts:walkies-master-volume',String(level))}catch{}
+ }
+ setVolumeKey(enabled:boolean){
+  if(this.volumeKeyHeld)this.release(false);
+  this.volumeKeyEnabled.set(enabled);this.volumeKeySeen.set(false);
+  try{localStorage.setItem('ts:walkies-volume-ptt',enabled?'on':'off')}catch{}
+ }
+ volumeKeyDown(e:KeyboardEvent){
+  if(!isVolumeUp(e)||!this.volumeKeyEnabled()||!this.panel().nativeElement.open||document.hidden||!this.room())return;
+  this.volumeKeySeen.set(true);
+  if(!this.mic()||!this.ready()||this.auto()||this.testing()||e.altKey||e.ctrlKey||e.metaKey||!e.cancelable)return;
+  if(e.repeat){
+   if(!this.volumeKeyHeld)return;
+  }else{
+   if(this.held())return;
+   this.press();if(!this.held())return;
+   this.volumeKeyHeld=true;
+  }
+  e.preventDefault();
+  // Some devices send only keydown, not keyup. Never leave TX open.
+  clearTimeout(this.keyWatchdog);this.keyWatchdog=window.setTimeout(()=>this.release(false),1600);
+ }
+ volumeKeyUp(e:KeyboardEvent){
+  if(!isVolumeUp(e)||!this.volumeKeyHeld)return;
+  e.preventDefault();this.release();
+ }
  readonly radioEffects=signal(true);
  readonly radioVolume=signal(45);
  private squelch=new Squelch();
@@ -65,8 +113,14 @@ export class Walkies implements OnDestroy {
  private radioCue(cue:RadioCue){
   const c=this.context;
   // Do not play squelch over a held microphone or automatic transmission.
-  if(!c||!this.radioEffects()||this.held()||this.auto()||this.monitor.active()||this.monitor.waiting())return;
-  try{playRadioCue(c,voiceBus(c),cue,this.radioVolume())}catch{}
+  if(!c||this.walkieVolume()===0||!this.radioEffects()||this.held()||this.auto()||this.monitor.active()||this.monitor.waiting())return;
+  try{
+   const duration=playRadioCue(c,this.outputBus(c),cue,this.radioVolume());
+   if(duration>0){
+    this.toneUntil=Date.now()+duration;this.updatePriority(true,true);
+    clearTimeout(this.toneTimer);this.toneTimer=window.setTimeout(()=>this.updatePriority(),duration+400);
+   }
+  }catch{}
  }
  async previewRadio(){
   if(this.mic()||this.busy()||this.monitor.active()||this.monitor.waiting()||!this.radioEffects())return;
@@ -91,9 +145,43 @@ export class Walkies implements OnDestroy {
  }
  private links=new Map<string,Link>();
  private until=new Map<string,number>();
- private saved=new Map<HTMLMediaElement,number>();
- private session?:Session;
- private previous='';
+ readonly musicPriority=signal(true);
+ readonly systemFocusSupported=signal(false);
+ readonly musicFocusActive=signal(false);
+ private readonly focus=new MusicFocus();
+ private readonly browserReady=signal(false);
+ private readonly monitorOpening=signal(false);
+ private toneUntil=0;
+ private outputUntil=0;
+ private toneTimer=0;
+ setMusicPriority(enabled:boolean){
+  this.musicPriority.set(enabled);
+  try{localStorage.setItem('ts:walkies-music-priority',enabled?'on':'off')}catch{}
+  this.updatePriority();
+ }
+ private updatePriority(voice=false,output=false){
+  if(!this.browserReady())return;
+  const now=Date.now(),online=this.networkOnline()&&!!this.room();
+  const capturing=this.mic()||this.busy()||this.monitorOpening()||this.monitor.active()||this.monitor.waiting();
+  const remote=online&&this.remoteSpeakers().length>0;
+  const localTone=this.testing()||now<this.toneUntil;
+  const speaking=voice||remote||localTone||(online&&(this.held()||this.speakers().includes(this.token())));
+  const playing=output||remote||localTone;
+  if(playing)this.outputUntil=now+380;
+  const participating=online||capturing||localTone;
+  const session=(navigator as Navigator&{audioSession?:BrowserAudioSession}).audioSession;
+  // Audio Session is document-wide; never reclassify another voice room.
+  const allowSession=!document.querySelector('app-discars .dock, app-discars dialog.discars.inCall[open]');
+  const active=this.focus.update({enabled:this.musicPriority(),participating,speaking,capturing,now},{
+   session,allowSession,media:Array.from(document.querySelectorAll<HTMLMediaElement>('audio,video')).filter(el=>!el.srcObject)
+  });
+  this.musicFocusActive.set(active);
+  this.callAudio?.configure(this.musicPriority()||!participating,participating&&(playing||now<this.outputUntil));
+ }
+ private resetPriority(){
+  clearTimeout(this.toneTimer);this.toneUntil=0;this.outputUntil=0;
+  this.focus.reset();this.musicFocusActive.set(false);this.callAudio?.configure(true,false);
+ }
  private owner='';
  private generation=0;
  private pulse=0; private tick=0; private timer=0; private limit=0;
@@ -165,23 +253,32 @@ export class Walkies implements OnDestroy {
  }
  monitor=new VoiceMonitor();
  async listen(){
-  if(this.monitor.active()||this.monitor.waiting()){this.monitor.stop();return}
-  this.error.set('');this.stopMic();
+  if(this.monitor.active()||this.monitor.waiting()){this.monitor.stop();this.updatePriority();return}
+  this.error.set('');this.stopMic();this.monitorOpening.set(true);this.updatePriority();
   try{
    const ctx=await this.audio();
    if(!this.panel().nativeElement.open||this.mic()||this.busy()||this.context!==ctx)return;
    await this.monitor.start(ctx,this.input(),true);
    void this.devices();
-  }catch{this.error.set('Comprueba los permisos del micrófono y el dispositivo de entrada.')}
+  }catch{this.error.set('Comprueba los permisos del micrófono y el dispositivo de entrada.')}finally{this.monitorOpening.set(false);this.updatePriority()}
  }
  constructor(){
   afterNextRender(()=>{
    this.networkOnline.set(navigator.onLine);
+   try{this.musicPriority.set(localStorage.getItem('ts:walkies-music-priority')!=='off')}catch{}
+   this.systemFocusSupported.set(!!(navigator as Navigator&{audioSession?:BrowserAudioSession}).audioSession);
+   try{
+    const saved=localStorage.getItem('ts:walkies-master-volume');
+    if(saved!==null)this.setWalkieVolume(Number(saved));
+    this.volumeKeyEnabled.set(localStorage.getItem('ts:walkies-volume-ptt')!=='off');
+   }catch{}
+   this.browserReady.set(true);
    try{this.setRadioVoice(localStorage.getItem('ts:walkies-voice')!=='natural')}catch{}
    try{const saved=JSON.parse(localStorage.getItem('ts:walkies-fx')||'null');
     if(saved&&typeof saved.on==='boolean'&&Number.isFinite(saved.volume))this.setRadioEffects(saved.on,saved.volume)
    }catch{}
   });
+  effect(()=>{if(this.browserReady())this.updatePriority()});
   effect(()=>{
    const id=this.pass.userId();
    if(this.owner&&id!==this.owner){
@@ -229,7 +326,7 @@ export class Walkies implements OnDestroy {
   this.monitor.stop();
   try{
    const ctx=await this.audio() as AudioContext & {setSinkId:(id:string)=>Promise<void>};
-   await ctx.setSinkId(id);this.callAudio?.direct();this.sink.set(id);await this.test();
+   await ctx.setSinkId(id);this.callAudio?.selectDevice(id);this.sink.set(id);await this.test();
   }catch{this.error.set('Elige la salida de sonido en el teléfono y prueba otra vez.')}
  }
  async test(){
@@ -237,31 +334,14 @@ export class Walkies implements OnDestroy {
   this.error.set('');
   try{
    const c=await this.audio();
-   this.testing.set(true);this.duck(true);
+   this.testing.set(true);this.updatePriority(true,true);
    for(const [i,hz] of [440,660].entries()){
     const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.27;
     o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.03);g.gain.linearRampToValueAtTime(0,t+.21);
-    o.connect(g).connect(c.destination);o.start(t);o.stop(t+.22);
+    o.connect(g).connect(this.outputBus(c));o.start(t);o.stop(t+.22);
    }
-   clearTimeout(this.timer);this.timer=window.setTimeout(()=>{this.testing.set(false);this.duck(!!this.speakers().length||this.held())},650);
-  }catch{this.error.set('No se pudo activar el audio. Comprueba los permisos.')}
- }
- private duck(on:boolean){
-  if(on){
-   if(!this.session){
-    const session=(navigator as Navigator & {audioSession?:Session}).audioSession;
-    if(session)try{this.previous=session.type;session.type='transient';this.session=session}catch{}
-   }
-   for(const el of Array.from(document.querySelectorAll<HTMLMediaElement>('audio,video'))){
-    if(el.paused||el.muted||this.saved.has(el))continue;
-    this.saved.set(el,el.volume);try{el.volume*=.18}catch{}
-   }
-  }else{
-   for(const [el,v] of this.saved)try{if(Math.abs(el.volume-v*.18)<.001)el.volume=v}catch{}
-   this.saved.clear();
-   if(this.session)try{if(this.session.type==='transient')this.session.type=this.previous}catch{}
-   this.session=undefined;
-  }
+   clearTimeout(this.timer);this.timer=window.setTimeout(()=>{this.testing.set(false);this.updatePriority()},650);
+  }catch{this.testing.set(false);this.updatePriority();this.error.set('No se pudo activar el audio. Comprueba los permisos.')}
  }
  async join(room:Room){
   this.monitor.stop();
@@ -270,7 +350,7 @@ export class Walkies implements OnDestroy {
   if(!this.networkOnline()){this.error.set('Sin conexión a internet. Vuelve a intentarlo cuando tengas red.');return}
   this.squelch.reset();
   this.owner=this.pass.userId()??'';
-  this.room.set(room);this.error.set('');this.notice.set('');
+  this.room.set(room);this.error.set('');this.notice.set('');this.updatePriority();
   const seq=++this.generation;
   this.panel().nativeElement.scrollTop=0;
   requestAnimationFrame(()=>{if(seq===this.generation)this.panel().nativeElement.scrollTop=0});
@@ -278,10 +358,11 @@ export class Walkies implements OnDestroy {
   try{
    await this.audio();
    if(seq!==this.generation)return;
-   const audioModule=await import('../walkies/call-audio');
+   const {WalkiePlayback}=await import('./walkie-playback');
    if(seq!==this.generation)return;
-   this.callAudio=new audioModule.CallAudio();
-   if(this.context)this.callAudio.start(this.context,this.sink());
+   this.callAudio=new WalkiePlayback();
+   if(this.context){this.outputBus(this.context);this.callAudio.start(this.context,this.master!,this.sink(),this.musicPriority())}
+   this.updatePriority();
    this.expires=Date.now()+22000;
    this.tick=window.setInterval(()=>this.refresh(),100);
    void this.keepAwake();
@@ -347,35 +428,44 @@ export class Walkies implements OnDestroy {
  private receive(p:Pilot,l:Link,payload:unknown){
   const c=this.context;
   if(!this.networkOnline()||!c||!l.ready||typeof payload!=='string'||payload.length!==3840||l.next>c.currentTime+.55)return;
-  if(c.state!=='running'){this.callAudio?.resume();return}
   try{
    const str=atob(payload);
    if(str.length!==2880)return;
+   // Request the real voice output before trying to resume a suspended audio
+   // context; do not fight the music app during silent standby.
+   if(c.state!=='running'){
+    this.until.set(p.token,Date.now()+450);
+    this.speakers.update(keys=>keys.includes(p.token)?keys:[...keys,p.token]);
+    this.updatePriority(true,true);this.callAudio?.resume();return;
+   }
+   this.updatePriority(true,true);
    const pcm=new Int16Array(Uint8Array.from(str,x=>x.charCodeAt(0)).buffer);
    const b=c.createBuffer(1,1440,12000),data=b.getChannelData(0);
    for(let i=0;i<pcm.length;i++)data[i]=pcm[i]/32768;
    const source=c.createBufferSource();source.buffer=b;
-   const filter=this.voiceFilter??=new RadioVoiceFilter(c,voiceBus(c),this.radioVoice());
+   const filter=this.voiceFilter??=new RadioVoiceFilter(c,this.outputBus(c),this.radioVoice());
    source.connect(filter.input);
    const at=l.next>c.currentTime?l.next:c.currentTime+.14;
    source.start(at);l.next=at+.12;
    this.until.set(p.token,Date.now()+(l.next-c.currentTime)*1000+200);
    this.speakers.update(keys=>keys.includes(p.token)?keys:[...keys,p.token]);
-   this.duck(true);this.receiveSquelch(true);
+   this.receiveSquelch(true);
   }catch{}
  }
  async enable(){
   this.monitor.stop();
   if(this.busy()||this.testing()||!this.ready())return;
-  this.busy.set(true);this.error.set('');
+  this.busy.set(true);this.error.set('');this.updatePriority();
   const attempt=++this.micRequest;
   try{
    const c=await this.audio();
+   if(attempt!==this.micRequest||document.hidden||!this.ready())return;
    if(!this.loaded){
     await c.audioWorklet.addModule('/ts-mic.js');
     if(attempt!==this.micRequest)return;
     this.loaded=true;
    }
+   if(attempt!==this.micRequest||document.hidden||!this.ready())return;
    const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:this.input()?{exact:this.input()}:undefined,echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
    if(attempt!==this.micRequest||document.hidden||!this.ready()){s.getTracks().forEach(t=>t.stop());return}
    this.stream=s;
@@ -384,7 +474,7 @@ export class Walkies implements OnDestroy {
    connectMic(c,s,node);
    s.getTracks()[0].onended=()=>{if(this.stream===s){this.stopMic();this.error.set('El sistema ha cerrado el micro. Vuelve a activarlo para hablar.')}};
    this.mic.set(true);void this.devices();
-  }catch{if(attempt===this.micRequest){this.stopMic();this.error.set('No se pudo abrir el micrófono. Comprueba los permisos. Puedes seguir escuchando.')}}finally{if(attempt===this.micRequest)this.busy.set(false)}
+  }catch{if(attempt===this.micRequest){this.stopMic();this.error.set('No se pudo abrir el micrófono. Comprueba los permisos. Puedes seguir escuchando.')}}finally{if(attempt===this.micRequest){this.busy.set(false);this.updatePriority()}}
  }
  private send(frame:Int16Array){
   if(Date.now()>this.expires||!this.networkOnline())return;
@@ -397,7 +487,7 @@ export class Walkies implements OnDestroy {
   if(!this.held()&&!(this.auto()&&now<this.hang))return;
   const link=this.links.get(this.me()!.topic);
   if(!link?.ready)return;
-  this.until.set(this.token(),now+220);this.duck(true);
+  this.until.set(this.token(),now+220);this.updatePriority(true);
   const payload=btoa(String.fromCharCode(...new Uint8Array(frame.buffer)));
   void link.ch.send({type:'broadcast',event:'voice',payload}).then(result=>{
    if(result!=='ok'&&this.links.get(this.me()?.topic??'')===link)this.notice.set('Se ha perdido audio. Comprueba tu cobertura.');
@@ -405,45 +495,45 @@ export class Walkies implements OnDestroy {
  }
  private refresh(){
   if(Date.now()>this.expires){this.leave();this.error.set('Se perdió la conexión con el convoy. Vuelve a entrar.');return}
-  this.callAudio?.resume();
   const keys=this.peers().filter(p=>(this.until.get(p.token)??0)>Date.now()).map(p=>p.token);
   if(keys.join()!==this.speakers().join())this.speakers.set(keys);
   this.receiveSquelch(this.networkOnline()&&this.peers().some(p=>p.token!==this.token()&&keys.includes(p.token)));
-  this.duck(!!keys.length||this.held()||this.testing());
+  this.updatePriority();this.callAudio?.resume();
  }
  press(e?:PointerEvent){
   if(!this.mic()||this.held()||this.auto()||!this.ready()||this.testing()||!this.pass.radioClient()?.realtime.isConnected())return;
   if(e){if(!e.isPrimary||e.button!==0)return;try{(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}catch{return}}
-  this.held.set(true);this.duck(true);
+  this.held.set(true);this.updatePriority(true);
   this.limit=window.setTimeout(()=>this.release(),30000);
  }
  release(sound=true){
-  const wasHeld=this.held();clearTimeout(this.limit);this.held.set(false);
+  const wasHeld=this.held();this.volumeKeyHeld=false;clearTimeout(this.keyWatchdog);clearTimeout(this.limit);this.held.set(false);
   if(wasHeld&&!this.auto()){
    this.until.delete(this.token());this.speakers.update(keys=>keys.filter(key=>key!==this.token()));
    if(sound&&this.ready()&&this.room()&&!this.remoteSpeakers().length)this.radioCue('txEnd');
   }
+  this.updatePriority();
  }
  handsFree(){this.release(false);this.hang=0;this.auto.update(v=>!v)}
  stopMic(){
   this.micRequest++;this.busy.set(false);this.release(false);this.auto.set(false);this.hang=0;
   this.stream?.getTracks().forEach(t=>t.stop());this.stream=undefined;
   if(this.processor){this.processor.port.onmessage=null;this.processor.disconnect();this.processor=undefined}
-  this.mic.set(false);this.meter.set(0);this.until.delete(this.token());this.speakers.update(keys=>keys.filter(key=>key!==this.token()));
+  this.mic.set(false);this.meter.set(0);this.until.delete(this.token());this.speakers.update(keys=>keys.filter(key=>key!==this.token()));this.updatePriority();
  }
- callAudio?:CallAudio;
+ callAudio?:WalkiePlayback;
  networkChanged(online:boolean){
   this.networkOnline.set(online);
   if(!this.room())return;
   if(!online){
-   clearTimeout(this.pulse);this.stopMic();this.squelch.reset();this.until.clear();this.speakers.set([]);this.duck(false);
+   clearTimeout(this.pulse);this.stopMic();this.squelch.reset();this.until.clear();this.speakers.set([]);this.resetPriority();
    this.notice.set('Sin conexión a internet. Micro apagado.');
   }else if(this.expires&&Date.now()<this.expires)void this.sync('pulse');
  }
  visibility(){
   if(document.hidden){this.monitor.stop();this.release(false)}
   if(!this.room()||!this.expires)return;
-  this.callAudio?.resume(true);
+  if(!document.hidden)this.callAudio?.resume(true);
   if(!document.hidden&&Date.now()<this.expires&&this.peers().length)void this.sync('pulse');
  }
  leave(){
@@ -451,12 +541,12 @@ export class Walkies implements OnDestroy {
   const token=this.token(),fixed=this.room()?.num;
   this.generation++;this.sending=false;
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);
-  this.stopMic();this.squelch.reset();this.testing.set(false);this.duck(false);
+  this.stopMic();this.squelch.reset();this.testing.set(false);this.monitorOpening.set(false);this.resetPriority();
   void this.wake?.release();this.wake=undefined;
   this.loaded=false;
   this.callAudio?.stop();this.callAudio=undefined;this.expires=0;
   this.voiceFilter?.dispose();this.voiceFilter=undefined;
-  void this.context?.close();this.context=undefined;this.sink.set('');this.outputs.set([]);
+  this.mix=undefined;this.master=undefined;void this.context?.close();this.context=undefined;this.sink.set('');this.outputs.set([]);
   const db=this.pass.radioClient();
   for(const l of this.links.values())void db?.removeChannel(l.ch);
   this.links.clear();this.activity.set({});this.until.clear();this.online.set([]);this.speakers.set([]);

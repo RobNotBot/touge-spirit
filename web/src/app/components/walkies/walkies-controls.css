@@ -1,0 +1,16 @@
+/* Live radio controls. Both sliders share one output gain; native range
+   semantics keep the dial usable by screen readers and keyboards. */
+.volumeDial{position:relative;display:grid;place-items:center;gap:3px;min-width:76px;height:53px;cursor:ew-resize;touch-action:none;user-select:none}
+.volumeDial>span:first-child{font:700 9px monospace;color:#aec6b7;letter-spacing:.045em;white-space:nowrap}
+.volumeDial b{color:#e1f7e7}
+.volumeDial .tuning{width:63px;height:28px;display:block;margin:0;transform-origin:50% 62%;background:repeating-linear-gradient(90deg,#111618 0 4px,#535b53 4px 6px,#1b2020 6px 10px)}
+.volumeDial .tuning::after{top:3px;left:calc(50% - 1px);height:22px;background:#a6f1c1;transform-origin:50% 90%;transform:rotate(var(--turn));box-shadow:0 0 5px #a6f1c180}
+.volumeDial input{position:absolute;inset:0;opacity:0;height:100%;margin:0;touch-action:none}
+.volumeDial:focus-within .tuning{outline:2px solid #adf9ca;outline-offset:3px}
+.radioBody{padding-right:36px}
+.sideVolume{position:absolute;right:5px;top:44px;bottom:40px;width:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#bce9c9;font:700 12px monospace;z-index:2;user-select:none}
+.sideVolume input{appearance:none;writing-mode:vertical-lr;direction:rtl;width:27px;height:130px;margin:0;cursor:ns-resize;touch-action:none;background:transparent}
+.sideVolume input::-webkit-slider-runnable-track{width:5px;border-radius:4px;background:linear-gradient(to top,#9fedbf 0 var(--level),#485650 var(--level) 100%);box-shadow:0 0 0 1px #0e1618}
+.sideVolume input::-webkit-slider-thumb{appearance:none;width:24px;height:12px;border:1px solid #83a394;border-radius:4px;background:repeating-linear-gradient(0deg,#20332b 0 2px,#5d7c6b 2px 3px);margin-left:-9px;box-shadow:0 2px 3px #0008}
+.sideVolume input::-moz-range-track{width:5px;background:#485650;border-radius:4px}.sideVolume input::-moz-range-progress{width:5px;background:#9fedbf}.sideVolume input::-moz-range-thumb{width:24px;height:12px;border:1px solid #83a394;border-radius:4px;background:#5d7c6b}
+@media(max-width:680px){.radioBody{padding-right:34px}.volumeDial{height:48px}.volumeDial .tuning{height:26px}}
