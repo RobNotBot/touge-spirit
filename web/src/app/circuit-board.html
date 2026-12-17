@@ -8,6 +8,12 @@
   (cancel)="$event.preventDefault(); close()"
 >
   <div #effectsHost class="rain" aria-hidden="true"></div>
+  <div class="backs" aria-hidden="true">
+    @for (back of m.ai.hand; track back; let i = $index) {
+      @let n = i - (m.ai.hand.length - 1) / 2;
+      <i [style.transform]="'translateY(' + -n * n * 1.6 + 'px) rotate(' + -n * 5 + 'deg)'">峠</i>
+    }
+  </div>
   <header [attr.inert]="panel() || preview() ? true : null">
     <strong>峠 <span>TOUGE</span> ARENA</strong>
     <b>V{{ m.turn }} · {{ m.phase === 'cpu' ? 'RIVAL' : 'TU TURNO' }}</b>
@@ -24,24 +30,11 @@
       [attr.aria-label]="mine ? 'Tu pista' : 'Pista rival'"
     >
       <div class="pilot">
-        <button
-          class="life"
-          [class.valid]="!mine && m.canAim()"
-          [disabled]="mine || !m.canAim()"
-          (click)="aim()"
-        >
-          ♥ {{ side.life }}</button
-        ><b
-          >{{ mine ? 'Tu base' : 'Base rival' }} {{ side.bonus ? '+2' : '' }}
-          {{ side.trap ? '⚑' : '' }}</b
-        >
+        <b>{{ mine ? 'Tú' : 'Rival' }}</b>
         <div class="fuel">⛽ {{ side.fuel }}/{{ side.cap }}</div>
         <meter min="0" [max]="side.cap" [value]="side.fuel" aria-label="Combustible"></meter>
       </div>
       <div class="field">
-        @if (side.lastPlace; as venue) {
-          <img class="scenery" [src]="'/img/tramos/' + venue.id + '.webp'" [alt]="venue.name" />
-        }
         @for (v of m.garage(side); track v) {
           <button
             class="unit"
@@ -55,15 +48,33 @@
           >
             <img [src]="v.racer?.image" alt="" />
             <em>{{
-              v.frozen ? 'Freno' : v.spent ? 'Agotado' : v.newcomer ? 'Entra' : '⛽ ' + m.cost(v)
+              v.frozen ? 'Freno' : v.spent ? 'Agotado' : v.newcomer ? 'Entra' : m.cost(v) + ' ⛽'
             }}</em>
-            <strong>{{ v.name }}</strong><small>{{ v.special || v.trait }}</small>
-            <b>{{ m.power(v) }} / {{ m.armor(v) }}</b>
+            <strong>{{ v.name }}</strong>
+            <b
+              ><i>{{ m.power(v) }}</i
+              ><small>{{ v.trait === 'Guardia' ? '◆' : v.special ? '★' : '峠' }}</small
+              ><i>{{ m.armor(v) }}</i></b
+            >
           </button>
-        } @empty {
-          <span class="empty">{{
-            side.lastPlace?.name ?? (mine ? 'Arrastra aquí o toca una carta' : 'Boxes del rival')
-          }}</span>
+        }
+        <button
+          class="life"
+          [class.valid]="!mine && m.canAim()"
+          [disabled]="mine || !m.canAim()"
+          (click)="aim()"
+        >
+          <img
+            class="scenery"
+            [src]="'/img/tramos/' + (side.lastPlace?.id ?? 'estadio') + '.webp'"
+            alt=""
+          />
+          <strong>{{ mine ? 'Tu base' : 'Base rival' }}</strong>
+          <small>{{ side.bonus ? '+2' : '' }} {{ side.trap ? '⚑' : '' }}</small>
+          <b>{{ side.life }}</b>
+        </button>
+        @if (!side.field.length) {
+          <small class="empty">{{ mine ? 'Despliega en boxes' : 'Boxes del rival' }}</small>
         }
       </div>
       <button class="deck" (click)="panel.set('log')" aria-label="Historial y desguace">
@@ -81,6 +92,8 @@
                 @let own = m.me.field.includes(v);
                 <button
                   class="runner"
+                  [style.--edge]="v.racer?.color"
+                  [attr.data-grade]="v.racer?.tier"
                   [class.enemy]="!own"
                   [class.valid]="m.canPick(v)"
                   [class.chosen]="m.selected === v"
@@ -88,12 +101,24 @@
                   (click)="pick(v)"
                 >
                   <img [src]="v.racer?.image" alt="" />
-                  <small
-                    >{{ own ? 'TÚ' : 'RIVAL' }} ·
-                    {{ v.frozen ? 'Freno' : v.spent ? 'Agotado' : '⛽ ' + m.cost(v) }}</small
+                  <em
+                    >{{ own ? 'TÚ' : 'IA' }} ·
+                    {{
+                      v.frozen
+                        ? 'Freno'
+                        : v.spent
+                          ? 'Agotado'
+                          : v.newcomer
+                            ? 'Entra'
+                            : m.cost(v) + ' ⛽'
+                    }}</em
                   >
-                  <span>{{ v.name }}</span>
-                  <b>{{ m.power(v) }} / {{ m.armor(v) }} {{ v.trait === 'Guardia' ? '◆' : '' }}</b>
+                  <strong>{{ v.name }}</strong>
+                  <b
+                    ><i>{{ m.power(v) }}</i
+                    ><small>{{ v.trait === 'Guardia' ? '◆' : v.special ? '★' : '峠' }}</small
+                    ><i>{{ m.armor(v) }}</i></b
+                  >
                 </button>
               } @else {
                 <button
@@ -135,8 +160,8 @@
         @let offset = i - (m.me.hand.length - 1) / 2;
         <button
           class="card"
-          [style.--angle]="offset * 2 + 'deg'"
-          [style.--lift]="offset * offset * 1.1 + 'px'"
+          [style.--angle]="offset * 4 + 'deg'"
+          [style.--lift]="offset * offset * 2.1 + 'px'"
           [class.valid]="m.can(c)"
           [class.chosen]="m.selected === c"
           [style.--edge]="c.racer?.color"
@@ -176,7 +201,11 @@
           <strong>{{ c.name }}</strong>
           <small>{{ c.info }}</small>
           @if (c.racer) {
-            <b>{{ c.atk }} / {{ c.hp }}</b>
+            <b
+              ><i>{{ c.atk }}</i
+              ><small>{{ c.special ? '★' : '峠' }}</small
+              ><i>{{ c.hp }}</i></b
+            >
           }
         </button>
       }
@@ -233,7 +262,7 @@
               }
               <p>Sonidos de la partida</p>
               <button (click)="sound.engine(r)">▶ Motor</button>
-              <button (click)="sound.engine(r, true)">▶ Ataque</button>
+              <button (click)="demo(c)">▶ {{ signature(r).name }}</button>
             }
             @if (c.place; as place) {
               <img [src]="'/img/tramos/' + place.id + '.webp'" [alt]="place.name" />

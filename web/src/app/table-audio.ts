@@ -1,3 +1,4 @@
+import { hitTime, signature } from './signature';
 import { GarageAudio } from './garage-audio';
 import { signal } from '@angular/core';
 import type { Piece, Racer } from './circuit';
@@ -80,7 +81,9 @@ const cues: Record<Cue, Layer[]> = {
   ],
 };
 export function texture(key: Cue, rate = 24000) {
-  const layers = cues[key];
+  return renderLayers(cues[key], rate);
+}
+function renderLayers(layers: Layer[], rate: number) {
   const out = new Float32Array(Math.ceil(rate * Math.max(...layers.map(([t, d]) => t + d))));
   for (const [start, d, a, b, level, noise] of layers) {
     let phase = 0,
@@ -217,7 +220,8 @@ export class TableAudio {
     s.buffer = b;
     s.playbackRate.value = rate;
     p.pan.value = pan;
-    g.gain.setValueAtTime(level, t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + Math.min(0.005, length * 0.1));
     g.gain.setValueAtTime(level, t + (length / rate) * 0.82);
     g.gain.linearRampToValueAtTime(0, t + length / rate);
     s.connect(g).connect(p).connect(this.master!);
@@ -244,7 +248,45 @@ export class TableAudio {
       rate,
     );
   }
-  async engine(r?: Racer, attack = false, pan = 0, delay = 0) {
+  private readonly turns = new Map<string, number>();
+  attack(r: Racer, pan: number, blocked: boolean, duel = false) {
+    const { kind, seed } = signature(r);
+    const variant = ((this.turns.get(r.id) ?? seed) + 1) % 3;
+    this.turns.set(r.id, variant);
+    void this.engine(r, true, pan, 0, variant);
+    if (!this.ctx || !this.master || !this.volume()) return;
+    if (blocked) {
+      this.cue('block', pan, hitTime);
+      return;
+    }
+    const key = duel ? 'block' : 'hit';
+    this.play(
+      this.buffer(key, () => texture(key)),
+      pan,
+      hitTime,
+      0.66,
+      [0.91, 1, 1.08][variant],
+    );
+    // Texturas de pista separadas de la grabación del motor, que conserva su tono.
+    const beats = [2, 1, 6, 3, 2, 1, 3][kind];
+    const end = [240, 1350, 440, 900, 1700, 180, 800][kind];
+    const keyFx = 'track-' + kind + '-' + variant;
+    const fx = this.buffer(keyFx, () => {
+      const layers: Layer[] = [[0, hitTime, 350 + variant * 150, 2400 + end, 0.19, 1]];
+      for (let i = 0; i < beats; i++)
+        layers.push([
+          hitTime + i * (0.048 + variant * 0.011),
+          kind === 1 ? 0.36 : 0.105,
+          3600 + (seed % 800),
+          end,
+          0.36 - i * 0.034,
+          1,
+        ]);
+      return renderLayers(layers, 24000);
+    });
+    this.play(fx, -pan, 0, 0.76);
+  }
+  async engine(r?: Racer, attack = false, pan = 0, delay = 0, variant = 0) {
     if (!this.ctx || !this.master || !this.volume() || !this.motors() || !r) return;
     const version = ++this.revision;
     await this.library?.ready;
@@ -266,8 +308,8 @@ export class TableAudio {
       delay,
       this.motors() / 100,
       1,
-      attack && !take ? 1.25 : 0,
-      take ? clip.duration : 1.24,
+      attack && !take ? [1.25, 1.37, 1.48][variant] : 0,
+      take ? clip.duration : attack ? [1.24, 1.04, 0.94][variant] : 1.24,
     );
   }
   visibility(hidden: boolean) {
