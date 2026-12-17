@@ -78,7 +78,14 @@
 <button (click)="detect()">Seleccionar archivo</button></details><small role="status">{{hint()}}</small></details>
 <button class="library inviteAction" (click)="invite(+r.team)">Invitar a esta sala <i appIcon="external"></i></button>
 @if(mic()){
-<div class="micMeter"><label>Nivel de entrada <span>{{meter()}}%</span></label><meter min="0" max="100" [value]="meter()" aria-label="Nivel del micro"></meter></div>
+<div class="micMeter">
+ <label>Nivel de entrada <span>{{meter()}}%</span></label>
+ @if(auto()){
+  <div class="voiceGate" aria-hidden="true"><div class="voiceGateFill" [style.width.%]="meter()"></div><i [style.left.%]="voiceThresholdMark()"></i></div>
+  <div class="voiceGateLegend"><small>Entrada</small><small><i aria-hidden="true"></i> Umbral de activación</small></div>
+  <meter class="voiceGateAccessible" min="0" max="100" [value]="meter()" aria-label="Nivel del micro"></meter>
+ }@else{<meter min="0" max="100" [value]="meter()" aria-label="Nivel del micro"></meter>}
+</div>
 }@else{<p>Micro apagado. Solo escuchas si tienes el audio activo.</p>}
 <div class="sectionHeading"><h3>Volumen individual</h3><span>{{peers().length}} pilotos</span></div>
 <p class="mixHelp">Ajusta cada voz. Silenciar a alguien aquí no afecta a los demás.</p>
@@ -138,8 +145,15 @@
 <label>Entrada<select [disabled]="busy()" [value]="input()" (change)="changeInput($any($event.target).value)">
 <option value="">Micro del sistema</option>@for(d of inputs();track d.deviceId){<option [value]="d.deviceId">{{d.label||'Micrófono '+($index+1)}}</option>}</select></label>
 <p>Activa el micro en una sala para detectar todos los dispositivos.</p>
-<label><input type="checkbox" [checked]="noise()" (change)="noise.set(!noise());changeInput(input())"> Reducción de ruido</label>
-<label>Umbral de voz · {{sensitivity()}} %<input type="range" min="0" max="12" step=".5" [value]="sensitivity()" (input)="sensitivity.set(+$any($event.target).value)"></label>
+<fieldset class="voicePreference">
+ <legend>Modo de transmisión</legend>
+ <label><input type="radio" name="discarsVoiceMode" [checked]="preferredMode()==='auto'" (change)="setVoiceMode('auto')"> Voz automática</label>
+ <label><input type="radio" name="discarsVoiceMode" [checked]="preferredMode()==='ptt'" (change)="setVoiceMode('ptt')"> Pulsar para hablar (PTT)</label>
+ <p>Se recuerda en este dispositivo. Elegir un modo no activa el micrófono.</p>
+</fieldset>
+<label><input type="checkbox" [checked]="noise()" [disabled]="busy()" (change)="setNoise($any($event.target).checked)"> Reducción de ruido</label>
+<label>Umbral de voz automática · {{sensitivity()}} %<input type="range" min="0" max="12" step=".5" [value]="sensitivity()" (input)="setThreshold(+$any($event.target).value)"></label>
+<p>Sube el umbral si el ruido activa tu micro; bájalo si tu voz no llega a activar la transmisión. La marca del medidor muestra el límite.</p>
 @if(outputs().length){<label>Salida<select [value]="sink()" (change)="output($any($event.target).value)"><option value="">Salida del sistema</option>
 @for(d of outputs();track d.deviceId){<option [value]="d.deviceId">{{d.label||'Salida '+($index+1)}}</option>}</select></label>}
 @else{<p>Selecciona los auriculares en el sistema si el navegador no ofrece otras salidas.</p>}

@@ -55,3 +55,19 @@ dialog.discars.inCall[open]{
  .callDeck{gap:5px;padding-top:5px;padding-bottom:6px}
  .callDeck .controlButton{min-height:46px;padding-top:5px;padding-bottom:5px}
 }
+
+/* A threshold marker on the actual outgoing microphone meter, not a ping or
+   a measurement from the separate (private) loopback monitor. */
+.voiceGate{position:relative;height:12px;margin:9px 0 5px;background:#1a3030;border:1px solid #54716a;border-radius:4px}
+.voiceGateFill{height:100%;max-width:100%;border-radius:3px;background:linear-gradient(90deg,#52a98b,#9bffd2)}
+.voiceGate>i{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffe4a0;box-shadow:0 0 4px #0e1415;transform:translateX(-1px)}
+.voiceGateLegend{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#b9d1c7}
+.voiceGateLegend small{letter-spacing:0;font-size:10px}
+.voiceGateLegend i{display:inline-block;width:2px;height:9px;background:#ffe4a0;vertical-align:middle}
+.voiceGateAccessible{position:absolute!important;width:1px!important;height:1px!important;clip-path:inset(50%);overflow:hidden}
+.voicePreference{min-width:0;margin:13px 0;padding:7px 12px;border:1px solid #45655b;border-radius:10px;background:#10251f}
+.voicePreference legend{font-weight:750;color:#c9f5d9;padding:0 5px}
+.voicePreference label{display:flex;gap:8px;align-items:center;margin:8px 0;min-height:28px}
+.voicePreference input{width:18px;height:18px;accent-color:var(--mint);margin:0;flex:none}
+.voicePreference p{margin:4px 0;font-size:12px}
+.voicePreference input[type=radio]{display:inline-block;width:18px;height:18px;margin:0}
