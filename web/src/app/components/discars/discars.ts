@@ -12,6 +12,7 @@ import {catalog,matchGame} from './games';
 import {playDiscarsCue, type DiscarsCue} from './sound';
 import {canTransmit,healthLabels,leaseStale,roomHealth,PULSE_MS,RETRY_MS,ROOM_LEASE_MS} from './connection';
 import {adjustPilot,applyLocalGain,clampVolume,heardVolume,localGain,pilotMix,retainPilots,togglePilot,type LocalMixer} from './mixer';
+import {DEFAULT_VOICE,VOICE_PREFERENCES_KEY,readVoicePreferences,clampThreshold,thresholdMark,type VoiceMode} from './voice-preferences';
 type Room={name:string;team:string};
 type Pilot={alias:string;token:string;topic:string;mic:boolean;deaf:boolean};
 type RoomMember={alias:string|null;avatar:CarPhoto|null};
@@ -96,8 +97,24 @@ export class Discars implements OnDestroy {
  slots=signal([0,0,0]);games=signal<string[]>([]);draft=signal<string[]>([]);
  search=signal('');visible=computed(()=>catalog.filter(g=>matchGame(g.name,this.search())));
  saving=signal(false);gameError=signal(''); mini=signal(false);
- inputs=signal<MediaDeviceInfo[]>([]);input=signal('');noise=signal(true);deaf=signal(false);
- mixer=signal<LocalMixer>({});master=signal(100);sensitivity=signal(2);
+ inputs=signal<MediaDeviceInfo[]>([]);input=signal('');noise=signal(DEFAULT_VOICE.noise);deaf=signal(false);
+ mixer=signal<LocalMixer>({});master=signal(100);sensitivity=signal(DEFAULT_VOICE.threshold);
+ readonly preferredMode=signal<VoiceMode>(DEFAULT_VOICE.mode);
+ readonly voiceThresholdMark=computed(()=>thresholdMark(this.sensitivity()));
+ private saveVoicePreferences(){
+  try{localStorage.setItem(VOICE_PREFERENCES_KEY,JSON.stringify({mode:this.preferredMode(),noise:this.noise(),threshold:this.sensitivity()}))}catch{}
+ }
+ setVoiceMode(mode:VoiceMode){
+  if(mode!=='ptt'&&mode!=='auto')return;
+  this.release();this.hang=0;this.preferredMode.set(mode);
+  if(this.mic()){
+   this.auto.set(mode==='auto');
+   if(mode==='ptt'){this.until.delete(this.token());this.speakers.update(keys=>keys.filter(key=>key!==this.token()))}
+  }
+  this.saveVoicePreferences();
+ }
+ setNoise(enabled:boolean){this.noise.set(enabled);this.saveVoicePreferences();this.changeInput(this.input())}
+ setThreshold(value:number){this.sensitivity.set(clampThreshold(value,this.sensitivity()));this.saveVoicePreferences()}
  readonly mutedCount=computed(()=>this.peers().filter(p=>p.token!==this.token()&&this.locallyMuted(p.token)).length);
  readonly customMix=computed(()=>Object.values(this.mixer()).some(p=>p.muted||p.level!==100));
  private gains=new Map<string,GainNode>();
@@ -276,6 +293,10 @@ export class Discars implements OnDestroy {
  constructor(){
   afterNextRender(()=>{
    this.networkOnline.set(navigator.onLine);
+   try{
+    const voice=readVoicePreferences(localStorage.getItem(VOICE_PREFERENCES_KEY));
+    this.preferredMode.set(voice.mode);this.noise.set(voice.noise);this.sensitivity.set(voice.threshold);
+   }catch{}
    try{
     const raw=JSON.parse(localStorage.getItem('ts:discars-fx')||'null');
     if(raw&&typeof raw.on==='boolean'&&Number.isFinite(raw.volume))this.updateEffects(raw.on,raw.volume);
@@ -514,7 +535,7 @@ export class Discars implements OnDestroy {
    node.port.onmessage=e=>{if(attempt===this.micRequest)this.send(e.data)};
    connectMic(c,s,node);
    s.getTracks()[0].onended=()=>{if(this.stream===s){this.stopMic();this.error.set('El sistema ha cerrado el micro. Vuelve a activarlo para hablar.')}};
-   this.mic.set(true);this.auto.set(true);void this.devices();
+   this.mic.set(true);this.auto.set(this.preferredMode()==='auto');void this.devices();
   }catch{if(attempt===this.micRequest){this.stopMic();this.error.set('No se pudo abrir el micrófono. Comprueba los permisos. Puedes seguir escuchando.')}}finally{if(attempt===this.micRequest)this.busy.set(false)}
  }
  private send(frame:Int16Array){
@@ -555,7 +576,7 @@ export class Discars implements OnDestroy {
   this.limit=window.setTimeout(()=>this.release(),30000);
  }
  release(){clearTimeout(this.limit);if(!this.held())return;this.held.set(false);this.until.delete(this.token());this.speakers.update(keys=>keys.filter(key=>key!==this.token()))}
- handsFree(){this.release();this.hang=0;this.auto.update(v=>!v)}
+ handsFree(){if(this.mic())this.setVoiceMode(this.auto()?'ptt':'auto')}
  stopMic(){
   this.micRequest++;this.busy.set(false);this.release();this.auto.set(false);this.hang=0;
   this.stream?.getTracks().forEach(t=>t.stop());this.stream=undefined;
