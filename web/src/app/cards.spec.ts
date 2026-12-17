@@ -272,88 +272,135 @@ it('asocia grabaciones solo a modelos o motores documentados', () => {
   expect(list.filter((c) => !c.recording && !c.video).map((c) => c.name)).toEqual([]);
 });
 
-import { Circuit, piece } from './circuit';
+import { Circuit, piece, venues } from './circuit';
 function match(plan = 0) {
   const cards = createGame().all;
   return new Circuit(cards.slice(0, 5), cards.slice(5, 10), plan);
 }
-it('reparte 27 cartas en cada estrategia y convierte solo una por turno', () => {
+it('reparte 15 coches, 9 órdenes y 3 lugares y protege la salida en el cambio', () => {
   for (const plan of [0, 1, 2]) {
-    const m = match(plan);
-    expect(m.me.pool.length + m.me.hand.length).toBe(27);
-    expect([...m.me.hand, ...m.me.pool].filter((c) => c.racer)).toHaveLength(15);
-    m.convert(m.me.hand[0]);
-    m.convert(m.me.hand[0]);
+    const m = match(plan),
+      head = m.me.hand.slice(0, 3);
     m.mulligan();
-    expect(m.me.cap).toBe(3);
-    expect(m.me.hand.length).toBe(5);
+    const deck = [...m.me.pool, ...m.me.hand];
+    expect(new Set(deck).size).toBe(27);
+    expect(deck.filter((c) => c.racer)).toHaveLength(15);
+    expect(deck.filter((c) => c.place)).toHaveLength(3);
+    expect(m.me.hand.slice(0, 3)).toEqual(head);
+    expect(m.redraw).toBe(false);
   }
 });
-it('mantiene los coches en pista y exige esperar antes de atacar', () => {
-  const m = match();
-  const c = m.me.hand[0];
-  c.trait = 'Relevo';
-  m.me.fuel = 7;
-  m.use(c);
-  m.advance();
-  m.pick(c);
-  expect(m.attackers).toHaveLength(0);
-  m.advance();
-  m.ai.hand = [];
-  m.advance();
-  if (m.phase === 'block') {
-    m.advance();
-    m.advance();
+it('exige desplegar, esperar y ocupar antes de atacar la base', () => {
+  const m = match(),
+    card = m.me.hand[0];
+  card.trait = 'Relevo';
+  expect(m.execute({ card })).toBe(true);
+  expect(m.execute({ card, lane: 1 })).toBe(false);
+  m.pass();
+  m.pass();
+  expect(m.me.fuel).toBe(5);
+  expect(m.execute({ card })).toBe(false);
+  expect(m.execute({ card, lane: 1 })).toBe(true);
+  expect(m.me.fuel).toBe(5 - card.operation);
+  expect(m.execute({ card })).toBe(false);
+  m.pass();
+  m.pass();
+  expect(m.execute({ card })).toBe(true);
+  expect(m.ai.life).toBe(20 - m.power(card));
+});
+it('resuelve el choque simultáneo y mantiene las heridas al conquistar', () => {
+  const m = match(),
+    [card, other] = m.me.hand.splice(0, 2),
+    target = m.ai.hand.shift()!;
+  card.hp = 5;
+  card.special = target.special = '';
+  card.atk = 4;
+  target.hp = 2;
+  target.atk = 2;
+  m.me.field.push(card, other);
+  m.ai.field.push(target);
+  target.lane = 2;
+  expect(m.execute({ card, lane: 2 })).toBe(false);
+  expect(m.execute({ card, target })).toBe(true);
+  expect(m.ai.discard).toContain(target);
+  expect(card.lane).toBe(2);
+  expect(m.execute({ card: other, lane: 2 })).toBe(false);
+  m.pass();
+  m.pass();
+  m.me.fuel = 0;
+  expect(m.armor(card)).toBe(3);
+  expect(m.execute({ card })).toBe(true);
+});
+it('respeta Guardia y la bandera solo anula una vez', () => {
+  const m = match(),
+    card = m.me.hand.shift()!,
+    target = m.ai.hand.shift()!;
+  m.me.field = [card];
+  m.ai.field = [target];
+  card.lane = 0;
+  target.lane = 1;
+  target.trait = 'Guardia';
+  expect(m.execute({ card })).toBe(false);
+  m.pass();
+  const flag = piece(undefined, 'cancel');
+  m.ai.hand.push(flag);
+  m.execute({ card: flag });
+  m.pass();
+  expect(m.execute({ card, target })).toBe(true);
+  expect(m.ai.trap).toBe(false);
+  expect(target.damage).toBe(0);
+});
+it('aplica los cinco lugares y limita su selección por partidas', () => {
+  const game = createGame();
+  game.location = venues[4];
+  game.launch();
+  expect(game.board!.me.hand[2].place).toBe(venues[0]);
+  for (const place of venues) {
+    const m = match(),
+      a = m.me.hand.shift()!,
+      card = piece(undefined, undefined, place);
+    m.me.hand.push(card);
+    m.me.field.push(a);
+    a.lane = 1;
+    a.spent = true;
+    a.damage = 2;
+    m.me.life = 15;
+    expect(m.execute({ card })).toBe(true);
+    expect(m.me.discard).toContain(card);
+    switch (place.id) {
+      case 'estadio':
+        expect(m.me.bonus).toBe(2);
+        break;
+      case 'parking':
+        expect(a.damage).toBe(0);
+        break;
+      case 'vicar':
+        expect(m.me.life).toBe(17);
+        expect(m.me.hand.length).toBe(7);
+        break;
+      case 'velefique':
+        expect(a.shield).toBe(2);
+        break;
+      case 'calar':
+        expect(a.spent).toBe(false);
+        break;
+    }
   }
-  expect(m.me.field).toContain(c);
-  m.advance();
-  m.pick(c);
-  m.ai.field = [];
-  m.advance();
-  m.advance();
-  expect(m.ai.life).toBe(20 - c.atk);
-  expect(c.spent).toBe(true);
 });
-it('un defensor solo bloquea a un atacante y el daño se aplica a la vez', () => {
+it('la IA completa los turnos con órdenes válidas y el duelo termina', () => {
   const m = match();
-  const [a, b] = m.ai.hand;
-  const d = m.me.hand[0];
-  m.ai.field = [a, b];
-  m.me.field = [d];
-  m.attackers = [a, b];
-  m.phase = 'block';
-  b.atk = d.atk = 5;
-  b.hp = d.hp = 3;
-  b.trait = 'Relevo';
-  m.pick(a);
-  m.pick(d);
-  m.pick(b);
-  m.pick(d);
-  expect(m.blocks.size).toBe(1);
-  m.ai.fuel = 0;
-  m.advance();
-  m.advance();
-  expect(m.me.life).toBe(20 - a.atk);
-  expect(m.me.discard).toContain(d);
-  expect(m.ai.discard).toContain(b);
-});
-it('una respuesta cancela la última maniobra rival antes del daño', () => {
-  const m = match();
-  const c = m.me.hand[0];
-  const b = m.ai.hand[0];
-  m.me.field = [c];
-  m.ai.field = [b];
-  m.phase = 'attack';
-  b.hp = c.atk = 3;
-  m.pick(c);
-  m.advance();
-  expect(m.stack[0].card.action).toBe('guard');
-  const cancel = piece(undefined, 'cancel');
-  m.me.hand.push(cancel);
-  m.use(cancel);
-  m.advance();
-  expect(m.ai.discard).toContain(b);
-  expect(m.stack.length).toBe(0);
+  while (m.phase !== 'over' && m.turn < 25) {
+    m.pass();
+    let order,
+      steps = 0;
+    while ((order = m.nextOrder())) {
+      expect(++steps).toBeLessThan(30);
+      expect(m.execute(order)).toBe(true);
+      expect(m.ai.fuel).toBeGreaterThanOrEqual(0);
+    }
+    m.pass();
+  }
+  expect(m.phase).toBe('over');
 });
 it('cierra una partida de mesa y recompensa exactamente una vez', () => {
   const game = createGame();
@@ -407,12 +454,10 @@ it('activa Overboost solo en el primer ataque de cada salida', () => {
   const m = match(),
     a = piece({ ...m.me.hand[0].racer!, name: 'Hyundai i20 N' });
   m.me.field = [a];
-  m.attackers = [a];
-  m.phase = 'reply';
+  a.lane = 1;
   expect(m.power(a)).toBe(a.atk + 2);
-  m.advance();
+  m.execute({ card: a });
   expect(m.ai.life).toBe(18 - a.atk);
-  m.attackers = [a];
   expect(m.power(a)).toBe(a.atk);
 });
 

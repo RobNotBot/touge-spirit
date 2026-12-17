@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Circuit, Piece } from './circuit';
+import { Circuit, Piece, Order } from './circuit';
 
 @Component({
   selector: 'app-circuit',
@@ -34,11 +34,11 @@ export class CircuitBoard {
   readonly film = signal<'motor' | 'pops' | ''>('');
   readonly panel = signal('');
   readonly preview = signal<Piece | undefined>(undefined);
-  readonly lines = signal<string[]>([]);
+  readonly tick = signal(0);
   readonly ending = signal('');
   private drag?: { el: HTMLElement; x: number; y: number; ghost?: HTMLElement };
   private dragged = false;
-  private observer?: ResizeObserver;
+
   private timer?: ReturnType<typeof setTimeout>;
   private overflow = '';
   private get root() {
@@ -52,8 +52,6 @@ export class CircuitBoard {
       this.overflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       this.root.showModal();
-      this.observer = new ResizeObserver(() => this.connect());
-      this.observer.observe(this.root);
       this.mix().cue('deal', -0.4);
       this.mix().cue('deal', 0.1, 0.16);
       this.mix().cue('deal', 0.45, 0.32);
@@ -61,7 +59,7 @@ export class CircuitBoard {
     });
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.timer);
-      this.observer?.disconnect();
+
       this.removePixiTicker?.();
       this.pixiApp?.destroy({ removeView: true }, { children: true });
       document.body.style.overflow = this.overflow;
@@ -84,38 +82,6 @@ export class CircuitBoard {
       '[data-id="' + [...m.me.field, ...m.ai.field].indexOf(c) + '"]',
     );
   }
-  private connect() {
-    const m = this.match(),
-      paths: string[] = [];
-    for (const a of m.attackers) {
-      const b = m.blocks.get(a);
-      const start = this.unit(a)?.getBoundingClientRect();
-      const end = (
-        b
-          ? this.unit(b)
-          : this.root.querySelector(m.me.field.includes(a) ? '.foe .life' : '.home .life')
-      )?.getBoundingClientRect();
-      if (start && end) {
-        const x = start.left + start.width / 2,
-          y = start.top + start.height / 2;
-        paths.push(
-          'M ' +
-            x +
-            ' ' +
-            y +
-            ' Q ' +
-            (x + 45) +
-            ' ' +
-            (y + end.top) / 2 +
-            ' ' +
-            (end.left + end.width / 2) +
-            ' ' +
-            (end.top + end.height / 2),
-        );
-      }
-    }
-    this.lines.set(paths);
-  }
   private impact(target: HTMLElement | null, delay = 0) {
     if (!target || this.reduce) return;
     const rect = target.getBoundingClientRect();
@@ -126,8 +92,14 @@ export class CircuitBoard {
     }, delay * 1000);
   }
   // La trayectoria usa las posiciones previas al daño, incluso si desaparecen ambas cartas.
-  private strike(a: Piece, target: HTMLElement | null, delay: number, blocked: boolean) {
-    const from = this.unit(a)?.getBoundingClientRect(),
+  private strike(
+    a: Piece,
+    target: HTMLElement | null,
+    delay: number,
+    blocked: boolean,
+    source: HTMLElement | null,
+  ) {
+    const from = source?.getBoundingClientRect(),
       to = target?.getBoundingClientRect();
     if (!from || !to || this.reduce) return;
     const dx = to.left + to.width / 2 - from.left - from.width / 2,
@@ -264,40 +236,55 @@ export class CircuitBoard {
     this.timer = setTimeout(() => this.finish.emit(), 1800);
   }
   advance() {
+    const m = this.match();
+    if (m.phase !== 'player' || m.selected) return;
+    m.pass();
+    this.mix().cue('turn');
+    this.checkEnd();
+    this.schedule();
+  }
+  private schedule() {
+    if (this.match().phase !== 'cpu') return;
+    this.timer = setTimeout(
+      () => {
+        if (this.panel() || this.preview() || document.hidden) {
+          this.schedule();
+          return;
+        }
+        const m = this.match(),
+          order = m.nextOrder();
+        if (order) {
+          this.resolve(order);
+          this.schedule();
+        } else {
+          m.pass();
+          this.mix().cue('deal');
+          this.checkEnd();
+        }
+        this.tick.update((n) => n + 1);
+      },
+      this.reduce ? 165 : 670,
+    );
+  }
+  private resolve(order: Order) {
     const m = this.match(),
-      mix = this.mix();
-    if (m.phase === 'over') return;
-    const before = [...m.ai.field],
-      hand = [...m.me.hand],
-      resolve = m.response;
+      mix = this.mix(),
+      a = order.card,
+      defending = m.phase === 'cpu';
     const fighters = [...m.me.field, ...m.ai.field].map((c) => ({ c, node: this.unit(c) }));
-    const turn = m.turn,
-      life = m.other.life,
-      defending = m.defending;
-    if (resolve) {
-      m.attackers.forEach((a, i) => {
-        const delay = i * 0.065;
-        const b = m.blocks.get(a),
-          target = b
-            ? this.unit(b)
-            : this.root.querySelector<HTMLElement>(defending ? '.home .life' : '.foe .life');
-        this.strike(a, target, delay, !!b);
-        this.impact(target, delay + 0.24);
-        if (i < 3) mix.cue(b ? 'block' : 'hit', defending ? -0.35 : 0.35, delay + 0.24);
-        if (i === 0) mix.engine(a.racer, true, defending ? -0.35 : 0.35);
-        if (!this.reduce)
-          this.unit(a)?.animate(
-            [
-              { translate: '0 0' },
-              { translate: '0 ' + (defending ? 30 : -30) + 'px' },
-              { translate: '0 0' },
-            ],
-            { duration: 270, delay: delay * 1000 },
-          );
-      });
-    } else mix.cue('turn');
-    m.advance();
-    if (resolve) {
+    const life = m.other.life,
+      attack = m.active.field.includes(a) && order.lane === undefined;
+    const blocked = m.other.trap;
+    const target = order.target
+      ? this.unit(order.target)
+      : this.root.querySelector<HTMLElement>(defending ? '.home .life' : '.foe .life');
+    const pan = defending ? -0.35 : 0.35;
+    if (!m.execute(order)) return;
+    if (attack) {
+      this.strike(a, target, 0, blocked, fighters.find((v) => v.c === a)?.node ?? null);
+      this.impact(target, 0.24);
+      mix.cue(blocked || order.target ? 'block' : 'hit', pan, 0.24);
+      mix.engine(a.racer, true, pan);
       this.damage(life - (defending ? m.me : m.ai).life, defending);
       let lost = false;
       for (const { c, node } of fighters) {
@@ -336,30 +323,31 @@ export class CircuitBoard {
         this.root
           .querySelector(defending ? '.home .life' : '.foe .life')
           ?.animate([{ scale: '1' }, { scale: '1.22', color: '#ff6040' }, { scale: '1' }], 500);
+    } else if (a.racer) {
+      mix.cue('place', pan);
+      mix.engine(a.racer, false, pan, 0.05);
+      requestAnimationFrame(() => {
+        if (!this.destroyRef.destroyed) this.impact(this.unit(a));
+      });
+    } else {
+      mix.cue(a.action ?? 'fuel');
+      if (order.target) this.impact(target);
+      if (a.place)
+        void this.animate(
+          defending ? '.foe .scenery' : '.home .scenery',
+          { filter: 'brightness(1.7)' },
+          { filter: 'brightness(1)', duration: 0.6 },
+        );
     }
-    const rival = m.ai.field.find((c) => !before.includes(c));
-    if (rival) {
-      mix.cue('place', -0.45, 0.11);
-      mix.engine(rival.racer, false, -0.45, 0.14);
-    }
-    if (m.me.hand.some((c) => !hand.includes(c))) mix.cue('slide', 0.4, 0.22);
-    if (turn !== m.turn) mix.cue('turn', 0, 0.35);
-    this.connect();
     this.checkEnd();
   }
   use(c: Piece) {
     const m = this.match();
     this.preview.set(undefined);
     if (!m.can(c)) return;
-    m.use(c);
-    if (c.racer) {
-      this.mix().cue('place', 0.25);
-      this.mix().engine(c.racer, false, 0.25, 0.045);
-      requestAnimationFrame(() => {
-        if (!this.destroyRef.destroyed) this.impact(this.unit(c));
-      });
-    } else if (c.action) this.mix().cue(c.action);
-    this.checkEnd();
+    m.select(c);
+    if (!m.selected) this.resolve({ card: c });
+    else this.mix().cue('slide');
   }
   pick(c: Piece) {
     const m = this.match();
@@ -367,19 +355,15 @@ export class CircuitBoard {
       this.inspect(c);
       return;
     }
-    const selected = m.selected;
-    m.pick(c);
-    this.mix().cue(
-      selected ? 'place' : m.phase === 'attack' && m.attackers.includes(c) ? 'attack' : 'block',
-    );
-    this.impact(this.unit(c));
-    this.connect();
+    if (m.selected && m.selected !== c) this.resolve({ card: m.selected, target: c });
+    else {
+      m.select(c);
+      this.mix().cue('attack');
+    }
   }
-  convert(c: Piece) {
-    this.preview.set(undefined);
-    this.match().convert(c);
-    this.mix().cue('fuel');
-    void this.animate('.home .fuel', { scale: 0.88 }, { scale: 1, duration: 0.32 });
+  aim(lane?: number) {
+    const m = this.match();
+    if (m.selected && m.canAim(lane)) this.resolve({ card: m.selected, lane });
   }
   inspect(c: Piece) {
     if (this.dragged) {

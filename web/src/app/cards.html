@@ -63,12 +63,26 @@
     <div class="launch">
       <small>5 contra 5 · 20 de vida · 27 cartas</small>
       <h3>Duelo de escuderías</h3>
-      <p>Despliega coches, reserva combustible y decide cuándo atacar o bloquear. Cada victoria desbloquea una carta nueva hasta completar el álbum.</p>
+      <p>Despliega en boxes, conquista sectores y ataca la base rival. Cada victoria desbloquea una carta nueva hasta completar el álbum.</p>
       @if(syncing()){<p role="status">Sincronizando tu garaje…</p>}
       @if(failed()){<p role="alert">No se pudo sincronizar.</p><button (click)="sync()">Reintentar</button>}
       <button class="primary" [disabled]="syncing()||failed()||all.length < 12||collection().length < 7" (click)="launch()">Jugar en mesa →</button>
       <button [disabled]="syncing()||failed()||all.length < 12||collection().length < 7" (click)="start();focusGame()">Sprint · 5 tramos</button>
       @if(all.length < 12||collection().length < 7){<p>Se necesitan 12 coches en el garaje y 7 en tu colección.</p>}
+      <h3>Lugares de Almería</h3>
+      <p>Tu mazo incluye tres copias del lugar elegido. Empiezas con una en la mano.</p>
+      <div class="venues">
+        @for(v of venues;track v.id){
+          <button [disabled]="w.runs < v.runs" [attr.aria-pressed]="v===location" (click)="location=v">
+            <img [src]="'/img/tramos/'+v.id+'.webp'" [alt]="v.name"/>
+            <small>{{v.rarity}} · {{v.cost}} ⛽</small>
+            <strong>{{v.name}}</strong>
+            <span>{{v.info}}</span>
+            <b>{{w.runs < v.runs?w.runs+' / '+v.runs+(v.runs===1?' partida':' partidas'):v===location?'✓ En el mazo':'Equipar'}}</b>
+          </button>
+        }
+      </div>
+      <a href="/img/tramos/creditos.txt" target="_blank" rel="noopener">Créditos de las fotos ↗</a>
       <details>
         <summary>Elegir mi escudería · {{lineup().length}}/7</summary>
         <p>Los cinco primeros forman el equipo de mesa. Los siete participan en Sprint. Completa los huecos con cartas al azar.</p>
