@@ -94,11 +94,13 @@
      }
     }
     <details class="settings sounds">
-     <summary>Sonidos de radio <span>{{radioEffects()?'Activados':'Apagados'}}</span></summary>
+     <summary>Sonidos de radio <span>{{radioVoice()?'Voz radio':'Voz natural'}}</span></summary>
+     <label class="toggle"><input type="checkbox" [checked]="radioVoice()" (change)="setRadioVoice($any($event.target).checked)"> Voz estilo walkie</label>
+     <p>Da a las voces que recibes el sonido de una radio. Desmárcalo para escucharlas sin ese filtro.</p>
      <label class="toggle"><input type="checkbox" [checked]="radioEffects()" (change)="setRadioEffects($any($event.target).checked)"> Tonos al recibir y soltar PTT</label>
      <label>Volumen · {{radioVolume()}} %<input type="range" min="0" max="100" [disabled]="!radioEffects()" [value]="radioVolume()" (input)="setRadioEffects(radioEffects(),+$any($event.target).value)"></label>
      <button class="test" [disabled]="!radioEffects()||radioVolume()===0||mic()||busy()||monitor.active()||monitor.waiting()" (click)="previewRadio()">Probar tono de radio</button>
-     <p>Son efectos locales; no se envían a los demás. En manos libres se omiten para evitar realimentación.</p>
+     <p>Los tonos son locales; no se envían a los demás. En manos libres se omiten para evitar realimentación.</p>
     </details>
     <details class="settings audioSettings">
      <summary>Micrófono y altavoces <span>Ajustes</span></summary>

@@ -5,6 +5,7 @@ import {afterNextRender,Component,ElementRef,viewChild,signal,computed,inject,ef
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
 import {playRadioCue,Squelch,type RadioCue} from './radio-sound';
+import {RadioVoiceFilter} from './radio-voice';
 
 type Member={id:string;alias:string;num:number|null};
 type Directory={channels:{num:number;count:number}[];members:Member[]};
@@ -48,6 +49,12 @@ export class Walkies implements OnDestroy {
  readonly channelCode=computed(()=>{
   const r=this.room();return r?(r.num?'CH ':'CV ')+String(r.num??r.team).padStart(2,'0'):'CH —';
  });
+ readonly radioVoice=signal(true);
+ private voiceFilter?:RadioVoiceFilter;
+ setRadioVoice(enabled:boolean){
+  this.radioVoice.set(enabled);this.voiceFilter?.setRadio(enabled);
+  try{localStorage.setItem('ts:walkies-voice',enabled?'radio':'natural')}catch{}
+ }
  readonly radioEffects=signal(true);
  readonly radioVolume=signal(45);
  private squelch=new Squelch();
@@ -130,6 +137,7 @@ export class Walkies implements OnDestroy {
  constructor(){
   afterNextRender(()=>{
    this.networkOnline.set(navigator.onLine);
+   try{this.setRadioVoice(localStorage.getItem('ts:walkies-voice')!=='natural')}catch{}
    try{const saved=JSON.parse(localStorage.getItem('ts:walkies-fx')||'null');
     if(saved&&typeof saved.on==='boolean'&&Number.isFinite(saved.volume))this.setRadioEffects(saved.on,saved.volume)
    }catch{}
@@ -291,7 +299,9 @@ export class Walkies implements OnDestroy {
    const pcm=new Int16Array(Uint8Array.from(str,x=>x.charCodeAt(0)).buffer);
    const b=c.createBuffer(1,1440,12000),data=b.getChannelData(0);
    for(let i=0;i<pcm.length;i++)data[i]=pcm[i]/32768;
-   const source=c.createBufferSource();source.buffer=b;source.connect(voiceBus(c));
+   const source=c.createBufferSource();source.buffer=b;
+   const filter=this.voiceFilter??=new RadioVoiceFilter(c,voiceBus(c),this.radioVoice());
+   source.connect(filter.input);
    const at=l.next>c.currentTime?l.next:c.currentTime+.14;
    source.start(at);l.next=at+.12;
    this.until.set(p.token,Date.now()+(l.next-c.currentTime)*1000+200);
@@ -390,6 +400,7 @@ export class Walkies implements OnDestroy {
   void this.wake?.release();this.wake=undefined;
   this.loaded=false;
   this.callAudio?.stop();this.callAudio=undefined;this.expires=0;
+  this.voiceFilter?.dispose();this.voiceFilter=undefined;
   void this.context?.close();this.context=undefined;this.sink.set('');this.outputs.set([]);
   const db=this.pass.radioClient();
   for(const l of this.links.values())void db?.removeChannel(l.ch);
