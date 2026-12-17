@@ -6,9 +6,16 @@ export const pins = [
 ];
 const leader = {level:-1, name:'Líder de convoy', rank:'Legendaria', color:'#ffda80', description:'Marcas el ritmo, miras por el retrovisor y te aseguras de que nadie se quede atrás. El convoy llega unido gracias a ti.'};
 const veteran = {level:0, name:'Veterano del Touge', rank:'Épica', color:'#d3a6ff', description:'Diez actividades en una temporada. Estos galones reconocen tu constancia y los kilómetros compartidos con el club.'};
+const developer = {level:-2, name:'Desarrollador web', rank:'Exclusiva', color:'#ffce69', description:'Reconoce a quienes hacen posible la web de Touge Spirit.'};
+const administrator = {level:-3, name:'Administrador', rank:'Exclusiva', color:'#ffce69', description:'Reconoce a quienes cuidan y administran la comunidad de Touge Spirit.'};
 export type SeasonPin = typeof pins[number];
 
 export function seasonPin(name?: string | null, season?: string) {
+  if (season === 'Equipo Touge Spirit') {
+    if (name === 'Desarrollador web') return developer;
+    if (name === 'Administrador') return administrator;
+    return undefined;
+  }
   if (/^insignia l[ií]der$/i.test(name?.trim() ?? '')) return leader;
   if (/^insignia veterano$/i.test(name?.trim() ?? '')) return veteran;
   if (!/^temporada\s*1$/i.test(season?.trim() ?? '')) return;
