@@ -28,10 +28,20 @@
  <div class="heroContent">
   <div class="heroStatus"><span class="connection"><i class="statusDot" [class.connected]="ready()"></i>{{ready()?'CONECTADO':'CONECTANDO…'}}</span><span class="capacityText">{{peers().length}} / 10</span></div>
   <h3>{{r.name}}</h3>
-  <div class="bars" aria-hidden="true">@for(i of waveform;track $index){
-   <i [class.on]="speakers().length" [style.animation-delay.ms]="-83*$index" [style.height.px]="speakers().length?i*5:4"></i>}</div>
-  <p class="speakerLabel">{{speakingNames()?'Hablando: '+speakingNames():ready()?'Canal en escucha':'Estableciendo conexión de voz'}}</p>
+  <p class="speakerLabel">{{liveCount()?liveCount()+ (liveCount()===1?' persona hablando':' personas hablando'):ready()?'Nadie está hablando':'Estableciendo conexión de voz'}}</p>
   <div class="capacity" [attr.aria-label]="peers().length+' de 10 plazas ocupadas'">@for(i of capacity;track i){<i [class.filled]="i<peers().length"></i>}</div>
+ </div>
+</section>
+<section class="voiceRoster" aria-label="Participantes y actividad de voz">
+ <div class="rosterHeader"><h3>En directo <span>{{peers().length}} / 10</span></h3><span class="liveCount" [class.active]="liveCount()">{{liveCount()}} hablando</span></div>
+ <div class="liveGrid">
+ @for(p of orderedPeers();track p.token){
+  <div class="livePilot" [attr.data-state]="pilotState(p)" [attr.aria-label]="p.alias+': '+pilotStateLabel(p)">
+   <div class="liveAvatar"><app-avatar [alias]="p.alias" [photo]="pilotPhoto(p)" size="md"/><i class="liveIndicator" aria-hidden="true"></i></div>
+   <div class="livePilotText"><strong>{{p.token===token()?'Tú · ':''}}{{p.alias}}</strong><span>{{pilotStateLabel(p)}}</span></div>
+   @if(pilotState(p)==='speaking'){<span class="talkBars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>}
+  </div>
+ }@empty{<p>Esperando participantes…</p>}
  </div>
 </section>
 <div class="callControls">
@@ -55,12 +65,12 @@
 <div class="tools"><button (click)="handsFree()">{{auto()?'Cambiar a pulsar para hablar':'Usar voz automática'}}</button>
 @if(!auto()){<button class="ptt" [class.main]="held()" (pointerdown)="press($event)" (pointerup)="release()" (lostpointercapture)="release()" (pointercancel)="release()" (keydown.space)="$event.preventDefault();press()" (keyup.space)="release()" (blur)="release()">Mantén para hablar</button>}</div>
 }@else{<p>Micro apagado. Solo escuchas si tienes el audio activo.</p>}
-<div class="sectionHeading"><h3>En la sala</h3><span>{{peers().length}} pilotos</span></div>
+<div class="sectionHeading"><h3>Volumen individual</h3><span>{{peers().length}} pilotos</span></div>
 <div class="peerGrid">
 @for(p of orderedPeers();track p.token){
  <div class="peer" [class.speaking]="speakers().includes(p.token)">
  <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="speakers().includes(p.token)" [banner]="activity()[p.token]?.banner||''" [game]="p.token===token()?playing():activity()[p.token]?.game||''">
- <small>{{!online().includes(p.token)?'Conectando':speakers().includes(p.token)?'Hablando':(p.token===token()?deaf():p.deaf)?'Sin audio':(p.token===token()?mic():p.mic)?'Micro activo':'En escucha'}}</small></ts-voice-card>
+ <small>{{pilotStateLabel(p)}}</small></ts-voice-card>
  @if(p.token!==token()){
  <label>Volumen · {{volumes()[p.token]??100}} %<input type="range" min="0" max="150" [attr.aria-label]="'Volumen de '+p.alias" [value]="volumes()[p.token]??100" (input)="volume(p.token,+$any($event.target).value)"></label>
  <button [attr.aria-label]="'Silenciar o escuchar a '+p.alias" (click)="volume(p.token,volumes()[p.token]===0?100:0)">{{volumes()[p.token]===0?'Oír':'Silenciar'}}</button>}
@@ -77,6 +87,15 @@
    <div class="roomTop"><span class="roomNumber">0{{i+1}}</span><span class="capacityText">{{slots()[i]}} / 10</span></div>
    <h4>{{name}}</h4><p>{{rooms[i].desc}}</p>
    <div class="capacity" [attr.aria-label]="slots()[i]+' de 10 plazas ocupadas'">@for(j of capacity;track j){<i [class.filled]="j<slots()[i]"></i>}</div>
+   <div class="lobbyRoster">
+   @if(presenceRoster();as roster){
+    @if(roster[i]?.length){<ul class="rosterList" [attr.aria-label]="'Dentro de '+name">
+     @for(person of roster[i];track $index){
+      <li><app-avatar [alias]="person.alias||'?'" [photo]="person.avatar" size="sm"/><span>{{person.alias||'Perfil privado'}}</span><i class="lobbyDot" aria-label="Dentro de la sala"></i></li>
+     }
+    </ul>}@else{<p class="roomEmpty">No hay nadie en la sala</p>}
+   }@else{<p class="roomEmpty">{{slots()[i]?'Cargando participantes…':'Sala vacía'}}</p>}
+   </div>
    <div class="roomActions"><button class="main" [disabled]="slots()[i]>=10" (click)="join({name:name,team:''+(i+1)})">{{slots()[i]>=10?'Sala completa':'Entrar'}} <span aria-hidden="true">→</span></button><button class="quiet inviteBtn" [attr.aria-label]="'Invitar a '+name" (click)="invite(i+1)">Invitar <i appIcon="external"></i></button></div>
   </div>
  </article>}
