@@ -130,7 +130,7 @@ it('incluye una sola vez cada coche aprobado aunque llegue después del álbum',
   expect(game.hand[0].id).toBe(base.id);
   expect(game.opponents.some((c) => c.id === base.id)).toBe(false);
 });
-import { synth } from './engine-audio';
+import { sampleFor, sampleLabel } from './engine-audio';
 import { deck } from './cards';
 it('aplica XP solo a los cinco coches usados tras un duelo completo', () => {
   const data = new Map<string, string>();
@@ -173,17 +173,18 @@ it('Stage 2 depende del motor y sustituye automáticamente a Stage 1', () => {
     expect(Math.max(c.acc, c.grip, c.speed)).toBeLessThanOrEqual(100);
   }
 });
-it('genera dos clips acotados, sin silencio ni saturación, para distintas mecánicas', () => {
-  const game = createGame();
-  for (const model of ['Hyundai i20 N', 'Mazda RX7 FD3S', 'Nissan 350Z', 'BMW 116d']) {
-    const card = game.all.find((c) => c.name === model)!;
-    for (const clip of ['motor', 'pops'] as const) {
-      const data = synth(card, clip, 24000);
-      expect(data.every((x) => Number.isFinite(x) && Math.abs(x) < 0.43)).toBe(true);
-      expect(data.some((x) => Math.abs(x) > 0.2)).toBe(true);
-      expect(Math.abs(data[data.length - 1])).toBeLessThan(0.001);
-    }
+it('usa solo grabaciones e identifica las prestadas sin alterar la ficha', () => {
+  const list = createGame().all;
+  for (const c of list) {
+    const sample = sampleFor(c);
+    expect(sample.id).toBeGreaterThan(0);
+    expect(sampleLabel(c)).toContain(sample.name);
+    if (c.recording) expect(sample.name).toBe(c.recording.name);
   }
+  const i20 = list.find((c) => c.name === 'Hyundai i20 N')!;
+  expect(sampleFor(i20)).toEqual({ id: 9, name: 'Hyundai i30 N', borrowed: true });
+  expect(i20.recording).toBeUndefined();
+  expect(sampleFor(list.find((c) => c.name === 'BMW 116d')!).name).toBe('M57');
 });
 it('conserva el mismo final para reintentar un fallo de red sin duplicar experiencia', async () => {
   const saved = new Map<string, string>();

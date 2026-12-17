@@ -9,6 +9,12 @@ export const clips: Record<string, number> = {
   'Mazda 2': 8,
   'Hyundai i30 N': 9,
   'Ford Focus ST': 10,
+  'Renault Mégane RS': 11,
+  'Volkswagen Polo': 12,
   'Audi A3': 13,
   'Citroën Saxo': 14,
+  'Nissan Juke': 15,
+  'Mazda 3 with modified exhaust': 16,
+  'BMW E46': 17,
+  'Volkswagen Golf Mk7 with Armytrix exhaust': 18,
 };

@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import type { Piece, Racer } from './circuit';
-import { synth } from './engine-audio';
-import { clips } from './race-clips';
+import { sampleFor, sampleLabel } from './engine-audio';
 
 type Cue =
   | 'slide'
@@ -120,6 +119,10 @@ export class TableAudio {
   }
   change(key: 'volume' | 'motors', level: number) {
     this[key].set(level);
+    if (!level) {
+      this.revision++;
+      this.activeMotor?.stop();
+    }
     if (this.master && this.ctx)
       this.master.gain.setTargetAtTime(this.volume() / 100, this.ctx.currentTime, 0.01);
     try {
@@ -154,26 +157,32 @@ export class TableAudio {
       this.error.set(true);
     }
   }
+  private readonly pending = new Map<number, Promise<AudioBuffer | undefined>>();
+  private revision = 0;
+  private activeMotor?: AudioBufferSourceNode;
   preload(cards: Piece[]) {
+    for (const card of cards) if (card.racer) void this.load(sampleFor(card.racer).id);
+  }
+  private load(id: number) {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const ids = new Set(cards.map((c) => this.clip(c.racer)).filter(Boolean));
-    for (const id of ids)
-      void fetch('/sfx/' + id + '.mp3', { signal: this.requests.signal })
-        .then((r) => r.arrayBuffer())
-        .then((raw) => ctx.decodeAudioData(raw))
-        .then((b) => {
-          if (!this.requests.signal.aborted) this.cache.set('real' + id, b);
-        })
-        .catch(() => {});
+    if (!ctx || this.requests.signal.aborted) return;
+    const cached = this.pending.get(id);
+    if (cached) return cached;
+    const request = fetch('/sfx/' + id + '.mp3', { signal: this.requests.signal })
+      .then((r) => {
+        if (!r.ok) throw Error('Audio no disponible');
+        return r.arrayBuffer();
+      })
+      .then((raw) => ctx.decodeAudioData(raw))
+      .catch(() => {
+        this.pending.delete(id);
+        return undefined;
+      });
+    this.pending.set(id, request);
+    return request;
   }
-  private clip(r?: Racer) {
-    return clips[r?.recording?.name ?? ''];
-  }
-  source(r?: Racer) {
-    return this.cache.has('real' + this.clip(r))
-      ? 'Grabación de referencia · ' + r?.recording?.name
-      : 'Motor simulado';
+  source(r: Racer) {
+    return sampleLabel(r);
   }
   private buffer(key: string, make: () => Float32Array) {
     let b = this.cache.get(key);
@@ -212,6 +221,7 @@ export class TableAudio {
       p.disconnect();
     };
     s.start(t, offset, length);
+    return s;
   }
   cue(key: Cue, pan = 0, delay = 0) {
     if (!this.ctx || !this.master || !this.volume()) return;
@@ -228,20 +238,17 @@ export class TableAudio {
       rate,
     );
   }
-  engine(r?: Racer, attack = false, pan = 0, delay = 0) {
-    if (!this.ctx || !this.master || !this.volume() || !this.motors() || !r?.engine || !r.installed)
+  async engine(r?: Racer, attack = false, pan = 0, delay = 0) {
+    if (!this.ctx || !this.master || !this.volume() || !this.motors() || !r) return;
+    const version = ++this.revision;
+    const clip = await this.load(sampleFor(r).id);
+    if (!this.ctx || version !== this.revision || !this.volume() || !this.motors()) return;
+    if (!clip) {
+      this.error.set(true);
       return;
-    const clip = this.cache.get('real' + this.clip(r));
-    const b =
-      clip ??
-      this.buffer(r.id + attack, () =>
-        synth(
-          { engine: r.engine!, cv: r.cv ?? 100, installed: r.installed! },
-          attack ? 'pops' : 'motor',
-          24000,
-        ),
-      );
-    this.play(b, pan, delay, this.motors() / 100, 1, clip && attack ? 1.25 : 0, 1.22);
+    }
+    this.activeMotor?.stop();
+    this.activeMotor = this.play(clip, pan, delay, this.motors() / 100, 1, attack ? 1.25 : 0, 1.24);
   }
   visibility(hidden: boolean) {
     if (this.ctx) {
@@ -250,6 +257,8 @@ export class TableAudio {
     }
   }
   close() {
+    this.revision++;
+    this.pending.clear();
     this.requests.abort();
     this.cache.clear();
     void this.ctx?.close();

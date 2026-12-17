@@ -1,12 +1,7 @@
-import { TableAudio } from "./table-audio";
+import { TableAudio } from './table-audio';
 import { Circuit, plans, piece } from './circuit';
 import { CircuitBoard } from './circuit-board';
-import {
-  Component,
-  inject,
-  signal,
-  ChangeDetectionStrategy,
-} from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { GarageService } from './services/garage.service';
 import { Car, photoUrl } from './models';
 
@@ -18,12 +13,9 @@ import { recording, videos } from './recordings';
 import { edition } from './edition';
 
 import { kits, progression, stats, engineProfile } from './tuning';
-import { EngineAudio, Clip } from './engine-audio';
+import { sampleFor, sampleLabel, type Clip } from './engine-audio';
 
-export function deck(
-  cars: Car[],
-  experience: ReadonlyMap<string, number> = new Map(),
-) {
+export function deck(cars: Car[], experience: ReadonlyMap<string, number> = new Map()) {
   return cars
     .filter((c) => c.type === 'coche')
     .map((c) => {
@@ -56,9 +48,7 @@ export function deck(
         name: c.brand + ' ' + c.model,
         cv: c.cv ?? 0,
         year: c.year ?? 0,
-        image: c.photos.length
-          ? photoUrl(c.photos[0], 640)
-          : 'img/logo-mark-240.webp',
+        image: c.photos.length ? photoUrl(c.photos[0], 640) : 'img/logo-mark-240.webp',
         kit,
         acc: base.acc + kit.acc,
         speed: base.speed + kit.speed,
@@ -115,11 +105,7 @@ export class Cards {
   }
   toggle(c: Card) {
     this.lineup.update((ids) =>
-      ids.includes(c.id)
-        ? ids.filter((id) => id !== c.id)
-        : ids.length < 7
-          ? [...ids, c.id]
-          : ids,
+      ids.includes(c.id) ? ids.filter((id) => id !== c.id) : ids.length < 7 ? [...ids, c.id] : ids,
     );
     try {
       localStorage.setItem(this.key + '.lineup', JSON.stringify(this.lineup()));
@@ -140,9 +126,7 @@ export class Cards {
           p_equip: w.gear[item.kind] !== item.id,
         });
         if (!r.ok || !r.wallet) {
-          this.notice.set(
-            'No se pudo aplicar. Actualiza el saldo antes de reintentar.',
-          );
+          this.notice.set('No se pudo aplicar. Actualiza el saldo antes de reintentar.');
           return;
         }
         this.wallet.set(r.wallet);
@@ -151,8 +135,7 @@ export class Cards {
       }
     } else this.saveWallet(wear(w, item));
     this.notice.set(
-      item.name +
-        (this.wallet().gear[item.kind] === item.id ? ' equipado' : ' retirado'),
+      item.name + (this.wallet().gear[item.kind] === item.id ? ' equipado' : ' retirado'),
     );
   }
   private saveWallet(w: Wallet) {
@@ -187,12 +170,7 @@ export class Cards {
     },
   ];
   choose(i: number) {
-    if (
-      this.result ||
-      this.spent.includes(i) ||
-      this.tactics[i].cost > this.energy
-    )
-      return;
+    if (this.result || this.spent.includes(i) || this.tactics[i].cost > this.energy) return;
     this.action = i;
   }
   get activeRule() {
@@ -200,19 +178,14 @@ export class Cards {
   }
   bonus(c: Card) {
     const combo =
-      this.previous && this.previous.origin === c.origin && c.origin !== 'OTROS'
-        ? 4
-        : 0;
-    return (
-      combo + (this.action === 1 ? 6 : this.action === 2 ? 3 * this.die : 0)
-    );
+      this.previous && this.previous.origin === c.origin && c.origin !== 'OTROS' ? 4 : 0;
+    return combo + (this.action === 1 ? 6 : this.action === 2 ? 3 * this.die : 0);
   }
   private readonly sanitizer = inject(DomSanitizer, { optional: true });
   readonly videoId = signal('');
   readonly frame = computed(() => {
     const id = this.videoId();
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(id) || id !== this.current()?.video)
-      return null;
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(id) || id !== this.current()?.video) return null;
     return this.sanitizer?.bypassSecurityTrustResourceUrl(
       'https://www.youtube-nocookie.com/embed/' + id + '?rel=0',
     );
@@ -222,7 +195,7 @@ export class Cards {
   readonly kits = kits;
   private player?: HTMLAudioElement;
   readonly sourceNote = signal('');
-  private readonly audio = new EngineAudio();
+  readonly sampleLabel = sampleLabel;
   readonly playing = signal('');
   readonly soundError = signal(false);
   stop() {
@@ -234,7 +207,7 @@ export class Cards {
     }
     this.sourceNote.set('');
     this.videoId.set('');
-    this.audio.stop();
+
     this.playing.set('');
   }
   async listen(c: Card, clip: Clip) {
@@ -248,11 +221,13 @@ export class Cards {
     this.soundError.set(false);
     try {
       const r = c.recording;
-      if (r) {
+      const sample = sampleFor(c);
+      const play = async (local: boolean) => {
         const player = (this.player = new Audio());
         player.volume = 0.55;
-        const start = r.at[clip === 'motor' ? 0 : 1];
-        const end = start + 4;
+        const second = clip === 'pops';
+        const start = local || !r ? (second ? 1.25 : 0) : r.at[second ? 1 : 0];
+        const end = start + (local ? 1.25 : 4);
         const stop = () => {
           if (player === this.player) this.stop();
         };
@@ -261,27 +236,38 @@ export class Cards {
         };
         player.onended = stop;
         player.onpause = () => {
-          if (player.currentTime >= end - 0.25) stop();
+          if (player.currentTime >= end - 0.05) stop();
         };
+        const url =
+          local || !r
+            ? '/sfx/' + sample.id + '.mp3'
+            : player.canPlayType('audio/ogg; codecs="opus"')
+              ? r.path
+              : r.path.replace('/commons/', '/commons/transcoded/') +
+                '/' +
+                r.path.split('/').pop() +
+                '.mp3';
+        player.src = url + '#t=' + start + ',' + end;
+        this.sourceNote.set(
+          local || !r ? sampleLabel(c) : r.name + ' · ' + r.author + ' · Wikimedia Commons',
+        );
+        await player.play();
         player.onerror = () => {
           if (this.player === player) {
             stop();
             this.soundError.set(true);
           }
         };
-        const url = player.canPlayType('audio/ogg; codecs="opus"')
-          ? r.path
-          : r.path.replace('/commons/', '/commons/transcoded/') +
-            '/' +
-            r.path.split('/').pop() +
-            '.mp3';
-        player.src = url + '#t=' + start + ',' + end;
-        this.sourceNote.set(r.name + ' · ' + r.author + ' · Wikimedia Commons');
-        await player.play();
-        return;
+      };
+      if (r) {
+        try {
+          await play(false);
+          return;
+        } catch {
+          if (this.playing() !== token) return;
+        }
       }
-      this.sourceNote.set('Simulación · ' + c.engine.label);
-      await this.audio.play(c, clip, () => this.stop());
+      await play(true);
     } catch {
       if (this.playing() === token) {
         this.stop();
@@ -298,15 +284,13 @@ export class Cards {
     this.selected.set(id);
   }
   ngOnDestroy() {
-    this.mixer?.close();this.mixer=undefined;
-    this.audio.close();
+    this.stop();
+    this.mixer?.close();
+    this.mixer = undefined;
   }
-  private readonly owner = this.pass.radioClient?.()
-    ? this.pass.userId()
-    : null;
+  private readonly owner = this.pass.radioClient?.() ? this.pass.userId() : null;
   readonly cloud = !!this.owner;
-  private readonly key =
-    'touge.cards.v1' + (this.pass.userId() ? '.' + this.pass.userId() : '');
+  private readonly key = 'touge.cards.v1' + (this.pass.userId() ? '.' + this.pass.userId() : '');
   private readonly experience = signal(new Map<string, number>());
   readonly syncing = signal(false);
   readonly failed = signal(false);
@@ -341,9 +325,7 @@ export class Cards {
   }
   selected = signal('');
   readonly current = computed(
-    () =>
-      this.collection().find((c) => c.id === this.selected()) ??
-      this.collection()[0],
+    () => this.collection().find((c) => c.id === this.selected()) ?? this.collection()[0],
   );
   readonly mode = signal<'home' | 'game' | 'album' | 'end'>('home');
   hand: Card[] = [];
@@ -358,29 +340,21 @@ export class Cards {
   constructor() {
     let ids: string[] = [];
     try {
-      const picks = JSON.parse(
-        localStorage.getItem(this.key + '.lineup') || '[]',
-      );
+      const picks = JSON.parse(localStorage.getItem(this.key + '.lineup') || '[]');
       if (Array.isArray(picks))
         this.lineup.set(
-          [
-            ...new Set<string>(picks.filter((id) => typeof id === 'string')),
-          ].slice(0, 7),
+          [...new Set<string>(picks.filter((id) => typeof id === 'string'))].slice(0, 7),
         );
       if (!this.owner) {
-        const w = JSON.parse(
-          localStorage.getItem(this.key + '.season1') || 'null',
-        );
-        if (w && Array.isArray(w.owned) && w.gear && Number.isInteger(w.coins))
-          this.wallet.set(w);
+        const w = JSON.parse(localStorage.getItem(this.key + '.season1') || 'null');
+        if (w && Array.isArray(w.owned) && w.gear && Number.isInteger(w.coins)) this.wallet.set(w);
       }
     } catch {
       this.local = false;
     }
     try {
       const data: unknown = JSON.parse(localStorage.getItem(this.key) || '[]');
-      if (Array.isArray(data))
-        ids = [...new Set(data.filter((x) => typeof x === 'string'))];
+      if (Array.isArray(data)) ids = [...new Set(data.filter((x) => typeof x === 'string'))];
       const saved = JSON.parse(localStorage.getItem(this.key + '.xp') || '{}');
       this.experience.set(
         new Map(
@@ -395,15 +369,15 @@ export class Cards {
       );
       if (this.owner)
         this.pending =
-          JSON.parse(localStorage.getItem(this.key + '.pending') || 'null') ??
-          undefined;
+          JSON.parse(localStorage.getItem(this.key + '.pending') || 'null') ?? undefined;
     } catch {
       this.local = false;
     }
     const available = this.all.filter((c) => ids.includes(c.id)).length;
-    const add = shuffle(
-      this.all.filter((c) => !ids.includes(c.id) && !this.isMine(c)),
-    ).slice(0, Math.max(0, 7 - available));
+    const add = shuffle(this.all.filter((c) => !ids.includes(c.id) && !this.isMine(c))).slice(
+      0,
+      Math.max(0, 7 - available),
+    );
     this.save([...ids, ...add.map((c) => c.id)]);
     if (this.owner) void this.sync();
   }
@@ -452,19 +426,12 @@ export class Cards {
             .filter((step) => step.at > before && step.at <= c.xp)
             .flatMap((step) => step.items.map((i) => kits[i].name));
           return (
-            c.name +
-            ' · ' +
-            c.xp +
-            '/15 XP' +
-            (unlocked.length ? ' · ' + unlocked.join(' + ') : '')
+            c.name + ' · ' + c.xp + '/15 XP' + (unlocked.length ? ' · ' + unlocked.join(' + ') : '')
           );
         }),
     );
     try {
-      localStorage.setItem(
-        this.key + '.xp',
-        JSON.stringify(Object.fromEntries(values)),
-      );
+      localStorage.setItem(this.key + '.xp', JSON.stringify(Object.fromEntries(values)));
     } catch {
       this.local = false;
     }
@@ -497,7 +464,14 @@ export class Cards {
       return;
     this.start();
     this.board = new Circuit(this.hand.slice(0, 5), this.opponents, this.plan);
-    this.mixer=new TableAudio();this.mixer.unlock();this.mixer.preload([...this.board.me.pool,...this.board.me.hand,...this.board.ai.pool,...this.board.ai.hand]);
+    this.mixer = new TableAudio();
+    this.mixer.unlock();
+    this.mixer.preload([
+      ...this.board.me.pool,
+      ...this.board.me.hand,
+      ...this.board.ai.pool,
+      ...this.board.ai.hand,
+    ]);
     this.focusGame();
   }
   focusGame() {
@@ -507,7 +481,8 @@ export class Cards {
       );
   }
   quit() {
-    this.mixer?.close();this.mixer=undefined;
+    this.mixer?.close();
+    this.mixer = undefined;
     this.board = undefined;
     this.mode.set('home');
     this.focusGame();
@@ -516,7 +491,8 @@ export class Cards {
     const b = this.board;
     if (!b || b.phase !== 'over' || this.mode() !== 'game') return;
     this.played = this.hand.slice(0, 5).map((c) => c.id);
-    this.mixer?.close();this.mixer=undefined;
+    this.mixer?.close();
+    this.mixer = undefined;
     this.wins = b.me.life;
     this.losses = b.ai.life;
     this.recap = 'Vida final · Vuelta ' + b.turn;
@@ -542,17 +518,15 @@ export class Cards {
     const lineup = this.lineup()
       .map((id) => this.collection().find((c) => c.id === id))
       .filter((c): c is Card => !!c);
-    const fixed =
-      lineup.length === 7 || lineup.includes(first)
-        ? lineup
-        : [...lineup, first];
-    this.hand = [
-      ...fixed,
-      ...shuffle(this.collection().filter((c) => !fixed.includes(c))),
-    ].slice(0, 7);
-    this.opponents = shuffle(
-      this.all.filter((c) => !this.hand.some((h) => h.id === c.id)),
-    ).slice(0, 5);
+    const fixed = lineup.length === 7 || lineup.includes(first) ? lineup : [...lineup, first];
+    this.hand = [...fixed, ...shuffle(this.collection().filter((c) => !fixed.includes(c)))].slice(
+      0,
+      7,
+    );
+    this.opponents = shuffle(this.all.filter((c) => !this.hand.some((h) => h.id === c.id))).slice(
+      0,
+      5,
+    );
     this.pickRule();
     this.mode.set('game');
   }
@@ -574,9 +548,7 @@ export class Cards {
     const diff = score - rival;
     this.energy = Math.min(
       5,
-      this.energy -
-        this.tactics[this.action].cost +
-        (this.action === 0 ? 1 : 0),
+      this.energy - this.tactics[this.action].cost + (this.action === 0 ? 1 : 0),
     );
     if (this.action) this.spent.push(this.action);
     this.previous = c;
@@ -615,10 +587,7 @@ export class Cards {
         prize: this.prize?.id ?? null,
       };
       try {
-        localStorage.setItem(
-          this.key + '.pending',
-          JSON.stringify(this.pending),
-        );
+        localStorage.setItem(this.key + '.pending', JSON.stringify(this.pending));
       } catch {
         this.local = false;
       }
@@ -626,13 +595,8 @@ export class Cards {
     } else {
       this.saveWallet(finish(this.wallet()));
       const values = new Map(this.experience());
-      for (const id of this.played)
-        values.set(id, Math.min(15, (values.get(id) ?? 0) + 1));
-      this.apply(
-        this.prize ? [this.prize.id, ...this.ids()] : this.ids(),
-        values,
-        this.played,
-      );
+      for (const id of this.played) values.set(id, Math.min(15, (values.get(id) ?? 0) + 1));
+      this.apply(this.prize ? [this.prize.id, ...this.ids()] : this.ids(), values, this.played);
     }
     this.mode.set('end');
   }
