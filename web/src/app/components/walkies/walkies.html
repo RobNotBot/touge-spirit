@@ -1,96 +1,123 @@
 <dialog #panel aria-label="Walkies de convoy" (close)="leave()">
  <div class="shell">
- <header><div><small>TOUGE SPIRIT　/　峠</small><h2>WALKIES</h2></div>
- <button type="button" aria-label="Cerrar Walkies" (click)="panel.close()">✕</button></header>
- <section class="display" [class.live]="speakers().length">
- <div class="status"><span>◉　{{room()?.num?'RADIO TS':room()?'CONVOY '+room()?.team:'RADIO TS'}}</span>
- <span>{{room()?(ready()?'EN LÍNEA':'CONECTANDO…'):'EN ESPERA'}}</span></div>
- <div class="scope" [class.running]="speakers().length||testing()" aria-hidden="true">
- @for(n of [3,6,9,5,7,3,9,12,16,8,7,13,16,22,12,16,10,5,9,13,7,5,3,8,4,3,5];track $index){
- <i [style.height.px]="n*2.7" [style.animation-delay.ms]="-87*$index"></i>}
- </div>
- <div aria-live="polite">
- @for(p of peers();track p.token){
- @if(speakers().includes(p.token)){<h3>{{p.token===token()?'Tú':p.alias}} · {{p.role}}</h3>}}
- @if(!speakers().length){<h3>{{testing()?'Prueba de sonido':room()?.name||'Selecciona un canal'}}</h3>}
- </div>
- </section>
- @if(error()){<p role="alert">{{error()}}</p>}
- @if(notice()){<p role="status">{{notice()}}</p>}
- @if(room()){
- @if(callAudio;as player){@if(player.paused()){<button (click)="player.resume(true)">Reanudar audio</button>}}
- @if(mic()&&auto()){<small>El micro sigue activo al cambiar de app o apagar la pantalla. Siléncialo para dejar de transmitir.</small>}
- <div class="controls">
- @if(!mic()){
- <button class="primary" [disabled]="!ready()||busy()" (click)="enable()">{{busy()?'Esperando permiso…':'Activar micrófono'}}</button>
- <p>{{ready()?'Solo escucha. Tu micrófono está apagado.':'Estableciendo canal privado…'}}</p>
- }@else{
- <div class="level"><div [style.width.%]="meter()"></div></div>
- @if(!auto()){
- <button class="talk" [class.tx]="held()" (pointerdown)="press($event)" (pointerup)="release()" (pointercancel)="release()" (lostpointercapture)="release()" (blur)="release()" (contextmenu)="$event.preventDefault()" (keydown.space)="$event.preventDefault();press()" (keyup.space)="release()" (keydown.enter)="press()" (keyup.enter)="release()">{{held()?'Transmitiendo':'Mantén para hablar'}}</button>
- }@else{<p class="warn">Micrófono abierto · Transmisión por voz</p>}
- <div class="pair"><button [attr.aria-pressed]="auto()" (click)="handsFree()">Manos libres {{auto()?'✓':''}}</button><button (click)="stopMic()">Apagar micro</button></div>
- <p>En manos libres, la música y el ruido del coche también pueden activar la transmisión.</p>
- }
- </div>
- <div class="status"><strong>En el canal</strong><span>{{online().length}} conectados</span></div>
- @for(p of peers();track p.token){
- <div class="person pilot" [class.active]="speakers().includes(p.token)">
-
- <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="speakers().includes(p.token)" [banner]="activity()[p.token]?.banner||''" ><small> · {{p.role}} {{speakers().includes(p.token)?' · Hablando':online().includes(p.token)?' · En línea':' · Conectando'}}</small></ts-voice-card>
- @if(me()?.role==='Líder'&&p.role!=='Líder'){
- <button (click)="sync('tail',p.role==='Cierre'?undefined:p.token)">{{p.role==='Cierre'?'Quitar cierre':'Hacer cierre'}}</button>}
- </div>}
- <button class="exit" (click)="leave()">Salir del canal</button>
- }@else{
- @if(!pass.userId()){<p>Inicia sesión para ver tus canales.</p>}
- @else if(loading()){<p>Buscando canales…</p>}
- @else{
- <div class="pair"><small>CANALES FIJOS</small><button [disabled]="saving()" (click)="directory()">{{saving()?'Sincronizando…':'Actualizar'}}</button></div>
- <div class="bank">
- @for(c of channels();track c.num){
- <button [class.tuned]="c.count>0" (click)="fixed(c.num)" [attr.aria-label]="'Entrar al canal '+c.num+' en modo escucha'">
- <small>CANAL</small><b>0{{c.num}}</b><span>{{c.count?c.count+' en línea':'Libre'}}</span>
- </button>}
- </div>
- @if(channels().length){<p>Entras en modo escucha. Activa el micro cuando quieras hablar.</p>}
- @else if(!saving()&&!error()){<p>Sin canal fijo asignado.</p>}
- @if(pass.isAdmin()){
- <details><summary>Asignar canales · {{members().length}} miembros</summary>
- <p>Los administradores pueden entrar en los siete. Cada miembro tiene un canal fijo, independiente de las rutas.</p>
- <input type="search" placeholder="Buscar por alias" aria-label="Buscar por alias" [value]="filter()" (input)="filter.set($any($event.target).value)">
- <div class="crew">
- @for(m of matches();track m.id){
- <label class="person"><strong>{{m.alias}}</strong>
- <select [value]="m.num||''" [disabled]="saving()" (change)="directory(m,$any($event.target).value); $any($event.target).value=m.num||''">
- <option value="" [selected]="!m.num">Sin canal</option>
- @for(n of [1,2,3,4,5,6,7];track n){<option [value]="n" [selected]="m.num===n">Canal 0{{n}}</option>}
- </select></label>
- }@empty{<p>Sin resultados</p>}
- </div></details>}
- @if(rooms().length){<small>CONVOYS DE RUTA</small>}
- @for(r of rooms();track r.id){
- <button class="route" (click)="join(r)"><small>CONVOY {{r.team}}　·　{{r.day}}</small><strong>{{r.name}}　→</strong>Entrar en modo escucha</button>
- }
- }}
- <aside>
- <small>PRUEBA DE AUDIO</small><div class="monitor">
-<label>Micrófono<select [value]="input()" (change)="changeInput($any($event.target).value)" [disabled]="busy()"><option value="">Micro del sistema</option>@for(d of inputs();track d.deviceId){<option [value]="d.deviceId">{{d.label||'Micrófono '+($index+1)}}</option>}</select></label>
-<p>Usa auriculares. Esta prueba apaga la transmisión y solo te oyes tú durante 30 segundos.</p>
-<button type="button" class="test" [disabled]="busy()||testing()" (click)="listen()">{{monitor.active()?'Detener prueba':monitor.waiting()?'Cancelar prueba':'Escuchar mi voz'}}</button>
-@if(monitor.active()){
-<meter style="display:block;width:100%;height:18px" min="0" max="100" [value]="monitor.level()" aria-label="Nivel de entrada"></meter>
-<label>Retorno · {{monitor.gain()}} % <input type="range" min="0" max="100" [value]="monitor.gain()" (input)="monitor.adjust(+$any($event.target).value)"></label>
-}</div>
- <p>Con el coche parado, conecta el teléfono por Bluetooth o cable y selecciona esa fuente en el equipo. Debes oír dos tonos.</p>
- @if(outputs().length){
- <select aria-label="Salida de audio" [value]="sink()" (change)="output($any($event.target).value)">
- <option value="">Salida del teléfono por defecto</option>
- @for(o of outputs();track o.deviceId){<option [value]="o.deviceId">{{o.label||'Salida '+($index+1)}}</option>}
- </select>}
- <button class="test" (click)="test()" [disabled]="testing()">♫　{{testing()?'Reproduciendo…':'Probar sonido'}}</button>
- <p>El móvil decide si baja o pausa Spotify. Prueba también con el micro activo. Mantén esta pantalla abierta. Cambiar de aplicación o bloquear el móvil desconecta la radio.</p>
- </aside>
- <p>Configúralo antes de salir. Deja los controles al copiloto. La voz depende de la cobertura y puede llegar con retraso.</p>
+  <header class="masthead">
+   <div class="brand"><div class="brandIcon" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div><small>TOUGE SPIRIT / RADIO DE CONVOY</small><h2>WALKIES<span>.</span></h2></div></div>
+   <button type="button" class="quiet close" aria-label="Cerrar Walkies" (click)="panel.close()">Cerrar <span aria-hidden="true">×</span></button>
+  </header>
+  @if(error()){<p role="alert">{{error()}}</p>}
+  @if(notice()){<p role="status">{{notice()}}</p>}
+  <div class="station">
+   <div class="radioColumn">
+    <div class="radioAssembly" [attr.data-mode]="radioMode()">
+     <div class="radioTop" aria-hidden="true"><div class="antenna"><i></i></div><div class="knob tuning"></div><div class="knob power"></div></div>
+     <section class="radioBody" aria-label="Radio Walkies">
+      <div class="radioRibs" aria-hidden="true"></div>
+      <div class="radioPlate"><strong>TOUGE<span>SPIRIT</span></strong><div class="lamp" [attr.aria-label]="radioLabel()"><i aria-hidden="true"></i><b>{{radioMode()==='tx'?'TX':radioMode()==='rx'?'RX':radioMode()==='standby'?'ON':'STBY'}}</b></div></div>
+      <div class="screenBezel">
+       <div class="display">
+        <div class="lcdTop"><span>{{room()?.num?'CANAL FIJO':room()?'CONVOY':'RADIO TS'}}</span><span class="lcdSignal" aria-hidden="true">@for(n of [1,2,3,4];track n){<i [class.on]="ready()||radioMode()==='test'" [style.height.px]="4+n*3"></i>}</span></div>
+        <div class="lcdChannel"><b>{{channelCode()}}</b><span>{{room()?(networkOnline()?online().length:0)+' / '+peers().length:'—'}}</span></div>
+        <div class="lcdState" role="status"><i aria-hidden="true"></i>{{radioLabel()}}</div>
+        <div class="scope" [class.running]="radioMode()==='tx'||radioMode()==='rx'||testing()" aria-hidden="true">
+         @for(n of [3,6,9,5,7,3,9,12,16,8,7,13,16,22,12,16,10,5,9,13,7,5,3,8,4,3,5];track $index){<i [style.height.px]="n*1.35" [style.animation-delay.ms]="-87*$index"></i>}
+        </div>
+        <div class="lcdSpeaker" aria-live="polite">
+         @if(radioMode()==='tx'){<strong>TÚ · {{me()?.role||'PILOTO'}}</strong>}
+         @else if(remoteSpeakers().length){<strong>{{remoteSpeakers()[0].alias}} @if(remoteSpeakers().length>1){ +{{remoteSpeakers().length-1}}}</strong><small>{{remoteSpeakers()[0].role}} · hablando</small>}
+         @else{<strong>{{testing()?'Prueba de sonido':room()?.name||'Selecciona un canal'}}</strong>}
+        </div>
+       </div>
+      </div>
+      <div class="speakerGrille" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="pttLabel"><span>PUSH TO TALK</span><span>{{mic()?'MIC ON':'MIC OFF'}}</span></div>
+      @if(!room()){
+       <button class="ptt" disabled><span class="pttIcon" aria-hidden="true"></span><strong>PTT</strong><small>Selecciona un canal</small></button>
+      }@else if(!mic()){
+       <button class="ptt" [disabled]="!ready()||busy()||testing()" (click)="enable()" aria-label="Activar micrófono del walkie"><span class="pttIcon" aria-hidden="true"></span><strong>{{busy()?'PERMISO…':'ACTIVAR MICRO'}}</strong><small>{{ready()?'Toca una vez para preparar la radio':'Esperando conexión'}}</small></button>
+      }@else if(!auto()){
+       <button class="ptt talk" [class.tx]="held()" [disabled]="!ready()" [attr.aria-pressed]="held()" aria-label="Mantén pulsado para hablar" (pointerdown)="press($event)" (pointerup)="release()" (pointercancel)="release(false)" (lostpointercapture)="release(false)" (blur)="release(false)" (contextmenu)="$event.preventDefault()" (keydown.space)="$event.preventDefault();press()" (keyup.space)="$event.preventDefault();release()" (keydown.enter)="$event.preventDefault();press()" (keyup.enter)="$event.preventDefault();release()"><span class="pttIcon" aria-hidden="true"></span><strong>{{held()?'TRANSMITIENDO':'PTT'}}</strong><small>{{held()?'Suelta para volver a escuchar':'Mantén pulsado para hablar'}}</small></button>
+      }@else{
+       <button class="ptt" (click)="handsFree()" aria-label="Desactivar manos libres"><span class="pttIcon" aria-hidden="true"></span><strong>MANOS LIBRES</strong><small>Toca para volver a PTT</small></button>
+      }
+      @if(mic()){<div class="level" role="meter" aria-label="Nivel del micrófono" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="meter()"><div [style.width.%]="meter()"></div></div>}
+      <div class="radioBottom"><span>TS / 峠</span><span>{{radioMode()==='tx'?'TX':radioMode()==='rx'?'RX':'PTT'}}</span></div>
+     </section>
+    </div>
+    @if(room()){
+     <div class="radioActions">
+      @if(mic()){<button type="button" class="quiet" (click)="stopMic()">Apagar micro</button>}
+      <button type="button" class="exit" (click)="leave()">Salir del canal</button>
+     </div>
+     @if(callAudio;as player){@if(player.paused()){<button class="test" (click)="player.resume(true)">Reanudar audio</button>}}
+     @if(auto()){<p class="warn">Micro abierto por voz. La música y el ruido también pueden activar la transmisión.</p>}
+     @else{<p class="radioHint">{{mic()?'Solo transmites mientras mantienes pulsado PTT.':'Entras en escucha. El micro solo se activa cuando tú lo pidas.'}}</p>}
+    }@else{<p class="radioHint">Elige tu canal. La radio entra en escucha sin activar el micrófono.</p>}
+   </div>
+   <div class="console">
+    @if(room()){
+     <div class="sectionHeading"><div><h3>{{room()?.name}}</h3><p>Participantes del canal</p></div><span class="onlineTotal"><i class="dot ok"></i>{{networkOnline()?online().length:0}} en línea</span></div>
+     <div class="pilotList">
+     @for(p of peers();track p.token){
+      <div class="person pilot" [class.active]="speakers().includes(p.token)&&networkOnline()">
+       <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="speakers().includes(p.token)&&networkOnline()" [banner]="activity()[p.token]?.banner||''"><small>{{p.role}} · {{speakers().includes(p.token)&&networkOnline()?'Hablando':online().includes(p.token)&&networkOnline()?'En línea':'Conectando'}}</small></ts-voice-card>
+       @if(me()?.role==='Líder'&&p.role!=='Líder'){<button type="button" class="quiet tail" (click)="sync('tail',p.role==='Cierre'?undefined:p.token)">{{p.role==='Cierre'?'Quitar cierre':'Hacer cierre'}}</button>}
+      </div>
+     }@empty{<p>Esperando participantes…</p>}
+     </div>
+     @if(mic()){<details class="settings"><summary>Modo de transmisión <span>{{auto()?'Manos libres':'Pulsar para hablar'}}</span></summary><button class="test" [attr.aria-pressed]="auto()" (click)="handsFree()">{{auto()?'Volver a pulsar para hablar':'Activar manos libres'}}</button><p>En manos libres, la música y el ruido del coche también pueden activar la transmisión. Usa PTT si quieres decidir cuándo hablar.</p></details>}
+    }@else{
+     <div class="sectionHeading"><div><h3>Tus canales</h3><p>Selecciona una frecuencia de convoy.</p></div>@if(pass.userId()){<button class="quiet refresh" [disabled]="saving()" (click)="directory()">{{saving()?'Actualizando…':'Actualizar'}}</button>}</div>
+     @if(!pass.userId()){<p>Inicia sesión para ver tus canales.</p>}
+     @else if(loading()){<p>Buscando canales…</p>}
+     @else{
+      @if(channels().length){<div class="bank">
+       @for(c of channels();track c.num){
+        <button [class.tuned]="c.count>0" (click)="fixed(c.num)" [attr.aria-label]="'Entrar al canal '+c.num+' en modo escucha'"><div class="bankTop"><small>CH</small><i class="dot" [class.ok]="c.count>0"></i></div><b>{{('0'+c.num).slice(-2)}}</b><span>{{c.count?c.count+' en línea':'Libre'}}</span></button>
+       }
+      </div>}
+      @else if(!saving()&&!error()){<p>Sin canal fijo asignado.</p>}
+      @if(pass.isAdmin()){
+       <details class="settings"><summary>Asignar canales <span>{{members().length}} miembros</span></summary>
+        <p>Los administradores pueden entrar en los siete. Cada miembro tiene un canal fijo, independiente de las rutas.</p>
+        <input type="search" placeholder="Buscar por alias" aria-label="Buscar por alias" [value]="filter()" (input)="filter.set($any($event.target).value)">
+        <div class="crew">
+         @for(m of matches();track m.id){
+          <label class="person"><strong>{{m.alias}}</strong><select [value]="m.num||''" [disabled]="saving()" (change)="directory(m,$any($event.target).value); $any($event.target).value=m.num||''"><option value="" [selected]="!m.num">Sin canal</option>@for(n of [1,2,3,4,5,6,7];track n){<option [value]="n" [selected]="m.num===n">Canal 0{{n}}</option>}</select></label>
+         }@empty{<p>Sin resultados</p>}
+        </div>
+       </details>
+      }
+      @if(rooms().length){<div class="sectionHeading routeHeading"><h3>Convoys de ruta</h3></div>}
+      @for(r of rooms();track r.id){
+       <button class="route" (click)="join(r)"><div><small>CONVOY {{r.team}} · {{r.day}}</small><strong>{{r.name}}</strong><span>Entrar en modo escucha</span></div><b aria-hidden="true">→</b></button>
+      }
+     }
+    }
+    <details class="settings sounds">
+     <summary>Sonidos de radio <span>{{radioEffects()?'Activados':'Apagados'}}</span></summary>
+     <label class="toggle"><input type="checkbox" [checked]="radioEffects()" (change)="setRadioEffects($any($event.target).checked)"> Tonos al recibir y soltar PTT</label>
+     <label>Volumen · {{radioVolume()}} %<input type="range" min="0" max="100" [disabled]="!radioEffects()" [value]="radioVolume()" (input)="setRadioEffects(radioEffects(),+$any($event.target).value)"></label>
+     <button class="test" [disabled]="!radioEffects()||radioVolume()===0||mic()||busy()||monitor.active()||monitor.waiting()" (click)="previewRadio()">Probar tono de radio</button>
+     <p>Son efectos locales; no se envían a los demás. En manos libres se omiten para evitar realimentación.</p>
+    </details>
+    <details class="settings audioSettings">
+     <summary>Micrófono y altavoces <span>Ajustes</span></summary>
+     <div class="monitor">
+      <label>Micrófono<select [value]="input()" (change)="changeInput($any($event.target).value)" [disabled]="busy()"><option value="">Micro del sistema</option>@for(d of inputs();track d.deviceId){<option [value]="d.deviceId">{{d.label||'Micrófono '+($index+1)}}</option>}</select></label>
+      <p>Usa auriculares. Esta prueba apaga la transmisión y solo te oyes tú durante 30 segundos.</p>
+      <button type="button" class="test" [disabled]="busy()||testing()" (click)="listen()">{{monitor.active()?'Detener prueba':monitor.waiting()?'Cancelar prueba':'Escuchar mi voz'}}</button>
+      @if(monitor.active()){
+       <meter min="0" max="100" [value]="monitor.level()" aria-label="Nivel de entrada"></meter>
+       <label>Retorno · {{monitor.gain()}} % <input type="range" min="0" max="100" [value]="monitor.gain()" (input)="monitor.adjust(+$any($event.target).value)"></label>
+      }
+     </div>
+     <p>Con el coche parado, conecta el teléfono por Bluetooth o cable y selecciona esa fuente en el equipo.</p>
+     @if(outputs().length){<select aria-label="Salida de audio" [value]="sink()" (change)="output($any($event.target).value)"><option value="">Salida del teléfono por defecto</option>@for(o of outputs();track o.deviceId){<option [value]="o.deviceId">{{o.label||'Salida '+($index+1)}}</option>}</select>}
+     <button class="test" (click)="test()" [disabled]="testing()"> {{testing()?'Reproduciendo…':'Probar altavoces'}}</button>
+     <p>El móvil decide si baja o pausa Spotify. Mantén esta pantalla abierta; cambiar de aplicación o bloquear el móvil puede interrumpir la radio.</p>
+    </details>
+    <p class="safety">Configúralo antes de salir. Deja los controles al copiloto. La voz depende de la cobertura y puede llegar con retraso.</p>
+   </div>
+  </div>
  </div>
 </dialog>
