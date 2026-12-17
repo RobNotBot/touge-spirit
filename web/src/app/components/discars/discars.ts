@@ -10,13 +10,14 @@ import {PassService} from '../../services/pass.service';
 
 import {catalog,matchGame} from './games';
 import {playDiscarsCue, type DiscarsCue} from './sound';
+import {adjustPilot,applyLocalGain,clampVolume,heardVolume,localGain,pilotMix,retainPilots,togglePilot,type LocalMixer} from './mixer';
 type Room={name:string;team:string};
 type Pilot={alias:string;token:string;topic:string;mic:boolean;deaf:boolean};
 type RoomMember={alias:string|null;avatar:CarPhoto|null};
 type Info={games:string[]|null;slots:number[];roster?:RoomMember[][]};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
 @Component({imports:[VoiceCard,Icon,Avatar],
- selector:'app-discars',templateUrl:'./discars.html',styleUrl:'./discars.css',
+ selector:'app-discars',templateUrl:'./discars.html',styleUrls:['./discars.css','./mixer.css'],
  host:{'(document:visibilitychange)':'visibility()', '(window:pagehide)':'leave()', '(window:blur)':'release()'}
 })
 export class Discars implements OnDestroy {
@@ -86,7 +87,9 @@ export class Discars implements OnDestroy {
  search=signal('');visible=computed(()=>catalog.filter(g=>matchGame(g.name,this.search())));
  saving=signal(false);gameError=signal(''); mini=signal(false);
  inputs=signal<MediaDeviceInfo[]>([]);input=signal('');noise=signal(true);deaf=signal(false);
- volumes=signal<Record<string,number>>({});master=signal(100);sensitivity=signal(2);
+ mixer=signal<LocalMixer>({});master=signal(100);sensitivity=signal(2);
+ readonly mutedCount=computed(()=>this.peers().filter(p=>p.token!==this.token()&&this.locallyMuted(p.token)).length);
+ readonly customMix=computed(()=>Object.values(this.mixer()).some(p=>p.muted||p.level!==100));
  private gains=new Map<string,GainNode>();
  private polling=0;
  private destroyed=false;
@@ -199,6 +202,10 @@ export class Discars implements OnDestroy {
     const raw=JSON.parse(localStorage.getItem('ts:discars-fx')||'null');
     if(raw&&typeof raw.on==='boolean'&&Number.isFinite(raw.volume))this.updateEffects(raw.on,raw.volume);
    }catch{}
+   try{
+    const saved=localStorage.getItem('ts:discars-master');
+    if(saved!==null)this.master.set(clampVolume(Number(saved),100,100));
+   }catch{}
    const link=new URLSearchParams(location.search).get('discars');
    let n=link;
    if(!link){try{
@@ -246,10 +253,27 @@ export class Discars implements OnDestroy {
  }
  close(){this.monitor.stop();clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
  exit(){const end=this.fx('exit');this.leave(end);void this.info()}
+ private otherPilot(token:string){return token!==this.token()&&this.peers().some(p=>p.token===token)}
+ heardVolume(token:string){return heardVolume(this.mixer(),token)}
+ locallyMuted(token:string){return pilotMix(this.mixer(),token).muted}
  volume(token:string,v:number){
-  this.volumes.update(x=>({...x,[token]:v}));this.mix()
+  if(!this.otherPilot(token))return;
+  this.mixer.update(m=>adjustPilot(m,token,v));this.mix()
  }
- mix(){for(const [id,g] of this.gains)g.gain.value=this.deaf()?0:(this.volumes()[id]??100)*this.master()/10000}
+ mutePilot(token:string){
+  if(!this.otherPilot(token))return;
+  this.mixer.update(m=>togglePilot(m,token));this.mix()
+ }
+ resetMix(){this.mixer.set({});this.mix()}
+ setMaster(value:number){
+  this.master.set(clampVolume(value,100,this.master()));
+  try{localStorage.setItem('ts:discars-master',String(this.master()))}catch{}
+  this.mix()
+ }
+ mix(){
+  const now=this.context?.currentTime??0;
+  for(const [id,g] of this.gains)applyLocalGain(g.gain,localGain(this.mixer(),id,this.master(),this.deaf()),now);
+ }
  deafen(){this.monitor.stop();if(!this.deaf())this.fx('deaf');this.deaf.update(x=>!x);if(this.deaf())this.stopMic();else this.fx('restore');this.mix()}
  async devices(){
   try{
@@ -323,6 +347,7 @@ export class Discars implements OnDestroy {
   this.expires=Date.now()+22000;this.notice.set('');
   this.announcePeers(r.peers);
   this.peers.set(r.peers);
+  this.mixer.update(m=>retainPilots(m,r.peers.map(p=>p.token)));
   this.slots.update(slots=>slots.map((count,i)=>i===Number(room.team)-1?r.peers.length:count));
   for(const [id,g] of this.gains)if(!r.peers.some(p=>p.token===id)){g.disconnect();this.gains.delete(id)}
   const db=this.pass.radioClient();
@@ -371,7 +396,7 @@ export class Discars implements OnDestroy {
    const b=c.createBuffer(1,1440,12000),data=b.getChannelData(0);
    for(let i=0;i<pcm.length;i++)data[i]=pcm[i]/32768;
    const source=c.createBufferSource();source.buffer=b;let gain=this.gains.get(p.token);
-   if(!gain){gain=c.createGain();gain.connect(voiceBus(c));this.gains.set(p.token,gain);this.mix()}
+   if(!gain){gain=c.createGain();gain.gain.value=localGain(this.mixer(),p.token,this.master(),this.deaf());gain.connect(voiceBus(c));this.gains.set(p.token,gain)}
    source.connect(gain);
    const at=l.next>c.currentTime?l.next:c.currentTime+.14;
    source.start(at);l.next=at+.12;
@@ -442,7 +467,7 @@ export class Discars implements OnDestroy {
  leave(fxEnd=0){
   this.monitor.stop();
   const token=this.token();
-  this.generation++;this.mini.set(false);for(const g of this.gains.values())g.disconnect();this.gains.clear();this.greeted=false;this.fxPeers.clear();this.deaf.set(false);this.volumes.set({});this.sending=false;
+  this.generation++;this.mini.set(false);for(const g of this.gains.values())g.disconnect();this.gains.clear();this.greeted=false;this.fxPeers.clear();this.deaf.set(false);this.mixer.set({});this.sending=false;
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);
   this.stopMic();this.testing.set(false);
   

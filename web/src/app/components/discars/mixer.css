@@ -1,0 +1,21 @@
+/* Compact local controls share the existing live-state card, but do not alter
+   its microphone/speaking indicator. */
+.livePilot{display:grid;gap:6px;grid-template-rows:minmax(34px,1fr) auto;align-content:start}
+.pilotIdentity{display:flex;align-items:center;gap:7px;min-width:0}
+.quickMute{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:36px;border-radius:7px;border:1px solid #45615f;background:#0c1a20;color:#d4ede4;padding:5px 4px;font:650 10px/1.2 system-ui}
+.quickMute.isMuted,.localMutedButton{border-color:#bca16b;background:#2c291c;color:#ffe0a2}
+.speakerGlyph{position:relative;display:inline-block;width:15px;height:13px;flex:none;color:inherit}
+.speakerGlyph::before{content:'';position:absolute;inset:1px 5px 1px 0;background:currentColor;clip-path:polygon(0 30%,36% 30%,100% 0,100% 100%,36% 70%,0 70%)}
+.speakerGlyph::after{content:'';position:absolute;right:0;top:3px;width:5px;height:7px;border:1px solid currentColor;border-left:0;border-radius:0 6px 6px 0}
+.isMuted .speakerGlyph::after{top:0;right:6px;width:2px;height:14px;background:currentColor;border:0;border-radius:2px;transform:rotate(-40deg);box-shadow:1px 0 #2c291c}
+.selfAudio{font:650 10px/1.2 system-ui;color:#83a49b;text-align:center;padding:11px 0}
+.mixSummary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;color:#a6c1b9;font-size:11px}
+.mixSummary button{flex:none;padding:7px 10px;min-height:34px;font-size:11px;background:#172b2c;color:#c4e7d8}
+.mixSummary button:disabled{opacity:.42}
+.mixHelp{margin:-6px 0 10px;color:#a9c2bd;font-size:12px}
+@media(max-width:680px){
+ .pilotIdentity{gap:5px}
+ .livePilot{gap:5px;grid-template-rows:minmax(30px,1fr) auto}
+ .quickMute{min-height:40px;font-size:10px}
+ .mixSummary button{min-height:40px}
+}
