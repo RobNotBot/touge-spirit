@@ -1,0 +1,22 @@
+/* Subscription and room membership state. Bars count actual linked pilot
+   channels; they never pretend to measure latency or signal strength. */
+.connection[data-health=connecting],.connection[data-health=recovering],.connection[data-health=partial]{
+ border-color:#9c7947;background:#302819e8;color:#ffe0a2
+}
+.connection[data-health=offline]{border-color:#a85c56;background:#341d20;color:#ffc1b8}
+.connection[data-health=offline] .statusDot,.dock[data-health=offline] .statusDot{background:#ff9487;box-shadow:none}
+.dock:is([data-health=offline],[data-health=recovering],[data-health=partial]){border-color:#a88b58}
+.dock[data-health=offline]{border-color:#a85c56}
+.dock:is([data-health=recovering],[data-health=partial]) .dockRoom small{color:#ffe0a2}
+.dock[data-health=offline] .dockRoom small{color:#ffc1b8}
+.linkTelemetry{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px;margin:9px auto 0;color:#d4ede2;font-size:11px;font-weight:650}
+.linkTelemetry b{font-variant-numeric:tabular-nums;color:#fff;margin-left:4px}
+.linkSegments{display:flex;align-items:center;gap:3px}
+.linkSegments i{width:7px;height:7px;background:#1a2930;border:1px solid #6b8281;border-radius:2px;box-sizing:border-box}
+.linkSegments i.linked{background:#8ff0c0;border-color:#8ff0c0}
+.linkTelemetry:is([data-health=connecting],[data-health=recovering],[data-health=partial]) .linkSegments i.linked{background:#efcf8d;border-color:#efcf8d}
+.connectionNotice{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;margin:0 0 9px;border:1px solid #836c45;border-radius:11px;background:#282719;color:#ffdda0}
+.connectionNotice p{flex:1;min-width:0;margin:0;color:inherit;font-size:12px;line-height:1.4}
+.connectionNotice button{flex:none;padding:7px 10px;min-height:40px;font-size:11px;border-color:#9a845a}
+.connectionNotice[data-health=offline]{background:#302126;border-color:#8c5650;color:#ffc0b7}
+@media(max-width:365px){.connectionNotice{gap:7px;padding:8px}.connectionNotice button{padding:7px 8px}}

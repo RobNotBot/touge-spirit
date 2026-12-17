@@ -10,6 +10,7 @@ import {PassService} from '../../services/pass.service';
 
 import {catalog,matchGame} from './games';
 import {playDiscarsCue, type DiscarsCue} from './sound';
+import {canTransmit,healthLabels,leaseStale,roomHealth,PULSE_MS,RETRY_MS,ROOM_LEASE_MS} from './connection';
 import {adjustPilot,applyLocalGain,clampVolume,heardVolume,localGain,pilotMix,retainPilots,togglePilot,type LocalMixer} from './mixer';
 type Room={name:string;team:string};
 type Pilot={alias:string;token:string;topic:string;mic:boolean;deaf:boolean};
@@ -17,8 +18,8 @@ type RoomMember={alias:string|null;avatar:CarPhoto|null};
 type Info={games:string[]|null;slots:number[];roster?:RoomMember[][]};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
 @Component({imports:[VoiceCard,Icon,Avatar],
- selector:'app-discars',templateUrl:'./discars.html',styleUrls:['./discars.css','./mixer.css'],
- host:{'(document:visibilitychange)':'visibility()', '(window:pagehide)':'leave()', '(window:blur)':'release()'}
+ selector:'app-discars',templateUrl:'./discars.html',styleUrls:['./discars.css','./mixer.css','./connection.css'],
+ host:{'(document:visibilitychange)':'visibility()', '(window:pagehide)':'leave()', '(window:blur)':'release()', '(window:online)':'networkChanged(true)', '(window:offline)':'networkChanged(false)'}
 })
 export class Discars implements OnDestroy {
  readonly pass=inject(PassService);
@@ -35,7 +36,7 @@ export class Discars implements OnDestroy {
  readonly presenceRoster=signal<RoomMember[][]|null>(null);
  readonly liveCount=computed(()=>this.peers().filter(p=>this.pilotState(p)==='speaking').length);
  pilotState(p:Pilot):'speaking'|'listening'|'muted'|'deaf'|'connecting'{
-  if(!this.online().includes(p.token))return 'connecting';
+  if(!this.activeLinks().includes(p.token))return 'connecting';
   const self=p.token===this.token();
   if(self&&this.deaf())return 'deaf';
   if(self&&!this.mic())return 'muted';
@@ -56,7 +57,7 @@ export class Discars implements OnDestroy {
  readonly orderedPeers=computed(()=>[...this.peers()].sort((a,b)=>Number(b.token===this.token())-Number(a.token===this.token())));
  readonly effects=signal(true);
  readonly fxVolume=signal(40);
- private greeted=false;
+ private greeted=signal(false);
  private fxPeers=new Set<string>();
  private fx(cue:DiscarsCue){
   const c=this.context;
@@ -77,7 +78,7 @@ export class Discars implements OnDestroy {
  }
  private announcePeers(peers:Pilot[]){
   const next=new Set(peers.filter(p=>p.token!==this.token()).map(p=>p.token));
-  if(this.greeted&&this.ready()){
+  if(this.greeted()&&this.ready()){
    if([...next].some(t=>!this.fxPeers.has(t)))this.fx('arrive');
    else if([...this.fxPeers].some(t=>!next.has(t)))this.fx('depart');
   }
@@ -97,7 +98,27 @@ export class Discars implements OnDestroy {
  peers=signal<Pilot[]>([]); token=signal('');
  me=computed(()=>this.peers().find(p=>p.token===this.token()));
  online=signal<string[]>([]); speakers=signal<string[]>([]);
- ready=computed(()=>!!this.me() && this.online().includes(this.token()));
+ readonly networkOnline=signal(true);
+ private membershipFresh=signal(false);
+ private socketOnline=signal(false);
+ readonly activeLinks=computed(()=>this.networkOnline()&&this.socketOnline()?this.online():[]);
+ readonly health=computed(()=>roomHealth({
+  online:this.networkOnline(),fresh:this.membershipFresh(),
+  ownLink:!!this.me()&&this.activeLinks().includes(this.token()),
+  connectedOnce:this.greeted(),linked:this.activeLinks().length,total:this.peers().length
+ }));
+ readonly connectionLabel=computed(()=>healthLabels[this.health()]);
+ readonly ready=computed(()=>canTransmit(this.health()));
+ readonly linkedCount=computed(()=>this.activeLinks().length);
+ readonly connectionHint=computed(()=>{
+  switch(this.health()){
+   case 'offline':return 'Sin conexión a internet. El micrófono está apagado.';
+   case 'recovering':return this.mic()?'La transmisión está en pausa hasta recuperar el enlace.':'Estamos recuperando el enlace. El micrófono no se activará solo.';
+   case 'partial':return 'Hay enlaces pendientes con otros pilotos; puedes seguir usando los canales activos.';
+   default:return '';
+  }
+ });
+ readonly syncing=signal(false);
  mic=signal(false); auto=signal(false); held=signal(false); meter=signal(0);
  busy=signal(false); loading=signal(false); error=signal(''); notice=signal('');
  outputs=signal<MediaDeviceInfo[]>([]); sink=signal(''); testing=signal(false);
@@ -139,11 +160,23 @@ export class Discars implements OnDestroy {
  }catch{if(id===this.scan){this.chooseGame('');this.hint.set('Detección desactivada. Puedes elegir el juego a mano.')}} 
  }
  private links=new Map<string,Link>();
+ private retiring=new Map<string,Link>();
+ private dropLink(topic:string,link:Link){
+  if(this.links.get(topic)===link)this.links.delete(topic);
+  if(this.retiring.get(topic)===link)return;
+  const db=this.pass.radioClient();if(!db)return;
+  // Supabase reuses the same topic object until unsubscribe completes.
+  // Never subscribe a replacement against a channel that is still closing.
+  this.retiring.set(topic,link);
+  void db.removeChannel(link.ch).catch(()=>{}).finally(()=>{
+   if(this.retiring.get(topic)===link)this.retiring.delete(topic);
+  });
+ }
  private until=new Map<string,number>();
  private owner='';
  private generation=0;
  private pulse=0; private tick=0; private timer=0; private limit=0;
- private expires=0;private hang=0;private sending=false;
+ private expires=0;private hang=0;
  
  private micRequest=0;
  private loaded=false;
@@ -153,7 +186,42 @@ export class Discars implements OnDestroy {
   if(document.hidden){this.monitor.stop();this.release()}
   if(!this.room()||!this.expires)return;
   this.callAudio?.resume(true);
-  if(!document.hidden&&Date.now()<this.expires&&this.peers().length)void this.sync('pulse');
+  if(!document.hidden){
+   this.networkChanged(navigator.onLine,false);
+   this.refresh();
+   if(this.room()&&this.peers().length)void this.sync('pulse');
+  }
+ }
+ networkChanged(online:boolean,retry=true){
+  const wasOnline=this.networkOnline();
+  this.networkOnline.set(online);
+  if(!this.room())return;
+  this.observeSocket();
+  if(!online){
+   clearTimeout(this.pulse);this.invalidateMembership();
+   return;
+  }
+  if(retry&&!wasOnline)this.retryConnection();
+ }
+ private observeSocket(){
+  const connected=this.pass.radioClient()?.realtime.isConnected()??false;
+  if(!connected&&this.socketOnline()){
+   // Cached subscription flags must not survive the loss of the socket.
+   for(const link of this.links.values()){link.ready=false;link.next=0}
+   this.online.set([]);this.until.clear();this.speakers.set([]);
+   if(this.mic()||this.busy()||this.held())this.stopMic();
+  }
+  this.socketOnline.set(connected);
+ }
+ private invalidateMembership(){
+  this.membershipFresh.set(false);
+  if(this.mic()||this.busy()||this.held())this.stopMic();
+ }
+ retryConnection(){
+  if(!this.room()||!this.expires||!this.networkOnline())return;
+  if(Date.now()>this.expires){this.refresh();return}
+  this.callAudio?.resume(true);
+  if(!this.syncing())void this.sync('pulse');
  }
  monitor=new VoiceMonitor();
  async listen(){
@@ -198,6 +266,7 @@ export class Discars implements OnDestroy {
  }
  constructor(){
   afterNextRender(()=>{
+   this.networkOnline.set(navigator.onLine);
    try{
     const raw=JSON.parse(localStorage.getItem('ts:discars-fx')||'null');
     if(raw&&typeof raw.on==='boolean'&&Number.isFinite(raw.volume))this.updateEffects(raw.on,raw.volume);
@@ -315,6 +384,9 @@ export class Discars implements OnDestroy {
   this.monitor.stop();
   if(this.room())return;
   if(!this.pass.userId())return;
+  this.networkOnline.set(navigator.onLine);
+  if(!this.networkOnline()){this.error.set('Sin conexión a internet. Vuelve a intentarlo cuando tengas red.');return}
+  this.membershipFresh.set(false);
   this.invited.set(0);this.clearInvite();this.room.set(room);this.panel().nativeElement.scrollTop=0;this.error.set('');this.notice.set('');
   const seq=++this.generation;
   this.token.set(crypto.randomUUID());
@@ -325,27 +397,29 @@ export class Discars implements OnDestroy {
    if(seq!==this.generation)return;
    this.callAudio=new audioModule.CallAudio();
    if(this.context)this.callAudio.start(this.context,this.sink());
-   this.expires=Date.now()+22000;
+   this.expires=Date.now()+ROOM_LEASE_MS;
    this.tick=window.setInterval(()=>this.refresh(),100);
-   
+   if(!this.networkOnline()){this.leave();this.error.set('Sin conexión a internet. Vuelve a entrar cuando tengas red.');return}
    await this.sync('join');
   }catch{if(seq===this.generation){this.leave();this.error.set('No se pudo iniciar el audio. Prueba otro navegador.')}} 
  }
- async sync(action:string,tail?:string){
+ async sync(action:string){
   const room=this.room(),seq=this.generation;
-  if(!room||this.sending)return;
-  this.sending=true;
+  if(!room||this.syncing()||!this.networkOnline())return;
+  this.syncing.set(true);
   clearTimeout(this.pulse);
   const r=await this.pass.call<{peers:Pilot[];team:string}>('ts_discars',{p_action:action,p_num:Number(room.team),p_token:this.token(),p_mic:this.mic(),p_deaf:this.deaf()});
   if(seq!==this.generation)return;
-  this.sending=false;
-  if(!r.ok||r.team!==room.team||!r.peers.some(p=>p.token===this.token())){
+  this.syncing.set(false);
+  if(!r.ok||r.team!==room.team||!Array.isArray(r.peers)||!r.peers.some(p=>p.token===this.token())){
    if(action==='join'||(!r.ok&&r.error==='Sesión caducada')||(r.ok&&r.team!==room.team)){this.leave();this.error.set(r.ok?'La sala ha cambiado. Vuelve a entrar.':r.error);return}
-   this.notice.set('Verificando conexión…');this.stopMic();
-   this.pulse=window.setTimeout(()=>void this.sync('pulse'),2500);return;
+   this.invalidateMembership();
+   if(this.networkOnline())this.pulse=window.setTimeout(()=>void this.sync('pulse'),RETRY_MS);
+   return;
   }
-  this.expires=Date.now()+22000;this.notice.set('');
+  this.expires=Date.now()+ROOM_LEASE_MS;this.notice.set('');
   this.announcePeers(r.peers);
+  this.membershipFresh.set(this.networkOnline());
   this.peers.set(r.peers);
   this.mixer.update(m=>retainPilots(m,r.peers.map(p=>p.token)));
   this.slots.update(slots=>slots.map((count,i)=>i===Number(room.team)-1?r.peers.length:count));
@@ -354,11 +428,11 @@ export class Discars implements OnDestroy {
   if(!db){this.leave();this.error.set('Radio no disponible');return}
   for(const [topic,l] of this.links){
    if(!r.peers.some(p=>p.topic===topic)){
-    this.links.delete(topic);void db.removeChannel(l.ch);
+    this.dropLink(topic,l);
    }
   }
   for(const p of r.peers){
-   if(this.links.has(p.topic))continue;
+   if(!this.networkOnline()||this.links.has(p.topic)||this.retiring.has(p.topic))continue;
    const ch=db.channel(p.topic,{config:{private:true,broadcast:{self:false}}});
    const link:Link={ch,ready:false,next:0,last:0};
    this.links.set(p.topic,link);
@@ -371,19 +445,26 @@ export class Discars implements OnDestroy {
     if(this.links.get(p.topic)===link&&p.token!==this.token())this.receive(p,link,payload);
    }).subscribe(status=>{
     if(this.links.get(p.topic)!==link)return;
-    link.ready=status==='SUBSCRIBED';if(link.ready&&p.token===this.token())this.publishCard();
-    if(status==='CLOSED'||status==='CHANNEL_ERROR'||status==='TIMED_OUT'){this.links.delete(p.topic);void db.removeChannel(ch)}
+    link.ready=status==='SUBSCRIBED'&&db.realtime.isConnected();if(link.ready&&p.token===this.token())this.publishCard();
+    if(status==='CLOSED'||status==='CHANNEL_ERROR'||status==='TIMED_OUT')this.dropLink(p.topic,link);
     this.updateOnline();
-    if(!link.ready&&p.token===this.token())this.stopMic();
+    if(!link.ready&&p.token===this.token()){
+     this.stopMic();
+     // Retry a dropped own channel sooner than the ordinary room heartbeat.
+     if(this.networkOnline()&&!this.syncing()){
+      clearTimeout(this.pulse);this.pulse=window.setTimeout(()=>void this.sync('pulse'),RETRY_MS);
+     }
+    }
    });
   }
   this.updateOnline();
   this.publishCard();
-  this.pulse=window.setTimeout(()=>void this.sync('pulse'),6000);
+  if(this.networkOnline())this.pulse=window.setTimeout(()=>void this.sync('pulse'),PULSE_MS);
  }
  private updateOnline(){
+  this.observeSocket();
   this.online.set(this.peers().filter(p=>this.links.get(p.topic)?.ready).map(p=>p.token));
-  if(this.ready()&&!this.greeted){this.greeted=true;this.fx('connect')}
+  if(this.ready()&&!this.greeted()){this.greeted.set(true);this.fx('connect')}
  }
  private receive(p:Pilot,l:Link,payload:unknown){
   const c=this.context;
@@ -427,12 +508,16 @@ export class Discars implements OnDestroy {
   }catch{if(attempt===this.micRequest){this.stopMic();this.error.set('No se pudo abrir el micrófono. Comprueba los permisos. Puedes seguir escuchando.')}}finally{if(attempt===this.micRequest)this.busy.set(false)}
  }
  private send(frame:Int16Array){
-  if(Date.now()>this.expires)return;
-  if(document.hidden&&this.expires-Date.now()<14500&&!this.sending&&this.ready())void this.sync('pulse');
+  const now=Date.now();
+  if(now>this.expires){this.invalidateMembership();return}
+  if(!this.networkOnline())return;
+  this.observeSocket();
+  // Background timers may be throttled; do not rely solely on refresh().
+  if(leaseStale(this.expires,now)){this.invalidateMembership();if(!this.syncing())void this.sync('pulse');return}
+  if(document.hidden&&this.expires-now<14500&&!this.syncing()&&this.ready())void this.sync('pulse');
   if(!this.mic()||!this.ready())return;
   const rms=Math.sqrt(frame.reduce((n,x)=>n+(x/32768)**2,0)/frame.length);
   this.meter.set(Math.min(100,Math.round(rms*850)));
-  const now=Date.now();
   if(this.auto()&&rms>this.sensitivity()/100)this.hang=now+480;
   if(!this.held()&&!(this.auto()&&now<this.hang))return;
   const link=this.links.get(this.me()!.topic);
@@ -445,6 +530,8 @@ export class Discars implements OnDestroy {
  }
  private refresh(){
   if(Date.now()>this.expires){this.leave();this.error.set('Se perdió la conexión con la sala. Vuelve a entrar.');return}
+  if(this.membershipFresh()&&leaseStale(this.expires,Date.now()))this.invalidateMembership();
+  this.observeSocket();
   this.callAudio?.resume();
   const keys=this.peers().filter(p=>(this.until.get(p.token)??0)>Date.now()).map(p=>p.token);
   if(keys.join()!==this.speakers().join())this.speakers.set(keys);
@@ -467,7 +554,7 @@ export class Discars implements OnDestroy {
  leave(fxEnd=0){
   this.monitor.stop();
   const token=this.token();
-  this.generation++;this.mini.set(false);for(const g of this.gains.values())g.disconnect();this.gains.clear();this.greeted=false;this.fxPeers.clear();this.deaf.set(false);this.mixer.set({});this.sending=false;
+  this.generation++;this.mini.set(false);for(const g of this.gains.values())g.disconnect();this.gains.clear();this.greeted.set(false);this.membershipFresh.set(false);this.socketOnline.set(false);this.fxPeers.clear();this.deaf.set(false);this.mixer.set({});this.syncing.set(false);
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);
   this.stopMic();this.testing.set(false);
   
@@ -476,8 +563,7 @@ export class Discars implements OnDestroy {
   const context=this.context;this.context=undefined;
   if(context){if(fxEnd>0)window.setTimeout(()=>void context.close().catch(()=>{}),fxEnd+30);else void context.close().catch(()=>{})}
   this.sink.set('');this.outputs.set([]);
-  const db=this.pass.radioClient();
-  for(const l of this.links.values())void db?.removeChannel(l.ch);
+  for(const [topic,l] of this.links)this.dropLink(topic,l);
   this.links.clear();this.activity.set({});this.chooseGame('');this.until.clear();this.online.set([]);this.speakers.set([]);
   this.room.set(null);this.token.set('');this.peers.set([]);this.loading.set(false);this.notice.set('');
   if(token)void this.pass.call('ts_discars',{p_action:'leave',p_token:token}).then(()=>{if(!this.destroyed&&!this.room()&&this.panel().nativeElement.open)void this.info()});
