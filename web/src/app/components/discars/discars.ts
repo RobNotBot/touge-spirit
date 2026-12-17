@@ -1,16 +1,18 @@
 import type {CallAudio} from '../walkies/call-audio';
 import {VoiceCard,connectMic,voiceBus} from '../walkies/voice-card';
 import {VoiceMonitor} from '../walkies/voice-monitor';
+import {Icon} from '../icon/icon';
 import {afterNextRender,input,untracked,Component,ElementRef,viewChild,signal,computed,inject,effect,OnDestroy} from '@angular/core';
 import type {RealtimeChannel} from '@supabase/supabase-js';
 import {PassService} from '../../services/pass.service';
 
 import {catalog,matchGame} from './games';
+import {playDiscarsCue, type DiscarsCue} from './sound';
 type Room={name:string;team:string};
 type Pilot={alias:string;token:string;topic:string;mic:boolean;deaf:boolean};
 type Info={games:string[]|null;slots:number[]};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
-@Component({imports:[VoiceCard],
+@Component({imports:[VoiceCard,Icon],
  selector:'app-discars',templateUrl:'./discars.html',styleUrl:'./discars.css',
  host:{'(document:visibilitychange)':'visibility()', '(window:pagehide)':'leave()', '(window:blur)':'release()'}
 })
@@ -18,7 +20,46 @@ export class Discars implements OnDestroy {
  readonly pass=inject(PassService);
  panel=viewChild.required<ElementRef<HTMLDialogElement>>('panel');
  picker=viewChild.required<ElementRef<HTMLDialogElement>>('picker');
- names=['El garaje','La parrilla','Box 03'];
+ readonly names=['El garaje','La parrilla','Box 03'];
+ readonly rooms=[
+  {image:'/img/garage/toyota-celica-t23-ghosty-30604d08-640.webp',desc:'Charla y comunidad',accent:'garage'},
+  {image:'/img/garage/toyota-gr86-gabi-eb0d9518-640.webp',desc:'Partidas y equipo',accent:'grid'},
+  {image:'/img/garage/nissan-370z-nismo-fer-71cdcb7a-640.webp',desc:'Tu escuadrón de voz',accent:'box'}
+ ];
+ readonly capacity=Array.from({length:10},(_,i)=>i);
+ readonly waveform=[2,4,7,3,9,5,8,2,6,9,4,7,3,8,4,6,2,7,4,9,3,5,2];
+ readonly total=computed(()=>this.slots().reduce((a,b)=>a+b,0));
+ readonly speakingNames=computed(()=>this.peers().filter(p=>this.speakers().includes(p.token)).map(p=>p.token===this.token()?'Tú':p.alias).join(', '));
+ readonly orderedPeers=computed(()=>[...this.peers()].sort((a,b)=>Number(b.token===this.token())-Number(a.token===this.token())));
+ readonly effects=signal(true);
+ readonly fxVolume=signal(40);
+ private greeted=false;
+ private fxPeers=new Set<string>();
+ private fx(cue:DiscarsCue){
+  const c=this.context;
+  if(!c||!this.effects()||this.deaf()||this.monitor.active()||this.monitor.waiting())return 0;
+  try{return playDiscarsCue(c,voiceBus(c),cue,this.fxVolume()*this.master()/100)}catch{return 0}
+ }
+ updateEffects(enabled:boolean,volume=this.fxVolume()){
+  this.effects.set(enabled);this.fxVolume.set(Math.max(0,Math.min(100,volume)));
+  try{localStorage.setItem('ts:discars-fx',JSON.stringify({on:enabled,volume:this.fxVolume()}))}catch{}
+ }
+ async previewEffects(){
+  try{await this.audio();this.fx('connect')}catch{this.error.set('No se pudo reproducir el sonido.')}
+ }
+ async toggleMic(){
+  if(this.mic()){this.stopMic();this.fx('micOff');return}
+  await this.enable();
+  if(this.mic())this.fx('micOn');
+ }
+ private announcePeers(peers:Pilot[]){
+  const next=new Set(peers.filter(p=>p.token!==this.token()).map(p=>p.token));
+  if(this.greeted&&this.ready()){
+   if([...next].some(t=>!this.fxPeers.has(t)))this.fx('arrive');
+   else if([...this.fxPeers].some(t=>!next.has(t)))this.fx('depart');
+  }
+  this.fxPeers=next;
+ }
  slots=signal([0,0,0]);games=signal<string[]>([]);draft=signal<string[]>([]);
  search=signal('');visible=computed(()=>catalog.filter(g=>matchGame(g.name,this.search())));
  saving=signal(false);gameError=signal(''); mini=signal(false);
@@ -131,6 +172,10 @@ export class Discars implements OnDestroy {
  }
  constructor(){
   afterNextRender(()=>{
+   try{
+    const raw=JSON.parse(localStorage.getItem('ts:discars-fx')||'null');
+    if(raw&&typeof raw.on==='boolean'&&Number.isFinite(raw.volume))this.updateEffects(raw.on,raw.volume);
+   }catch{}
    const link=new URLSearchParams(location.search).get('discars');
    let n=link;
    if(!link){try{
@@ -171,17 +216,17 @@ export class Discars implements OnDestroy {
   }finally{this.saving.set(false)}
  }
  open(){
-  this.mini.set(false);this.panel().nativeElement.showModal();
+  this.mini.set(false);if(!this.panel().nativeElement.open)this.panel().nativeElement.showModal();
   this.error.set('');void this.info();void this.devices();
   clearInterval(this.polling);this.polling=window.setInterval(()=>{if(!this.room())void this.info()},12000);
  }
  close(){this.monitor.stop();clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
- exit(){this.leave();void this.info()}
+ exit(){const end=this.fx('exit');this.leave(end);void this.info()}
  volume(token:string,v:number){
   this.volumes.update(x=>({...x,[token]:v}));this.mix()
  }
  mix(){for(const [id,g] of this.gains)g.gain.value=this.deaf()?0:(this.volumes()[id]??100)*this.master()/10000}
- deafen(){this.monitor.stop();this.deaf.update(x=>!x);if(this.deaf())this.stopMic();this.mix()}
+ deafen(){this.monitor.stop();if(!this.deaf())this.fx('deaf');this.deaf.update(x=>!x);if(this.deaf())this.stopMic();else this.fx('restore');this.mix()}
  async devices(){
   try{
    const list=await navigator.mediaDevices.enumerateDevices();
@@ -252,7 +297,9 @@ export class Discars implements OnDestroy {
    this.pulse=window.setTimeout(()=>void this.sync('pulse'),2500);return;
   }
   this.expires=Date.now()+22000;this.notice.set('');
+  this.announcePeers(r.peers);
   this.peers.set(r.peers);
+  this.slots.update(slots=>slots.map((count,i)=>i===Number(room.team)-1?r.peers.length:count));
   for(const [id,g] of this.gains)if(!r.peers.some(p=>p.token===id)){g.disconnect();this.gains.delete(id)}
   const db=this.pass.radioClient();
   if(!db){this.leave();this.error.set('Radio no disponible');return}
@@ -287,6 +334,7 @@ export class Discars implements OnDestroy {
  }
  private updateOnline(){
   this.online.set(this.peers().filter(p=>this.links.get(p.topic)?.ready).map(p=>p.token));
+  if(this.ready()&&!this.greeted){this.greeted=true;this.fx('connect')}
  }
  private receive(p:Pilot,l:Link,payload:unknown){
   const c=this.context;
@@ -367,16 +415,18 @@ export class Discars implements OnDestroy {
   if(this.processor){this.processor.port.onmessage=null;this.processor.disconnect();this.processor=undefined}
   this.mic.set(false);this.meter.set(0);
  }
- leave(){
+ leave(fxEnd=0){
   this.monitor.stop();
   const token=this.token();
-  this.generation++;this.mini.set(false);this.gains.clear();this.deaf.set(false);this.volumes.set({});this.sending=false;
+  this.generation++;this.mini.set(false);for(const g of this.gains.values())g.disconnect();this.gains.clear();this.greeted=false;this.fxPeers.clear();this.deaf.set(false);this.volumes.set({});this.sending=false;
   clearTimeout(this.pulse);clearInterval(this.tick);clearTimeout(this.timer);
   this.stopMic();this.testing.set(false);
   
   this.loaded=false;
   this.callAudio?.stop();this.callAudio=undefined;this.expires=0;
-  void this.context?.close();this.context=undefined;this.sink.set('');this.outputs.set([]);
+  const context=this.context;this.context=undefined;
+  if(context){if(fxEnd>0)window.setTimeout(()=>void context.close().catch(()=>{}),fxEnd+30);else void context.close().catch(()=>{})}
+  this.sink.set('');this.outputs.set([]);
   const db=this.pass.radioClient();
   for(const l of this.links.values())void db?.removeChannel(l.ch);
   this.links.clear();this.activity.set({});this.chooseGame('');this.until.clear();this.online.set([]);this.speakers.set([]);
