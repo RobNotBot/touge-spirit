@@ -1,3 +1,5 @@
+import { ProfileGames } from '../profile-games/profile-games';
+import { ScrollService } from '../../services/scroll.service';
 import { GarageDoor } from '../garage-door/garage-door';
 import { PinCase } from '../pin-case/pin-case';
 import { TitleInfo } from '../title-info/title-info';
@@ -15,7 +17,7 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 /** Mi perfil: foto (por defecto la de mi coche), título, racha, historial, misiones y recompensas. */
 @Component({
   selector: 'app-my-profile',
-  imports: [GarageDoor, PinCase, TitleInfo, Icon, Avatar, PlateTool],
+  imports: [ProfileGames, GarageDoor, PinCase, TitleInfo, Icon, Avatar, PlateTool],
   templateUrl: './my-profile.html',
   styleUrl: './my-profile.css',
   encapsulation: ViewEncapsulation.None,
@@ -23,6 +25,7 @@ const dayFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short'
 })
 export class MyProfile {
   protected readonly pass = inject(PassService);
+  protected readonly scroll = inject(ScrollService);
   // El panel se activa únicamente si la función de la base de datos está instalada.
   protected readonly pilots = signal<Pilot[] | null>(null);
   protected readonly peopleTab = signal<'followers' | 'following' | 'all' | null>(null);

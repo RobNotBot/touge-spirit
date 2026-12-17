@@ -1,0 +1,67 @@
+@if (member(); as p) {
+ <div class="driver-card member-card">
+   <div class="driver-cover" [attr.data-theme]="theme()">
+     @if (theme()==='luna-t1') {
+       <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none"></video>
+     } @else if (theme()==='navidad-t1') {
+       <video muted [muted]="true" autoplay loop playsinline preload="metadata" aria-hidden="true" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%;pointer-events:none"></video>
+     } @else if(cover();as ph) { <img [src]="pass.photoUrl(ph.src,1400)" alt=""> }
+     @else {<div class="driver-sun"></div><div class="driver-ridge"></div><span aria-hidden="true">峠</span>}
+     <small>TOUGE SPIRIT　/　{{pass.season()?.name}}</small>
+   </div>
+   <div class="driver-id">
+     <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="lg" />
+     <div>
+       <div class="driver-name"><h2>{{p.alias}}</h2>
+       @if(p.is_admin){<span class="tag tag--role">Admin</span>}@else if(p.is_organizer){<span class="tag tag--role">Organizador</span>}
+       @if(p.premium){<span class="badge-premium">★ Premium</span>}
+       @if(p.supporter){<span class="badge-supporter" [style.--c]="supporterColor[p.supporter]">{{p.supporter}}</span>}
+       </div>
+       @if(equipped().length){<div class="driver-titles" aria-label="Títulos equipados">@for(t of equipped();track t){<app-title-info [name]="t" />}</div>}
+     </div>
+     <div class="driver-level"><small>Nivel</small><strong>{{p.level}}</strong></div>
+   </div>
+   <div class="member-xp"><strong>{{p.xp}} XP</strong></div>
+   <div class="me__stats driver-stats">
+     <div><strong>{{ranked()?'#'+ranked():'—'}}</strong><span>Ranking</span></div>
+     <div><strong>{{p.activities}}</strong><span>Actividades</span></div>
+     <div><strong>{{p.streak??0}}</strong><span>Racha</span></div>
+   </div>
+ </div>
+ <div class="member-layout">
+   <div class="member-side">
+     <section class="member-panel">
+       <header><h3>Insignias</h3><span>{{p.medals.badges.length+(p.medals.founder?1:0)}}</span></header>
+       <div class="member-medals">
+       @if(p.medals.founder){
+         <div class="member-medal" [class.member-featured]="featured()==='founder'"><app-founder-badge /><strong>Fundador</strong>@if(featured()==='founder'){<small>Destacada</small>}</div>
+       }
+       @for(b of p.medals.badges;track $index){
+         <div class="member-medal" [class.member-featured]="featured()===badgeKey(b)">
+           @if(seasonPin(b.name,b.season);as pin){<app-founder-badge [pin]="pin" [owned]="true" [earned]="b.earned_on" /><strong>{{pin.name}}</strong>}
+           @else { @if(badgeImage(b);as src){<img [src]="src" alt="">}@else{<span class="member-medal-icon">✦</span>}<strong>{{b.name}}</strong>}
+           <small>{{featured()===badgeKey(b)?'Destacada · ':''}}{{b.season}}</small>
+         </div>
+       }
+       @if(!p.medals.founder&&!p.medals.badges.length){<p>Aún no ha conseguido insignias.</p>}
+       </div>
+     </section>
+     <section class="member-panel">
+       <header><h3>Títulos conseguidos</h3><span>{{p.inventory.titles.length}}</span></header>
+       <div class="member-title-list">
+         @for(t of p.inventory.titles;track t){<div><app-title-info [name]="t" />@if(equipped().includes(t)){<small>Equipado</small>}</div>}
+         @empty{<p>Aún no ha conseguido títulos.</p>}
+       </div>
+     </section>
+   </div>
+   <div class="member-side member-main">
+     <section class="member-panel"><app-profile-games [games]="p.games" /></section>
+     <section class="member-panel"><app-garage-door [cars]="p.cars" /></section>
+   </div>
+ </div>
+} @else {
+ <section class="member-panel member-loading" role="status">
+   @if(loading()){<p>Abriendo perfil…</p>}
+   @else {<h2>{{alias()}}</h2><p>{{error()||'Perfil no disponible.'}}</p><a href="#perfil" class="btn btn--primary btn--sm">Mi perfil / Iniciar sesión</a>}
+ </section>
+}

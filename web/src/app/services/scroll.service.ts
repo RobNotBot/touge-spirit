@@ -19,13 +19,14 @@ export class ScrollService {
   readonly jumping = signal(false);
   readonly passTab = signal<'pase' | 'misiones' | 'recompensas'>('pase');
   readonly profilePage = signal(false);
+  readonly memberAlias = signal<string | null>(null);
   readonly returnHash = signal('#inicio');
   readonly menuOpen = signal(false);
 
   constructor() {
     if (!this.isBrowser) return; // al prerenderizar no hay navegador
     window.addEventListener('hashchange', () => {
-      if (this.profilePage() || ['#perfil', '#misiones', '#pase'].includes(location.hash)) this.goTo(location.hash || '#inicio', false);
+      if (this.profilePage() || location.hash.startsWith('#perfil/') || ['#perfil', '#misiones', '#pase'].includes(location.hash)) this.goTo(location.hash || '#inicio', false);
     });
     this.doc.addEventListener('click', (e) => this.onClick(e));
     // Con el menú móvil abierto, la página de debajo no hace scroll
@@ -46,22 +47,28 @@ export class ScrollService {
     return Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset));
   }
 
+  visitProfile(alias: string) {
+    return this.goTo('#perfil/' + encodeURIComponent(alias));
+  }
+
   goTo(hash: string, push = true): boolean {
     let target: string;
     try { target = decodeURIComponent(hash.slice(1)); }
     catch { return false; }
-    const el = target ? this.doc.getElementById(target) : null;
+    const alias = target.startsWith('perfil/') ? target.slice(7) : null;
+    const el = target ? this.doc.getElementById(alias ? 'perfil' : target) : null;
     if (!el) return false;
     if (hash === '#misiones') this.passTab.set('misiones');
     if (hash === '#pase') this.passTab.set('pase');
-    const profile = hash === '#perfil';
+    const profile = hash === '#perfil' || !!alias;
     if (this.profilePage() && !profile && this.doc.getElementById('perfil')?.contains(el)) {
       el.scrollIntoView();
       return true;
     }
-    if (profile !== this.profilePage()) {
-      if (profile) this.returnHash.set(location.hash && location.hash !== '#perfil' && this.doc.getElementById(location.hash.slice(1)) ? location.hash : '#inicio');
+    if (profile !== this.profilePage() || (profile && this.memberAlias() !== alias)) {
+      if (profile && !this.profilePage()) this.returnHash.set(location.hash && !location.hash.startsWith('#perfil') && this.doc.getElementById(location.hash.slice(1)) ? location.hash : '#inicio');
       if (push && location.hash !== hash) history.pushState(null, '', hash);
+      this.memberAlias.set(profile ? alias : null);
       this.profilePage.set(profile);
       const transition = ++this.jumpId;
       this.jumping.set(true);

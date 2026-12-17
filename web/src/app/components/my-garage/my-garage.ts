@@ -81,7 +81,9 @@ export class MyGarage {
   private async prepare() {
     this.msg.set(null);
     const claim = this.account.claim();
-    if (claim) this.startClaim(claim);
+    const car = this.pass.myCars().find(c => c.id === this.account.editId());
+    if (car) this.edit(car);
+    else if (claim) this.startClaim(claim);
     else this.view.set('list');
     if (!this.catalog()) {
       try {
@@ -100,6 +102,7 @@ export class MyGarage {
     void this.discardUploads();
     this.account.open.set(false);
     this.account.claim.set(null);
+    this.account.editId.set(null);
     this.view.set('list');
   }
 

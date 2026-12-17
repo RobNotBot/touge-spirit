@@ -90,7 +90,7 @@
           @for (pilot of shown(); track pilot.alias) {
             <li>
               <app-avatar [photo]="pilot.avatar" [alias]="pilot.alias" size="sm" />
-              <span><button type="button" class="ts-visit" (click)="visitor.visit(pilot)" [attr.aria-label]="'Ver perfil de ' + pilot.alias">{{ pilot.alias }}</button> @if (pilot.followsMe) { <small>Te sigue</small> }</span>
+              <span><button type="button" class="ts-visit" (click)="scroll.visitProfile(pilot.alias)" [attr.aria-label]="'Ver perfil de ' + pilot.alias">{{ pilot.alias }}</button> @if (pilot.followsMe) { <small>Te sigue</small> }</span>
               <button type="button" [disabled]="followBusy()" (click)="follow(pilot)">{{ pilot.following ? 'Dejar de seguir' : 'Seguir' }}</button>
             </li>
           } @empty { <li>Sin pilotos en esta lista.</li> }
@@ -157,13 +157,16 @@
         <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="toggleEdit(); topCard.scrollIntoView({block:'start'})"><span>Listo</span></button>
       </section>
       } @else {
-      <ng-content select=".mini-pass" />
-      <section class="driver-garage">
-        <h3>Mi garaje</h3>
-        @if (pass.myCars().length) {
-          <app-garage-door [cars]="pass.myCars()" />
-        } @else { <p class="acct__hint">Añade o reclama un coche desde «Mi garaje» para verlo aquí.</p> }
+      <section><app-profile-games [editable]="true" /></section>
+      <section class="driver-garage"><app-garage-door [cars]="pass.myCars()" [editable]="true" /></section>
+      <section>
+        <h3>Títulos conseguidos · {{me.inventory.titles.length}}</h3>
+        <div class="driver-titles" aria-label="Colección de títulos">
+          @for(t of me.inventory.titles;track t){<app-title-info [name]="t" />}
+          @empty{<p class="acct__hint">Aún no has conseguido títulos.</p>}
+        </div>
       </section>
+      <ng-content select=".mini-pass" />
       <section aria-labelledby="prof-history">
         <p class="cm__section-title" id="prof-history">Historial de asistencias</p>
         @if (me.history.length) {
@@ -187,4 +190,3 @@
     </div>
   </div>
 }
-<app-pin-case #visitor [visitor]="true" />
