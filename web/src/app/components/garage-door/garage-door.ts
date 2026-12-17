@@ -1,87 +1,79 @@
-import {Component,signal,input,computed,inject} from '@angular/core';
-import type {CarInput} from '../../services/pass-api';
-import {PassService} from '../../services/pass.service';
+import { Component, signal, input, computed, inject, effect } from '@angular/core';
+import type { CarInput, MyCar } from '../../services/pass-api';
+import { PassService } from '../../services/pass.service';
+import { AccountGarageService } from '../../services/account-garage.service';
 
 @Component({
  selector:'app-garage-door',
- template:`<div class="bay">
- <button type="button" aria-haspopup="dialog" aria-label="Abrir garaje" (click)="enter(room)">
- <span class="door" aria-hidden="true"><b>TOUGE <em>SPIRIT</em></b><small>GARAGE　/　峠</small></span>
- <span class="handle">⌃　Abrir garaje</span>
- </button></div>
- <dialog #room aria-label="Garaje" (close)="active.set(false)" (pointerdown)="$event.stopPropagation()">
- @if(active()){
- <div class="shutter" aria-hidden="true"></div>
- <main>
- <header><button type="button" autofocus (click)="room.close()">← Volver al perfil</button>
- <strong>{{owner()?'Garaje de '+owner():'Mi garaje'}}</strong></header>
- @if(cars().length>1){
- <nav aria-label="Vehículos">@for(v of cars();track $index){
- <button type="button" [attr.aria-pressed]="v===car()" (click)="index.set($index);photo.set(0)">{{v.brand}} {{v.model}}</button>
- }</nav>}
+ template:`
+ <header class="heading"><div><h3>{{editable()?'Mi garaje':'Garaje'}}</h3><small>{{cars().length}} {{cars().length===1?'vehículo':'vehículos'}}</small></div>
+ @if(editable()){<button type="button" class="action" (click)="account.show()">Gestionar garaje</button>}
+ </header>
+ @if(cars().length > 1){
+ <nav class="vehicles" aria-label="Vehículos">
+ @for(v of cars();track $index){
+  <button type="button" [attr.aria-pressed]="v===car()" (click)="index.set($index);photo.set(0)">
+   @if(v.photos[0];as picture){<img [src]="pass.photoUrl(picture.src,640)" alt="" loading="lazy">}
+   <span>{{v.brand}} <b>{{v.model}}</b></span>
+  </button>
+ }
+ </nav>}
  @if(car();as v){
- <div class="layout">
- <div>
+ <div class="garage">
+ <div class="photo">
  @if(v.photos[photo()] || v.photos[0];as picture){
- <img class="cover" [src]="pass.photoUrl(picture.src,1400)" [alt]="v.brand+' '+v.model">
- @if(v.photos.length>1){<nav aria-label="Fotos">@for(pic of v.photos;track $index){
- <button type="button" [attr.aria-label]="'Foto '+($index+1)" [attr.aria-pressed]="$index===photo()" (click)="photo.set($index)"><img [src]="pass.photoUrl(pic.src,640)" alt=""></button>
- }</nav>}
- }@else{<p>Sin fotos todavía</p>}
+  <img class="main-photo" [src]="pass.photoUrl(picture.src,1400)" [alt]="v.brand+' '+v.model+' · foto '+(photo()+1)">
+  <div class="photo-tools">
+    @if(v.photos.length>1){<button class="prev" type="button" (click)="step(-1)" aria-label="Foto anterior">‹</button><button class="next" type="button" (click)="step(1)" aria-label="Foto siguiente">›</button>}
+    <span class="counter">{{photo()+1}} / {{v.photos.length}}</span>
+  </div>
+ }@else{<div class="empty-photo">Sin fotos todavía</div>}
+ <div class="caption"><div><small>{{v.brand}}</small><h2>{{v.model}}</h2></div>
+ @if(v.year){<span>{{v.year}}</span>}</div>
  </div>
- <section><small>{{v.brand}}</small><h1>{{v.model}}</h1>
- <div class="spec">@if(v.year){<b>{{v.year}}</b>} @if(v.cv){<b>{{v.cv}} CV</b>} @if(v.engine){<b>{{v.engine}}</b>}</div>
- <h2>Modificaciones</h2>
- @for(mod of mods();track $index){<p>{{mod}}</p>}@empty{<p>De serie</p>}
- </section></div>
- }@else{<p>No hay vehículos disponibles.</p>}
- </main>}
- </dialog>`,
+ @if(v.photos.length>1){
+  <nav class="thumbs" aria-label="Galería de fotos">
+  @for(pic of v.photos;track $index){
+   <button type="button" [attr.aria-label]="'Foto '+($index+1)" [attr.aria-pressed]="$index===photo()" (click)="photo.set($index)"><img [src]="pass.photoUrl(pic.src,640)" alt="" loading="lazy"></button>
+  }
+  </nav>
+ }
+ <div class="info">
+  <div class="spec">
+    @if(v.engine){<div><small>Motor</small><strong>{{v.engine}}</strong></div>}
+    @if(v.cv){<div><small>Potencia</small><strong>{{v.cv}} <em>CV</em></strong></div>}
+    @if(v.year){<div><small>Año</small><strong>{{v.year}}</strong></div>}
+  </div>
+  <div class="garage-mods"><h4>Modificaciones</h4>
+    <ul>@for(mod of mods();track $index){<li>{{mod}}</li>}@empty{<li>De serie</li>}</ul>
+  </div>
+  @if(editable()){
+   <button class="action edit" type="button" (click)="edit(v)">+ Añadir fotos / editar coche</button>
+   @if(status(v);as state){<p class="note">{{state}}</p>}
+  }
+ </div>
+ </div>
+ }@else{
+ <div class="empty"><p>{{editable()?'Añade tu coche y crea su galería.':'Todavía no tiene coches publicados.'}}</p>
+ @if(editable()){<button type="button" class="action" (click)="account.show()">+ Añadir coche</button>}</div>
+ }
+ `,
  styles:[`
- :host{display:block;margin:14px auto 0}
- .bay{height:174px;position:relative;overflow:hidden;border:4px solid #252b35;border-top:7px solid #343943;border-radius:9px;background:#070a10;isolation:isolate}
- .bay button{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:#11151b;color:white;cursor:pointer;transition:transform .85s cubic-bezier(.45,0,.2,1);z-index:1}
- button:focus-visible .handle{outline:2px solid #89bfff;outline-offset:-3px}
- .door{display:grid;align-content:center;justify-items:center;position:absolute;inset:0 0 34px;background:linear-gradient(90deg,#000a,transparent 9%,#fff1 48%,transparent 91%,#000a),repeating-linear-gradient(#464b53 0,#292e36 2px,#1c2128 17px,#080a0d 18px,#101318 20px);box-shadow:inset 0 10px 20px #000b}
- b{font:italic 1000 clamp(21px,5vw,32px) system-ui;letter-spacing:-1px;text-shadow:0 2px 3px #000}
- em{color:#b4bfce}
- small{font:700 10px system-ui;letter-spacing:4px;color:#dbe0e6}
- .handle{display:grid;place-items:center;position:absolute;bottom:0;width:100%;height:34px;background:linear-gradient(#252a30,#11151b);border-top:2px solid #788395;font:700 11px system-ui;text-transform:uppercase;letter-spacing:1.6px}
-
- dialog{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:0;color:#f5f7fc;background:radial-gradient(ellipse at top left,#1a2539,#080b11 70%);overflow:auto;overscroll-behavior:contain;text-align:left}
- .shutter{position:fixed;inset:0;background:repeating-linear-gradient(#464b53,#1c2128 38px,#080a0d 40px);border-bottom:5px solid #959eab;z-index:2;animation:lift .72s cubic-bezier(.45,0,.2,1) forwards;pointer-events:none}
- @keyframes lift{to{transform:translateY(-101%)}}
- @media(prefers-reduced-motion:reduce){.shutter{display:none}}
- main{width:min(1200px,91vw);margin:auto;padding:clamp(16px,4vw,50px) 0 64px}
- header,nav,.spec{display:flex;align-items:center;gap:10px}
- header{justify-content:space-between;border-bottom:1px solid #ffffff25;padding-bottom:18px;margin-bottom:24px}
- header strong{font:italic 900 18px system-ui;text-transform:uppercase;text-align:right}
- nav{overflow:auto;padding:8px 0 16px}
- dialog button,.spec b{background:#ffffff09;color:inherit;padding:10px 14px;border:1px solid #ffffff32;border-radius:9px;font:600 14px system-ui;white-space:nowrap;cursor:pointer}
- button[aria-pressed=true]{border-color:#729aff;background:#234db5}
- .layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4vw;margin-top:3vh}
- img{display:block;object-fit:cover;width:76px;height:50px;border-radius:6px}
- nav button:has(img){padding:3px}
- .cover{width:100%;height:min(65dvh,54vw);object-fit:contain;background:#050609;border-radius:14px}
- small{color:#92afff;letter-spacing:3px;text-transform:uppercase;font-weight:800}
- h1{font:italic 950 clamp(28px,4vw,54px)/1 system-ui;margin:10px 0 20px;overflow-wrap:anywhere}
- .spec{flex-wrap:wrap}.spec b{cursor:default;white-space:normal}
- h2{font:italic 800 20px system-ui;margin-top:28px}
- p{border-top:1px solid #ffffff20;padding:12px 0;margin:0;color:#d4dceb;overflow-wrap:anywhere}
- @media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr);gap:20px}.cover{height:auto;max-height:48dvh}header strong{font-size:14px}}
+ :host{display:block;min-width:0}.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.heading h3{margin:0!important}.heading small,.note{font-size:.77rem;color:#9eb0ca}.action{font:650 .78rem system-ui;cursor:pointer;background:#152845;color:#e5edfc;border:1px solid #53688c;padding:9px 12px;border-radius:8px}.action:hover{background:#263f77}.garage{border-radius:13px;border:1px solid #ffffff25;background:#080d17;overflow:hidden}.photo{position:relative;overflow:hidden;background:#050810}.main-photo{display:block;width:100%;height:auto;max-height:460px;aspect-ratio:16/10;object-fit:contain;background:#05070c}.empty-photo{display:grid;place-items:center;aspect-ratio:16/9;color:#9baac0;background:linear-gradient(145deg,#17263b,#080d17)}.photo-tools{position:absolute;inset:0;pointer-events:none}.photo-tools button{position:absolute;top:50%;transform:translateY(-50%);border:1px solid #ffffff70;background:#050b17cc;color:white;border-radius:50%;width:38px;height:38px;font:700 28px/1 system-ui;cursor:pointer;pointer-events:auto}.prev{left:10px}.next{right:10px}.counter{position:absolute;right:10px;top:10px;background:#050b17b8;border:1px solid #ffffff35;padding:5px 9px;border-radius:20px;font:700 11px system-ui}.caption{display:flex;align-items:end;justify-content:space-between;gap:10px;position:relative;padding:14px 16px;background:linear-gradient(110deg,#142440,#090e19);border-top:1px solid #ffffff15}.caption small{font:700 .72rem var(--font-tech);text-transform:uppercase;letter-spacing:2px;color:#99baff}.caption h2{margin:4px 0 0;font:italic 900 clamp(1.45rem,3vw,2.4rem)/1.07 var(--font-display);overflow-wrap:anywhere}.caption>span{font:700 .8rem system-ui;color:#b1c8ee}.vehicles,.thumbs{display:flex;gap:8px;overflow-x:auto;padding:3px 0 12px;scrollbar-width:thin}.vehicles button,.thumbs button{flex:0 0 auto;cursor:pointer;border:1px solid #344360;border-radius:8px;color:#c4d4ed;background:#0d1523;padding:4px;overflow:hidden;text-align:left}.vehicles button{display:flex;align-items:center;gap:8px;max-width:180px;padding-right:10px;font-size:.76rem}.vehicles img{width:53px;height:40px;object-fit:cover;border-radius:5px}.vehicles b{display:block;color:white}.thumbs{padding:10px 12px 0}.thumbs img{width:74px;height:49px;object-fit:cover;display:block;border-radius:4px}.vehicles [aria-pressed=true],.thumbs [aria-pressed=true]{border-color:#90baff;background:#274373;box-shadow:0 0 0 1px #90baff}.info{padding:14px 16px 16px;display:grid;gap:15px}.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:7px}.spec div{padding:10px;background:#121c2d;border:1px solid #ffffff12;border-radius:8px;min-width:0}.spec small{display:block;color:#a6badb;font:600 10px var(--font-tech);text-transform:uppercase;letter-spacing:1px}.spec strong{display:block;margin-top:5px;font:700 15px system-ui;overflow-wrap:anywhere}.spec em{font-size:.75em;color:#abc3f0}.garage-mods h4{margin:0 0 7px!important;font-size:.84rem;color:#c6d9fc}.garage-mods ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}.garage-mods li{padding:5px 8px;border:1px solid #344660;border-radius:6px;background:#101b2c;color:#c0cfe6;font-size:.75rem;overflow-wrap:anywhere;max-width:100%}.edit{width:100%}.note{margin:0;text-align:center}.empty{text-align:center;border:1px dashed #344660;padding:22px;border-radius:12px;color:#b8c5d9}.empty p{margin:0 0 10px;font-size:.85rem}
+ @media(max-width:480px){.main-photo{aspect-ratio:4/3}.caption,.info{padding:12px}.photo-tools button{width:34px;height:34px}.thumbs img{width:62px;height:42px}}
  `]
 })
 export class GarageDoor {
  readonly pass=inject(PassService);
+ readonly account=inject(AccountGarageService);
  readonly cars=input.required<readonly Omit<CarInput,'claimCarId'>[]>();
- readonly owner=input('');
- readonly active=signal(false);
+ readonly editable=input(false);
  readonly index=signal(0);
  readonly photo=signal(0);
  readonly car=computed(()=>this.cars()[this.index()]??this.cars()[0]);
  readonly mods=computed(()=>(this.car()?.mods??'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean));
- enter(room:HTMLDialogElement){
-   this.index.set(0);this.photo.set(0);this.active.set(true);
-   room.showModal();room.scrollTop=0;
- }
+ constructor(){effect(()=>{const car=this.car();if(this.photo() >= (car?.photos.length||1))this.photo.set(0);});}
+ step(dir:number){const n=this.car()?.photos.length??0;if(n)this.photo.update(p=>(p+n+dir)%n);}
+ edit(v:Omit<CarInput,'claimCarId'>){if(this.editable() && 'id' in v)this.account.edit(String(v.id));}
+ status(v:Omit<CarInput,'claimCarId'>){const c=v as MyCar;return c.isHidden?'Oculto del garaje público':c.status==='pendiente'?'Cambios pendientes de aprobación':c.status==='rechazado'?'Cambios no aprobados':null;}
 }

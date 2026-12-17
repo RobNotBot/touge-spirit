@@ -1,6 +1,5 @@
 import { AirFreshener } from '../air-freshener/air-freshener';
 import { seasonPin } from '../founder-badge/season-pins';
-import { PinCase } from '../pin-case/pin-case';
 import { FounderBadge } from '../founder-badge/founder-badge';
 import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
@@ -19,6 +18,7 @@ import { Avatar } from '../avatar/avatar';
 import { CheckinQr } from '../checkin-qr/checkin-qr';
 import { Icon } from '../icon/icon';
 import { MyProfile } from '../my-profile/my-profile';
+import { PublicProfile } from '../public-profile/public-profile';
 import { AdminPanel } from '../admin-panel/admin-panel';
 import { PlateTool, type ProcessedPhoto } from '../plate-tool/plate-tool';
 import { RewardCard } from '../reward-card/reward-card';
@@ -37,8 +37,8 @@ const shortFmt = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-di
  */
 @Component({
   selector: 'app-pass',
-  styles: ['.pin-level{justify-self:start;background:#ffffff0b;border:1px solid #ffffff40;color:white;border-radius:6px;padding:6px 9px;font:700 12px var(--font-display);cursor:pointer}.pin-level:hover,.pin-level[aria-expanded=true]{border-color:var(--tone)}'],
-  imports: [AirFreshener, PinCase, FounderBadge, TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
+  styles: ['.driver-head .own-profile-link{margin-left:auto;font-size:.8rem;color:#a6c6ff;flex:none}@media(max-width:520px){.driver-head{flex-wrap:wrap;gap:.55rem!important}.driver-head .own-profile-link{margin-left:auto}.driver-head h1{padding-left:.65rem;font-size:1rem}} .pin-level{justify-self:start;background:#ffffff0b;border:1px solid #ffffff40;color:white;border-radius:6px;padding:6px 9px;font:700 12px var(--font-display);cursor:pointer}.pin-level:hover,.pin-level[aria-expanded=true]{border-color:var(--tone)}'],
+  imports: [AirFreshener, FounderBadge, TitleInfo, NgTemplateOutlet, RevealDirective, Icon, Avatar, CheckinQr, Attendance, MyProfile, PublicProfile, AdminPanel, RewardCard, PlateTool, RouteSheet],
   templateUrl: './pass.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -341,7 +341,7 @@ export class Pass {
     inject(DestroyRef).onDestroy(() => { clearInterval(timer); this.railStop(); });
     // Conecta con el backend cuando la sección se acerca a la pantalla.
     afterNextRender(() => {
-      if (location.hash === '#perfil') this.scroll.goTo('#perfil', false);
+      if (location.hash === '#perfil' || location.hash.startsWith('#perfil/')) this.scroll.goTo(location.hash, false);
       const io = new IntersectionObserver((entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           io.disconnect();

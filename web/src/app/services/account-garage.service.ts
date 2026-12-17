@@ -19,6 +19,7 @@ export class AccountGarageService {
   readonly open = signal(false);
   /** Coche de El Garaje que se quiere reclamar al abrir el diálogo. */
   readonly claim = signal<string | null>(null);
+  readonly editId = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -28,7 +29,15 @@ export class AccountGarageService {
   }
 
   show(claimId: string | null = null) {
+    this.editId.set(null);
     this.claim.set(claimId);
+    this.open.set(true);
+    void this.pass.start();
+  }
+
+  edit(id: string) {
+    this.claim.set(null);
+    this.editId.set(id);
     this.open.set(true);
     void this.pass.start();
   }

@@ -103,8 +103,14 @@
     <div class="container driver-page">
       <header class="driver-head">
         <a [href]="scroll.returnHash()"><i appIcon="arrow-left"></i> Volver</a>
-        <h1 id="account-title">Mi perfil</h1>
+        <h1 id="account-title">{{ scroll.memberAlias() ? 'Perfil del piloto' : 'Mi perfil' }}</h1>
+        @if (scroll.memberAlias() && pass.userId()) { <a href="#perfil" class="own-profile-link">Mi perfil</a> }
       </header>
+      @if (scroll.memberAlias(); as alias) {
+        @defer (when scroll.memberAlias()) {
+          <app-public-profile [alias]="alias" />
+        } @placeholder { <p role="status">Abriendo perfil…</p> }
+      } @else {
       <div [class.driver-login]="!pass.profile() || pass.recovering()">
         @switch (pass.status()) {
           @case ('closed') {
@@ -135,6 +141,7 @@
                 <button class="btn btn--primary btn--sm" type="submit" [disabled]="busy()"><span>Guardar</span></button>
               </form>
             } @else if (pass.profile(); as p) {
+              @defer (when scroll.profilePage()) {
               <app-my-profile>
                 <section class="mini-pass" aria-label="Pase de batalla">
                   <ng-container *ngTemplateOutlet="battleRail; context: {$implicit:true}" />
@@ -164,6 +171,7 @@
                 <button class="link-btn" type="button" (click)="onSignOut()" [disabled]="busy()"><i appIcon="logout"></i> Salir</button>
               </div>
               </app-my-profile>
+              } @placeholder { <p role="status">Cargando tu perfil…</p> }
             } @else if (pass.userId()) {
               <p class="pass-card__text" role="status">Cargando tu perfil…</p>
             } @else {
@@ -209,6 +217,7 @@
         }
 
       </div>
+      }
     </div>
   }
 </article>
@@ -524,7 +533,7 @@
                   <li [class]="'podium__step podium__step--' + r.pos" [class.is-me]="r.is_me">
                     <span class="podium__medal" aria-hidden="true">{{ r.pos === 1 ? '🥇' : r.pos === 2 ? '🥈' : '🥉' }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" [size]="r.pos === 1 ? 'lg' : 'md'" />
-                    <strong class="podium__name">@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="visitor.visit(r)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
+                    <strong class="podium__name">@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="scroll.visitProfile(r.alias)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
                         @if (r.title === "Fundador") { <app-founder-badge class="compact" /> }
                     <small class="podium__title">@if (r.title) { <app-title-info [name]="r.title" /> } @else { — }</small>
                     <span class="podium__xp"><b>Nv. {{ r.level }}</b> · {{ r.xp }} XP</span>
@@ -541,7 +550,7 @@
                     <span class="rank-list__pos">{{ r.pos }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" size="sm" />
                     <span class="rank-list__who">
-                      <strong>@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="visitor.visit(r)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
+                      <strong>@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="scroll.visitProfile(r.alias)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
                       <small>
                         @if (r.title === "Fundador") { <app-founder-badge class="compact" /> }
                         @if (r.title) { <app-title-info [name]="r.title" /> } @else { — }
@@ -578,5 +587,3 @@
     }
   </div>
 </section>
-
-<app-pin-case #visitor [visitor]="true" />
