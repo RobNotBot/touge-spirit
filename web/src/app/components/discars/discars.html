@@ -1,57 +1,97 @@
 @if(mini()&&room()){
- <div class="dock"><button (click)="open()">◉ Discars · {{room()?.name}}</button><button (click)="mic()?stopMic():enable()" [disabled]="deaf()||busy()||!ready()">{{mic()?'Silenciar':'Activar micro'}}</button><button class="red" (click)="exit()">Salir</button></div>
+ <div class="dock" [class.liveDock]="speakers().length">
+  <button class="dockRoom" (click)="open()">
+   <span class="statusDot" [class.connected]="ready()"></span><span><strong>{{room()?.name}}</strong><small>{{ready()?'Discars · '+(mic()?'Micro activo':'En escucha'):'Conectando…'}}</small></span>
+  </button>
+  <button (click)="toggleMic()" [disabled]="deaf()||busy()||!ready()" [class.micActive]="mic()">{{mic()?'Silenciar':'Micro'}}</button><button class="red" (click)="exit()">Salir</button>
+ </div>
 }
-<dialog #panel aria-label="Discars" (close)="close()">
-<header><div><small>TOUGE SPIRIT　/　VOZ</small><h2>DISCARS</h2></div>
-<button (click)="panel.close()">{{room()?'Minimizar':'Cerrar'}}</button></header>
+<dialog #panel class="discars" aria-label="Discars" (close)="close()">
+<header class="masthead">
+ <div class="brand"><div class="brandMark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div><small>TOUGE SPIRIT / COMUNICACIONES</small><h2>DISCARS<span>.</span></h2></div></div>
+ <button class="quiet" (click)="panel.close()">{{room()?'Minimizar':'Cerrar'}}</button>
+</header>
 @if(invited();as n){
-<section class="hero"><small>INVITACIÓN · SALA 0{{n}}</small><h3>{{names[n-1]}}</h3>
+<section class="hero inviteHero" [attr.data-tone]="rooms[n-1].accent"><img class="heroPhoto" [src]="rooms[n-1].image" alt=""><div class="heroContent"><small>INVITACIÓN A DISCARS</small><h3>{{names[n-1]}}</h3>
 @if(pass.userId()){
 <button class="main" [disabled]="slots()[n-1]>=10" (click)="join({name:names[n-1],team:''+n})">{{slots()[n-1]>=10?'Sala completa':'Entrar con el micro apagado'}}</button>
 }@else if(pass.status()==='loading'){<p>Comprobando sesión…</p>}
 @else{<p>Entra con tu cuenta de Touge Spirit para unirte.</p><a class="inviteLink" href="#perfil" (click)="loginForRoom()">Iniciar sesión</a>}
-</section>}
+</div></section>}
 @if(!pass.userId()){@if(!invited()){<p>Inicia sesión para entrar a las salas.</p>}}@else{
 @if(error()){<p role="alert">{{error()}}</p>}
 @if(notice()){<p role="status">{{notice()}}</p>}
 @if(room();as r){
  @if(callAudio;as player){@if(player.paused()){<button (click)="player.resume(true)">Reanudar audio</button>}}
- @if(mic()&&auto()){<small>El micro sigue activo al cambiar de app o apagar la pantalla. Siléncialo para dejar de transmitir.</small>}
-<section class="hero"><small>{{ready()?'● EN LÍNEA':'CONECTANDO…'}}　 /　{{peers().length}} DE 10</small><h3>{{r.name}}</h3>
-<div class="bars" aria-hidden="true">@for(i of [2,6,9,3,7,5,8,2,4,8,2,5,6,3,8,4,6,2,4,7,3,6,2];track $index){
-<i [class.on]="speakers().length" [style.animation-delay.ms]="-83*$index" [style.height.px]="speakers().length?i*4:4"></i>}</div>
+ <section class="hero activeHero" [attr.data-tone]="rooms[+r.team-1].accent" [class.transmitting]="speakers().length">
+ <img class="heroPhoto" [src]="rooms[+r.team-1].image" alt="">
+ <div class="heroContent">
+  <div class="heroStatus"><span class="connection"><i class="statusDot" [class.connected]="ready()"></i>{{ready()?'CONECTADO':'CONECTANDO…'}}</span><span class="capacityText">{{peers().length}} / 10</span></div>
+  <h3>{{r.name}}</h3>
+  <div class="bars" aria-hidden="true">@for(i of waveform;track $index){
+   <i [class.on]="speakers().length" [style.animation-delay.ms]="-83*$index" [style.height.px]="speakers().length?i*5:4"></i>}</div>
+  <p class="speakerLabel">{{speakingNames()?'Hablando: '+speakingNames():ready()?'Canal en escucha':'Estableciendo conexión de voz'}}</p>
+  <div class="capacity" [attr.aria-label]="peers().length+' de 10 plazas ocupadas'">@for(i of capacity;track i){<i [class.filled]="i<peers().length"></i>}</div>
+ </div>
 </section>
+<div class="callControls">
+ <button class="controlButton micControl" [class.micActive]="mic()" [disabled]="!ready()||busy()||deaf()" (click)="toggleMic()">
+  <span class="controlSymbol"><span class="micIcon" [class.iconOff]="!mic()" aria-hidden="true"><i></i></span></span><strong>{{busy()?'Permiso…':mic()?'Silenciar':'Activar micro'}}</strong><small>{{mic()?'MICRÓFONO ENCENDIDO':'MICRÓFONO APAGADO'}}</small>
+ </button>
+ <button class="controlButton" [class.deafActive]="deaf()" (click)="deafen()"><span class="controlSymbol"><span class="headphonesIcon" [class.iconOff]="deaf()" aria-hidden="true"></span></span><strong>{{deaf()?'Recuperar audio':'Ensordecer'}}</strong><small>{{deaf()?'SIN AUDIO':'ESCUCHANDO'}}</small></button>
+ <button class="controlButton exitControl" (click)="exit()"><span class="controlSymbol"><i appIcon="logout"></i></span><strong>Salir</strong><small>DESCONECTAR</small></button>
+</div>
+@if(mic()&&auto()){<p class="privacyHint">Tu micro sigue activo al minimizar o cambiar de app. Siléncialo para dejar de transmitir.</p>}
+
 <details class="presence"><summary>◈　{{playing()?'Jugando a '+playing():'Mostrar a qué juego'}}　⌄</summary>
 <p>Solo se comparte el nombre del juego con esta sala hasta que salgas.</p>
 <select aria-label="Juego actual" [value]="playing()" (change)="chooseGame($any($event.target).value)"><option value="">Sin actividad</option>@for(g of titles;track g.name){<option [value]="g.name">{{g.name}}</option>}</select>
 @if(playing()||autoGame()){<button (click)="chooseGame('')">Dejar de compartir</button>}
 <details><summary>Detectar en Windows</summary><p><a download href="/discars.ps1">Descarga la utilidad</a> y ejecútala con PowerShell. Lee los procesos localmente y escribe el juego reconocido en discars-live.json en el escritorio. Selecciona ese archivo en Chrome o Edge. Cierra la utilidad con Ctrl+C.</p>
 <button (click)="detect()">Seleccionar archivo</button></details><small role="status">{{hint()}}</small></details>
-<button class="library" (click)="invite(+r.team)">↗　Invitar a esta sala</button><div class="tools">
-<button class="main" [disabled]="!ready()||busy()||deaf()" (click)="mic()?stopMic():enable()">{{busy()?'Esperando permiso…':mic()?'Silenciar micro':'Activar micro'}}</button>
-<button [class.red]="deaf()" (click)="deafen()">{{deaf()?'Recuperar audio':'Ensordecer'}}</button>
-<button class="red" (click)="exit()">Salir</button></div>
+<button class="library inviteAction" (click)="invite(+r.team)">Invitar a esta sala <span>↗</span></button>
 @if(mic()){
-<meter min="0" max="100" [value]="meter()" aria-label="Nivel del micro"></meter>
+<div class="micMeter"><label>Nivel de entrada <span>{{meter()}}%</span></label><meter min="0" max="100" [value]="meter()" aria-label="Nivel del micro"></meter></div>
 <div class="tools"><button (click)="handsFree()">{{auto()?'Cambiar a pulsar para hablar':'Usar voz automática'}}</button>
 @if(!auto()){<button class="ptt" [class.main]="held()" (pointerdown)="press($event)" (pointerup)="release()" (lostpointercapture)="release()" (pointercancel)="release()" (keydown.space)="$event.preventDefault();press()" (keyup.space)="release()" (blur)="release()">Mantén para hablar</button>}</div>
 }@else{<p>Micro apagado. Solo escuchas si tienes el audio activo.</p>}
-@for(p of peers();track p.token){
+<div class="sectionHeading"><h3>En la sala</h3><span>{{peers().length}} pilotos</span></div>
+<div class="peerGrid">
+@for(p of orderedPeers();track p.token){
  <div class="peer" [class.speaking]="speakers().includes(p.token)">
  <ts-voice-card [alias]="p.alias" [mine]="p.token===token()" [live]="speakers().includes(p.token)" [banner]="activity()[p.token]?.banner||''" [game]="p.token===token()?playing():activity()[p.token]?.game||''">
  <small>{{!online().includes(p.token)?'Conectando':speakers().includes(p.token)?'Hablando':(p.token===token()?deaf():p.deaf)?'Sin audio':(p.token===token()?mic():p.mic)?'Micro activo':'En escucha'}}</small></ts-voice-card>
  @if(p.token!==token()){
- <label>{{volumes()[p.token]??100}} %<input type="range" min="0" max="150" [attr.aria-label]="'Volumen de '+p.alias" [value]="volumes()[p.token]??100" (input)="volume(p.token,+$any($event.target).value)"></label>
- <button [attr.aria-label]="'Silenciar o escuchar a '+p.alias" (click)="volume(p.token,volumes()[p.token]===0?100:0)">{{volumes()[p.token]===0?'Oír':'Mute'}}</button>}
+ <label>Volumen · {{volumes()[p.token]??100}} %<input type="range" min="0" max="150" [attr.aria-label]="'Volumen de '+p.alias" [value]="volumes()[p.token]??100" (input)="volume(p.token,+$any($event.target).value)"></label>
+ <button [attr.aria-label]="'Silenciar o escuchar a '+p.alias" (click)="volume(p.token,volumes()[p.token]===0?100:0)">{{volumes()[p.token]===0?'Oír':'Silenciar'}}</button>}
  </div>}
- <p>Al minimizar sigues en la sala con el mismo estado del micro. En móvil, el sistema puede suspender el audio al cambiar de aplicación.</p>
+</div>
+ <p class="privacyHint">Al minimizar sigues en la sala con el mismo estado del micro. En móvil, el sistema puede suspender el audio al cambiar de aplicación.</p>
 }@else{
- <h3>Salas de voz</h3><p>Entra en modo escucha y activa el micro cuando quieras. Hasta diez personas por sala.</p>
+ <div class="sectionHeading lobbyHeading"><div><h3>Salas de voz</h3><p>Entra con el micro apagado y habla cuando quieras.</p></div><span class="onlineTotal"><i class="statusDot connected"></i>{{total()}} / 30</span></div>
+ <div class="roomDeck">
  @for(name of names;track name;let i=$index){
- <div class="roomRow"><button class="room" [disabled]="slots()[i]>=10" (click)="join({name:name,team:''+(i+1)})">
- <b>0{{i+1}}</b><strong>{{name}}</strong><span>{{slots()[i]}} / 10　{{slots()[i]>=10?'Llena':'→'}}</span></button><button class="inviteBtn" [attr.aria-label]="'Invitar a '+name" (click)="invite(i+1)">↗ Invitar</button></div>}
- <button class="library" (click)="edit()">Mis juegos · {{games().length}}　→</button>
+ <article class="roomCard" [attr.data-tone]="rooms[i].accent">
+  <img class="roomPhoto" [src]="rooms[i].image" alt="">
+  <div class="roomContent">
+   <div class="roomTop"><span class="roomNumber">0{{i+1}}</span><span class="capacityText">{{slots()[i]}} / 10</span></div>
+   <h4>{{name}}</h4><p>{{rooms[i].desc}}</p>
+   <div class="capacity" [attr.aria-label]="slots()[i]+' de 10 plazas ocupadas'">@for(j of capacity;track j){<i [class.filled]="j<slots()[i]"></i>}</div>
+   <div class="roomActions"><button class="main" [disabled]="slots()[i]>=10" (click)="join({name:name,team:''+(i+1)})">{{slots()[i]>=10?'Sala completa':'Entrar'}} <span aria-hidden="true">→</span></button><button class="quiet inviteBtn" [attr.aria-label]="'Invitar a '+name" (click)="invite(i+1)">Invitar ↗</button></div>
+  </div>
+ </article>}
+ </div>
+ <button class="library gameLibrary" (click)="edit()"><span><strong>Mis juegos</strong><small>{{games().length}} seleccionados</small></span><span aria-hidden="true">→</span></button>
 }
+<details class="settings">
+ <summary>Sonidos de Discars <span>{{effects()?'Activados':'Apagados'}}</span></summary>
+ <p>Los avisos de entrada, salida y micrófono solo se reproducen en tu dispositivo.</p>
+ <label class="toggleLabel"><input type="checkbox" [checked]="effects()" (change)="updateEffects($any($event.target).checked)"> Efectos de sonido</label>
+ <label>Volumen de efectos · {{fxVolume()}} %<input type="range" min="0" max="100" [value]="fxVolume()" [disabled]="!effects()" (input)="updateEffects(effects(),+$any($event.target).value)"></label>
+ <button [disabled]="!effects()||fxVolume()===0||master()===0||deaf()||monitor.active()||monitor.waiting()" (click)="previewEffects()">Probar sonido de entrada</button>
+</details>
+<details class="settings">
+<summary>Micrófono y auriculares <span>Ajustes</span></summary>
 <div class="monitor">
 
 <p>Usa auriculares. Esta prueba apaga la transmisión y solo te oyes tú durante 30 segundos.</p>
@@ -59,7 +99,7 @@
 @if(monitor.active()){
 <meter style="display:block;width:100%;height:18px" min="0" max="100" [value]="monitor.level()" aria-label="Nivel de entrada"></meter>
 <label>Retorno · {{monitor.gain()}} % <input type="range" min="0" max="100" [value]="monitor.gain()" (input)="monitor.adjust(+$any($event.target).value)"></label>
-}</div><details><summary>Micrófono y auriculares</summary>
+}</div>
 <label>Entrada<select [disabled]="busy()" [value]="input()" (change)="changeInput($any($event.target).value)">
 <option value="">Micro del sistema</option>@for(d of inputs();track d.deviceId){<option [value]="d.deviceId">{{d.label||'Micrófono '+($index+1)}}</option>}</select></label>
 <p>Activa el micro en una sala para detectar todos los dispositivos.</p>
