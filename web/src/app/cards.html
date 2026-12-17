@@ -98,12 +98,13 @@
       <h3>{{c.name}}</h3>
       <p>{{c.cv||'—'}} CV · {{c.year||'—'}}</p><p>Mesa · {{profile(c)}}</p>
       <div class="audio">
-        <small>{{c.recording?'Grabación de referencia · '+c.recording.name:'Simulación · '+c.engine.label}}</small>
+        <small>{{sampleLabel(c)}}</small>
         <div>
           <button (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
-          <button (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':c.recording?'▶ Segundo corte':'▶ Petardeo'}}</button>
+          <button (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Segundo corte'}}</button>
         </div>
       </div>
+      @if(!c.recording){<a href="/sfx/creditos.txt" target="_blank" rel="noopener">Fuentes de audio ↗</a>}
       @if(c.recording;as rec){
         <p class="note"><a [href]="rec.url" target="_blank" rel="noopener noreferrer">{{rec.author}} · Wikimedia Commons ↗</a> · <a [href]="'https://creativecommons.org/licenses/'+rec.license+'/'" target="_blank" rel="noopener noreferrer">CC {{rec.license}}</a>. Puede variar el año, el motor o el escape.</p>
       }
@@ -250,7 +251,7 @@
     </button>
     <button class="preview" [attr.aria-label]="(playing()===c.id+':motor'?'Parar ':'Escuchar motor de ')+c.name" (click)="listen(c,'motor')">{{playing()===c.id+':motor'?'■ Parar':'▶ Motor'}}</button>
     @if(mode()!=='game'){
-      <button class="preview" [attr.aria-label]="(playing()===c.id+':pops'?'Parar sonido de ':'Escuchar segundo sonido de ')+c.name" (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':c.recording?'▶ Segundo corte':'▶ Petardeo'}}</button>
+      <button class="preview" [attr.aria-label]="(playing()===c.id+':pops'?'Parar sonido de ':'Escuchar segundo sonido de ')+c.name" (click)="listen(c,'pops')">{{playing()===c.id+':pops'?'■ Parar':'▶ Segundo corte'}}</button>
     }
     </div>
     }
