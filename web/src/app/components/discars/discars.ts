@@ -18,12 +18,13 @@ type RoomMember={alias:string|null;avatar:CarPhoto|null};
 type Info={games:string[]|null;slots:number[];roster?:RoomMember[][]};
 type Link={ch:RealtimeChannel;ready:boolean;next:number;last:number};
 @Component({imports:[VoiceCard,Icon,Avatar],
- selector:'app-discars',templateUrl:'./discars.html',styleUrls:['./discars.css','./mixer.css','./connection.css'],
+ selector:'app-discars',templateUrl:'./discars.html',styleUrls:['./discars.css','./mixer.css','./connection.css','./call-deck.css'],
  host:{'(document:visibilitychange)':'visibility()', '(window:pagehide)':'leave()', '(window:blur)':'release()', '(window:online)':'networkChanged(true)', '(window:offline)':'networkChanged(false)'}
 })
 export class Discars implements OnDestroy {
  readonly pass=inject(PassService);
  panel=viewChild.required<ElementRef<HTMLDialogElement>>('panel');
+ content=viewChild<ElementRef<HTMLDivElement>>('content');
  picker=viewChild.required<ElementRef<HTMLDialogElement>>('picker');
  readonly names=['El garaje','La parrilla','Box 03'];
  readonly rooms=[
@@ -34,7 +35,15 @@ export class Discars implements OnDestroy {
  readonly capacity=Array.from({length:10},(_,i)=>i);
  readonly total=computed(()=>this.slots().reduce((a,b)=>a+b,0));
  readonly presenceRoster=signal<RoomMember[][]|null>(null);
- readonly liveCount=computed(()=>this.peers().filter(p=>this.pilotState(p)==='speaking').length);
+ readonly activeSpeakers=computed(()=>this.peers().filter(p=>this.pilotState(p)==='speaking'));
+ readonly liveCount=computed(()=>this.activeSpeakers().length);
+ readonly callActivityLabel=computed(()=>{
+  if(!this.ready())return this.connectionLabel();
+  const active=this.activeSpeakers();
+  if(!active.length)return this.health()==='partial'?this.connectionLabel():'Nadie hablando';
+  const first=active[0];
+  return (first.token===this.token()?'Tú':first.alias)+(active.length>1?' +'+(active.length-1):'')+' hablando';
+ });
  pilotState(p:Pilot):'speaking'|'listening'|'muted'|'deaf'|'connecting'{
   if(!this.activeLinks().includes(p.token))return 'connecting';
   const self=p.token===this.token();
@@ -320,8 +329,9 @@ export class Discars implements OnDestroy {
   this.error.set('');void this.info();void this.devices();
   clearInterval(this.polling);this.polling=window.setInterval(()=>{if(!this.room()&&!document.hidden)void this.info()},5000);
  }
- close(){this.monitor.stop();clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
- exit(){const end=this.fx('exit');this.leave(end);void this.info()}
+ close(){this.monitor.stop();this.release();clearInterval(this.polling);if(this.room())this.mini.set(true);else this.leave()}
+ exit(){const end=this.fx('exit');this.leave(end);this.resetScroll();void this.info()}
+ private resetScroll(){this.panel().nativeElement.scrollTop=0;const content=this.content();if(content)content.nativeElement.scrollTop=0}
  private otherPilot(token:string){return token!==this.token()&&this.peers().some(p=>p.token===token)}
  heardVolume(token:string){return heardVolume(this.mixer(),token)}
  locallyMuted(token:string){return pilotMix(this.mixer(),token).muted}
@@ -387,7 +397,7 @@ export class Discars implements OnDestroy {
   this.networkOnline.set(navigator.onLine);
   if(!this.networkOnline()){this.error.set('Sin conexión a internet. Vuelve a intentarlo cuando tengas red.');return}
   this.membershipFresh.set(false);
-  this.invited.set(0);this.clearInvite();this.room.set(room);this.panel().nativeElement.scrollTop=0;this.error.set('');this.notice.set('');
+  this.invited.set(0);this.clearInvite();this.room.set(room);this.resetScroll();this.error.set('');this.notice.set('');
   const seq=++this.generation;
   this.token.set(crypto.randomUUID());
   try{
@@ -537,13 +547,14 @@ export class Discars implements OnDestroy {
   if(keys.join()!==this.speakers().join())this.speakers.set(keys);
   
  }
+ pressKey(e:Event){e.preventDefault();if(!(e as KeyboardEvent).repeat)this.press()}
  press(e?:PointerEvent){
-  if(!this.mic()||this.held()||this.auto()||!this.ready())return;
-  if(e){if(!e.isPrimary||e.button!==0)return;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}
+  if(!this.panel().nativeElement.open||!this.mic()||this.held()||this.auto()||!this.ready())return;
+  if(e){if(!e.isPrimary||e.button!==0)return;try{(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)}catch{return}}
   this.held.set(true);
   this.limit=window.setTimeout(()=>this.release(),30000);
  }
- release(){clearTimeout(this.limit);this.held.set(false)}
+ release(){clearTimeout(this.limit);if(!this.held())return;this.held.set(false);this.until.delete(this.token());this.speakers.update(keys=>keys.filter(key=>key!==this.token()))}
  handsFree(){this.release();this.hang=0;this.auto.update(v=>!v)}
  stopMic(){
   this.micRequest++;this.busy.set(false);this.release();this.auto.set(false);this.hang=0;
