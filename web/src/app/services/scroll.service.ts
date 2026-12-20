@@ -20,13 +20,14 @@ export class ScrollService {
   readonly passTab = signal<'pase' | 'misiones' | 'recompensas'>('pase');
   readonly profilePage = signal(false);
   readonly memberAlias = signal<string | null>(null);
+  readonly routeRequest = signal<string | null>(null);
   readonly returnHash = signal('#inicio');
   readonly menuOpen = signal(false);
 
   constructor() {
     if (!this.isBrowser) return; // al prerenderizar no hay navegador
     window.addEventListener('hashchange', () => {
-      if (this.profilePage() || location.hash.startsWith('#perfil/') || ['#perfil', '#misiones', '#pase'].includes(location.hash)) this.goTo(location.hash || '#inicio', false);
+      if (this.profilePage() || location.hash.startsWith('#perfil/') || location.hash.startsWith('#ruta-') || this.routeRequest() || ['#perfil', '#misiones', '#pase'].includes(location.hash)) this.goTo(location.hash || '#inicio', false);
     });
     this.doc.addEventListener('click', (e) => this.onClick(e));
     // Con el menú móvil abierto, la página de debajo no hace scroll
@@ -56,10 +57,12 @@ export class ScrollService {
     try { target = decodeURIComponent(hash.slice(1)); }
     catch { return false; }
     const alias = target.startsWith('perfil/') ? target.slice(7) : null;
-    const el = target ? this.doc.getElementById(alias ? 'perfil' : target) : null;
+    const route = /^ruta-([0-9a-f-]{36})$/i.exec(target)?.[1] ?? null;
+    const el = target ? this.doc.getElementById(alias ? 'perfil' : route ? 'pase' : target) : null;
     if (!el) return false;
     if (hash === '#misiones') this.passTab.set('misiones');
-    if (hash === '#pase') this.passTab.set('pase');
+    if (hash === '#pase' || route) this.passTab.set('pase');
+    this.routeRequest.set(route);
     const profile = hash === '#perfil' || !!alias;
     if (this.profilePage() && !profile && this.doc.getElementById('perfil')?.contains(el)) {
       el.scrollIntoView();

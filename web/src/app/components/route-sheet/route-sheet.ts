@@ -5,6 +5,7 @@ import { PassService } from '../../services/pass.service';
 import { convoyColor } from '../../utils/spots';
 import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
+import { ParkingPlanner } from '../parking-planner/parking-planner';
 
 interface Driver extends RoutePerson { manual?: boolean }
 interface Board {
@@ -21,7 +22,7 @@ interface Msg { ok: boolean; text: string }
 
 @Component({
   selector: 'app-route-sheet',
-  imports: [Icon, Avatar],
+  imports: [Icon, Avatar, ParkingPlanner],
   templateUrl: './route-sheet.html',
   styleUrl: './route-sheet.css',
   encapsulation: ViewEncapsulation.None,
@@ -58,6 +59,7 @@ export class RouteSheet {
   protected readonly pendingCar = computed(() => this.pass.myCars().some((c) => c.status === 'pendiente' && !c.isPublished));
   protected readonly parking = 'https://maps.app.goo.gl/RzCDmdw4m8aR1Ajb8';
   protected readonly board = signal<Board>(emptyBoard());
+  protected readonly parkingMode = signal(true);
   protected readonly selected = signal<Driver | null>(null);
   protected readonly target = signal<string | null>(null);
   protected readonly feedback = signal('');
@@ -250,6 +252,7 @@ export class RouteSheet {
           this.feedback.set('');
           this.selected.set(null);
           this.board.set(emptyBoard());
+          this.parkingMode.set(true);
           void this.load(true);
         } else if (d.open) d.close();
       });
