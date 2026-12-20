@@ -22,7 +22,7 @@ import { Icon } from '../icon/icon';
       <span class="rw__type">{{ moon() ? '◆ Banner épico' : r.type === 'banner' ? '» Banner raro' : type().label }}@if (r.photo) { · con foto }</span>
       <span class="visually-hidden">{{ lockedPremium() ? 'Solo premium' : state().label }}</span>
       @if (claimable()) {
-        <button class="rw__claim" type="button" [disabled]="busy()" (click)="claim.emit()">Reclamar</button>
+        <button class="rw__claim" type="button" [disabled]="busy()" (click)="claim.emit()">{{ claimLabel() }}</button>
       } @else if (r.state === 'pending') {
         <span class="rw__chip rw__chip--pending">Pendiente</span>
       } @else if (r.state === 'done') {
@@ -54,6 +54,7 @@ export class RewardCard {
   readonly noPremium = input(false);
   readonly mine = input(false);
   readonly busy = input(false);
+  readonly claimLabel = input('Reclamar');
   readonly claim = output<void>();
 
   protected readonly type = computed(() => REWARD_TYPE[this.reward()?.type ?? 'objeto']);
