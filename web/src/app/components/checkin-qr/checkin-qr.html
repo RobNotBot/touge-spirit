@@ -1,19 +1,96 @@
-<dialog class="qr-modal" #dialog aria-labelledby="qr-title" (close)="close()">
+<dialog class="qr-modal" #dialog aria-labelledby="qr-title" (close)="close()" (cancel)="cancelDialog($event)" [class.qr-modal--unlocked]="!!unlock()">
   <div class="qr-modal__inner">
-    <button class="icon-btn qr-modal__close" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
-    <p class="eyebrow">Tu pase · {{ pass.season()?.name }}</p>
-    <h2 class="qr-modal__title" id="qr-title">{{ pass.profile()?.alias }}</h2>
-    @if (validated(); as v) {
-      <p class="qr-modal__ok" role="status"><i appIcon="circle-check"></i>¡Validado! {{ v }}</p>
-    }
-    <div class="qr-modal__code">
-      <canvas #canvas role="img" aria-label="Tu código QR de asistencia"></canvas>
-    </div>
-    @if (error(); as e) {
-      <p class="pass-msg" role="alert">{{ e }}</p>
+    @if (unlock(); as unlocked) {
+      <div class="qr-celebration">
+        <section class="ts-event" [attr.data-phase]="announcement() ? 'announce' : openingGift() ? 'opening' : giftOpened() ? 'revealed' : 'closed'">
+          <div class="ts-lines" aria-hidden="true"></div>
+          <div class="ts-sparks" [class.burst]="giftOpened()" aria-hidden="true">
+            @for (spark of sparks; track $index) {
+              <i [style.--x]="spark.x" [style.--y]="spark.y" [style.--size]="spark.size" [style.--color]="spark.color" [style.--dx]="spark.dx" [style.--dy]="spark.dy" [style.--delay]="spark.delay"></i>
+            }
+          </div>
+          <button class="ts-dismiss" type="button" aria-label="Cerrar" [disabled]="claimBusy()" (click)="close()">×</button>
+          @if (announcement()) {
+            <div class="ts-content ts-announcement">
+              <img class="ts-brand" src="/img/logo-full-640.webp" alt="Touge Spirit">
+              <div class="ts-announcement-center" role="status" aria-live="polite">
+                <p class="ts-validated"><i appIcon="circle-check"></i> Asistencia validada</p>
+                <header class="ts-heading" id="qr-title"><p>¡Nuevo nivel</p><h2>DESBLOQUEADO!</h2></header>
+                <div class="ts-number"><span>NIVEL</span><strong>{{ unlocked.level < 10 ? '0' + unlocked.level : unlocked.level }}</strong></div>
+                @if (validated(); as activity) { <p class="ts-xp">{{ activity }}</p> }
+              </div>
+              <button class="ts-open-label" type="button" (click)="continueAnnouncement()">{{ currentReward() ? 'Toca para continuar' : 'Continuar' }}</button>
+            </div>
+          } @else if (!giftOpened()) {
+            <div class="ts-content ts-box-screen">
+              <p class="ts-validated">Nivel {{ unlocked.level < 10 ? '0' + unlocked.level : unlocked.level }} desbloqueado</p>
+              <h2 class="ts-box-title" id="qr-title">Tu recompensa</h2>
+              @if (currentReward()) {
+                <button class="ts-gift-button" type="button" (click)="openGift()" [disabled]="openingGift()" aria-label="Toca para abrir la caja de Touge Spirit">
+                  <span class="ts-glow" aria-hidden="true"></span><span class="ts-rays" aria-hidden="true"></span>
+                  <span class="ts-shoebox" aria-hidden="true">
+                    <span class="ts-box-shadow"></span>
+                    <span class="ts-case-base"><span class="ts-base-left"></span><span class="ts-base-front"></span><span class="ts-base-interior"></span><span class="ts-base-notch"></span></span>
+                    <span class="ts-case-lid"><span class="ts-lid-top"></span><span class="ts-lid-left"></span><span class="ts-lid-front"></span><img src="/img/logo-full-640.webp" alt=""></span>
+                  </span>
+                  <span class="ts-open-label">{{ openingGift() ? 'Abriendo caja…' : 'Toca para abrir' }}</span>
+                </button>
+                <p class="ts-sub">{{ rewards().length - rewardIndex() === 1 ? '1 recompensa te espera' : (rewards().length - rewardIndex()) + ' recompensas te esperan' }}</p>
+              } @else {
+                <p class="ts-sub">¡Sigue participando para desbloquear más recompensas!</p>
+                <button class="ts-primary" type="button" (click)="close()">Continuar</button>
+              }
+            </div>
+          } @else if (currentReward(); as entry) {
+            <div class="ts-content ts-reveal">
+              <p class="ts-validated"><i appIcon="circle-check"></i> Nivel {{ unlocked.level }} desbloqueado</p>
+              <header class="ts-heading" id="qr-title"><p>¡Recompensa</p><h2>CONSEGUIDA!</h2></header>
+              <div class="ts-reward-stage">
+                <span class="ts-glow" aria-hidden="true"></span><span class="ts-rays" aria-hidden="true"></span>
+                <app-reward-card [reward]="entry.reward" [pin]="pin(entry.reward.name, pass.season()?.name)"
+                  [moon]="entry.level === 6 && pass.season()?.id === 1 && entry.reward.type === 'marco'"
+                  [premium]="entry.track === 'premium'" [mine]="true" [busy]="claimBusy() || !!photoTarget()"
+                  claimLabel="Reclamar recompensa" (claim)="claim(entry)" />
+              </div>
+              <p class="ts-sub">Nivel {{ entry.level }} · {{ entry.track === 'premium' ? 'Premium' : 'Gratis' }} · Recompensa {{ rewardIndex() + 1 }} de {{ rewards().length }}</p>
+              @if (photoTarget()) {
+                <section class="ts-photo" aria-label="Foto para reclamar la recompensa">
+                  <p>Esta recompensa necesita una foto.</p>
+                  @if (photoFile(); as file) {
+                    @defer (on immediate) { <app-plate-tool [file]="file" (done)="onPhoto($event)" (cancel)="photoFile.set(null)" /> }
+                  } @else {
+                    <label class="btn btn--primary btn--sm file-btn"><i appIcon="camera"></i><span>Elegir foto</span><input type="file" accept="image/*" [disabled]="claimBusy()" (change)="choosePhoto($event)"></label>
+                    <button type="button" class="link-btn" [disabled]="claimBusy()" (click)="cancelPhoto()">Cancelar</button>
+                  }
+                </section>
+              }
+              @if (claimBusy()) { <p class="ts-sub" role="status">Reclamando recompensa…</p> }
+              @if (claimMessage(); as message) { <p class="ts-confirm" [class.is-error]="!message.ok" role="status">{{ message.text }}</p> }
+              @if (entry.reward.state === 'available') {
+                <button class="ts-later" type="button" [disabled]="claimBusy() || !!photoTarget()" (click)="nextReward()">Reclamar más tarde</button>
+              } @else {
+                <button class="ts-primary" type="button" [disabled]="claimBusy()" (click)="nextReward()">{{ hasNextReward() ? 'Abrir siguiente caja' : 'Continuar' }}</button>
+              }
+            </div>
+          }
+        </section>
+      </div>
     } @else {
-      <p class="qr-modal__timer">Se renueva en <strong>{{ seconds() }} s</strong></p>
+      <button class="icon-btn qr-modal__close" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
+      <p class="eyebrow">Tu pase · {{ pass.season()?.name }}</p>
+      <h2 class="qr-modal__title" id="qr-title">{{ pass.profile()?.alias }}</h2>
+      @if (validated(); as v) {
+        <p class="qr-modal__ok" role="status"><i appIcon="circle-check"></i>¡Validado! {{ v }}</p>
+      }
+      <div class="qr-modal__code">
+        <canvas #canvas role="img" aria-label="Tu código QR de asistencia"></canvas>
+      </div>
+      @if (error(); as e) {
+        <p class="pass-msg" role="alert">{{ e }}</p>
+      } @else {
+        <p class="qr-modal__timer">Se renueva en <strong>{{ seconds() }} s</strong></p>
+      }
+      <p class="qr-modal__help">Enséñaselo a un organizador para que lo escanee. Cambia cada 30 segundos: una captura no sirve, tiene que verte allí. Sube el brillo si no lo lee.</p>
     }
-    <p class="qr-modal__help">Enséñaselo a un organizador para que lo escanee. Cambia cada 30 segundos: una captura no sirve, tiene que verte allí. Sube el brillo si no lo lee.</p>
   </div>
 </dialog>
