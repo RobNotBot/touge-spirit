@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, effe
 import { KIND_LABEL, SUPPORTER_COLOR } from '../../pass.config';
 import { AccountGarageService } from '../../services/account-garage.service';
 import { REWARD_TYPE } from '../../pass.config';
-import type { ActivityKind, CarPhoto, PassLevel, RewardType } from '../../services/pass-api';
+import type { ActivityKind, CarPhoto, PassLevel, PassRoute, RewardType } from '../../services/pass-api';
 import { resizeImage } from '../../utils/image';
+import { activityInvite } from '../../utils/activity-invite';
 import { PassService } from '../../services/pass.service';
 import { RouteSheet } from '../route-sheet/route-sheet';
 import { Icon } from '../icon/icon';
 
 type Tab = 'actividades' | 'miembros' | 'recompensas' | 'finanzas' | 'temporada' | 'talleres';
-interface Activity { id: string; title: string; kind: ActivityKind; date: string; xp: number; counts: boolean; opens: string; closes: string; attendees: number; signups: number; layout_id: number | null }
+interface Activity extends PassRoute { attendees: number; signups: number; layout_id: number | null }
 interface Member { alias: string; is_admin: boolean; is_organizer: boolean; level: number; xp: number; premium: boolean; supporter: string | null; missions: { code: string; progress: number }[] }
 interface AdminMission { code: string; title: string; description: string; kind: string; target: number; reward: string | null; physical: boolean; active: boolean }
 interface Finance {
@@ -38,7 +39,7 @@ export class AdminPanel {
   readonly closed = output<void>();
 
   protected readonly pass = inject(PassService);
-  private readonly account = inject(AccountGarageService);
+  protected readonly account = inject(AccountGarageService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly kinds = Object.entries(KIND_LABEL) as [ActivityKind, string][];
@@ -55,6 +56,7 @@ export class AdminPanel {
   protected readonly activities = signal<Activity[]>([]);
   protected readonly convoyActivity = signal<Activity | null>(null);
   protected readonly editing = signal<Partial<Activity> | null>(null);
+  protected readonly inviting = signal<{ id: string; text: string; copied: boolean | null } | null>(null);
   protected readonly members = signal<Member[]>([]);
   protected readonly memberQuery = signal('');
   protected readonly rewards = signal<RewardItem[]>([]);
@@ -86,6 +88,7 @@ export class AdminPanel {
 
   protected close() {
     this.convoyActivity.set(null);
+    this.inviting.set(null);
     this.closed.emit();
   }
 
@@ -154,11 +157,23 @@ export class AdminPanel {
     const ok = await this.act('admin_save_activity', {
       p: {
         id: this.editing()?.id ?? null, title: f.get('title'), kind: f.get('kind'), date: f.get('date'),
+        destination: f.get('destination'), meeting_point: f.get('meeting_point'), meeting_time: f.get('meeting_time'), description: f.get('description'),
         opens: local('opens'), closes: local('closes'), xp: Number(f.get('xp') || 0), layout_id: this.editing()?.layout_id ?? null,
       },
     }, 'Actividad guardada.');
-    if (ok) this.editing.set(null);
+    if (ok) { this.editing.set(null); this.inviting.set(null); }
   }
+  protected invite(a: Activity) {
+    this.inviting.set(this.inviting()?.id === a.id ? null : { id: a.id, text: activityInvite(a, location.origin, this.kindLabel[a.kind]), copied: null });
+  }
+  protected async copyInvite() {
+    const current = this.inviting();
+    if (!current) return;
+    let copied = false;
+    try { await navigator.clipboard.writeText(current.text); copied = true; } catch {}
+    if (this.inviting()?.id === current.id) this.inviting.set({ ...current, copied });
+  }
+  protected isUpcoming(a: Activity) { return new Date(a.closes).getTime() >= Date.now(); }
   protected async deleteActivity(a: Activity) {
     if (confirm(`¿Borrar «${a.title}»?`)) await this.act('admin_delete_activity', { p_id: a.id }, 'Actividad borrada.');
   }

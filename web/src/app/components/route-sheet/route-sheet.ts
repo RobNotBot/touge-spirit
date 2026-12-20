@@ -6,6 +6,9 @@ import { convoyColor } from '../../utils/spots';
 import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 import { ParkingPlanner } from '../parking-planner/parking-planner';
+import { AccountGarageService } from '../../services/account-garage.service';
+import { GarageService } from '../../services/garage.service';
+import { fold } from '../../models';
 
 interface Driver extends RoutePerson { manual?: boolean }
 interface Board {
@@ -32,8 +35,11 @@ export class RouteSheet {
   readonly route = input<PassRoute | null>(null);
   readonly adminView = input(false);
   readonly closed = output<void>();
+  readonly loginRequested = output<string>();
 
   protected readonly pass = inject(PassService);
+  protected readonly account = inject(AccountGarageService);
+  private readonly garage = inject(GarageService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly kindLabel = KIND_LABEL;
@@ -53,9 +59,17 @@ export class RouteSheet {
   });
   protected readonly requiresCar = computed(() => this.route()?.kind === 'ruta');
   protected readonly myCars = computed(() => this.pass.myCars().filter((c) =>
-    this.requiresCar() ? c.isPublished : c.status !== 'rechazado',
+    this.requiresCar() ? c.isPublished && !c.isHidden : c.status !== 'rechazado',
   ));
   protected readonly selectedCar = computed(() => this.myCars().find((c) => c.id === this.carChoice()));
+  protected readonly claimOpen = signal(false);
+  protected readonly claimQuery = signal('');
+  protected readonly claimMatches = computed(() => {
+    const query = fold(this.claimQuery().trim());
+    if (query.length < 2) return [];
+    return this.garage.staticCars().filter(c => !this.account.isClaimed(c.id) && !this.pass.myCars().some(mc => mc.claimCarId === c.id)
+      && fold([c.brand, c.model, c.owner, c.alias].join(' ')).includes(query)).slice(0, 12);
+  });
   protected readonly pendingCar = computed(() => this.pass.myCars().some((c) => c.status === 'pendiente' && !c.isPublished));
   protected readonly parking = 'https://maps.app.goo.gl/RzCDmdw4m8aR1Ajb8';
   protected readonly board = signal<Board>(emptyBoard());
@@ -243,6 +257,7 @@ export class RouteSheet {
   constructor() {
     effect(() => {
       const r = this.route();
+      this.pass.userId();
       const d = this.dialog().nativeElement;
       untracked(() => {
         if (r) {
@@ -253,6 +268,7 @@ export class RouteSheet {
           this.selected.set(null);
           this.board.set(emptyBoard());
           this.parkingMode.set(true);
+          this.claimOpen.set(false); this.claimQuery.set('');
           void this.load(true);
         } else if (d.open) d.close();
       });
@@ -261,7 +277,9 @@ export class RouteSheet {
 
   private async load(resetForm = false) {
     const r = this.route();
-    if (!r || !this.pass.userId()) {
+    const user = this.pass.userId();
+    if (!r || !user) {
+      this.loading.set(false);
       this.data.set(null);
       return;
     }
@@ -270,7 +288,7 @@ export class RouteSheet {
       this.pass.routePeople(r.id),
       resetForm && !this.adminView() ? this.pass.refreshGarage().catch(() => undefined) : Promise.resolve(),
     ]);
-    if (this.route()?.id !== r.id) return;
+    if (this.route()?.id !== r.id || this.pass.userId() !== user) return;
     this.loading.set(false);
     if (!res.ok) {
       this.data.set(null);
@@ -287,6 +305,16 @@ export class RouteSheet {
       this.carText.set(me?.car_text ?? '');
       this.note.set(me?.note ?? '');
     }
+  }
+
+  protected requestLogin() {
+    const r = this.route();
+    if (r) this.loginRequested.emit(r.id);
+  }
+
+  protected async refreshCars() {
+    await this.pass.refreshGarage();
+    if (!this.selectedCar() && this.myCars().length === 1) this.carChoice.set(this.myCars()[0].id);
   }
 
   protected async signup() {

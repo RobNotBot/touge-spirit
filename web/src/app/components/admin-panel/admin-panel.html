@@ -26,6 +26,10 @@
               @for (k of kinds; track k[0]) { <option [value]="k[0]" [selected]="a.kind === k[0]">{{ k[1] }}</option> }
             </select></span></label>
             <label>Fecha<input name="date" type="date" required [value]="a.date"></label>
+            <label>Destino / lugar de la actividad<input name="destination" maxlength="120" [value]="a.destination ?? ''" placeholder="Ej. Tabernas"></label>
+            <label>Punto de encuentro<input name="meeting_point" maxlength="160" [value]="a.meeting_point ?? ''" placeholder="Ej. Parking del estadio"></label>
+            <label>Hora de encuentro<input name="meeting_time" type="time" [value]="a.meeting_time ?? ''"></label>
+            <label class="wide">Información para los asistentes<textarea name="description" rows="3" maxlength="600" [value]="a.description ?? ''" placeholder="Recorrido, café, indicaciones… (opcional)"></textarea></label>
             <label>Abre el check-in<input name="opens" type="datetime-local" required [value]="a.opens"></label>
             <label>Cierra el check-in<input name="closes" type="datetime-local" required [value]="a.closes"></label>
             <label>Experiencia (XP)<input name="xp" type="number" min="0" max="1000" step="10" [value]="a.xp ?? 100"><small>100 = un nivel · 50 = medio · 0 = no suma</small></label>
@@ -41,14 +45,32 @@
           @for (a of activities(); track a.id) {
             <li>
               <span><strong>{{ a.title }}</strong><small>{{ kindLabel[a.kind] }} · {{ a.date }} · {{ a.counts && a.xp ? '+' + a.xp + ' XP' : 'no suma' }} · {{ a.signups }} apuntados · {{ a.attendees }} asistentes</small>
+                @if (a.destination || a.meeting_point || a.meeting_time) { <small>{{ a.destination }} @if(a.meeting_point){ · {{a.meeting_point}} } @if(a.meeting_time){ · {{a.meeting_time}} }</small> }
                 <small>Check-in: {{ dt(a.opens) }} → {{ dt(a.closes) }}</small></span>
               <span class="adm__row">
                 @if (pass.isAdmin()) {
                   <button class="link-btn" type="button" (click)="convoyActivity.set(a)" [attr.aria-label]="'Convoyes de ' + a.title"><i appIcon="users"></i>Convoyes</button>
                 }
+                @if (isUpcoming(a)) {
+                  <button class="link-btn adm__invite-btn" type="button" [attr.aria-expanded]="inviting()?.id === a.id" (click)="invite(a)"><i appIcon="whatsapp"></i>Compartir</button>
+                }
                 <button class="link-btn" type="button" (click)="editActivity(a)"><i appIcon="pen"></i>Editar</button>
                 <button class="link-btn link-btn--danger" type="button" (click)="deleteActivity(a)"><i appIcon="trash"></i>Borrar</button>
               </span>
+              @if (inviting(); as share) {
+                @if (share.id === a.id) {
+                  <div class="adm__invite">
+                    <strong>Invitación para WhatsApp</strong>
+                    <textarea aria-label="Mensaje de invitación" readonly [value]="share.text" rows="9"></textarea>
+                    <div class="adm__row">
+                      <a class="btn btn--primary btn--sm" [href]="account.shareUrl(share.text)" target="_blank" rel="noopener"><i appIcon="whatsapp"></i><span>Enviar por WhatsApp</span></a>
+                      <button class="btn btn--ghost btn--sm" type="button" (click)="copyInvite()"><i appIcon="copy"></i><span>{{share.copied ? 'Copiado' : 'Copiar texto'}}</span></button>
+                      <button class="link-btn" type="button" (click)="inviting.set(null)">Cerrar</button>
+                    </div>
+                    @if (share.copied === false) { <small>No se pudo copiar. Puedes seleccionar el texto o abrir WhatsApp.</small> }
+                  </div>
+                }
+              }
             </li>
           } @empty { <li><span class="acct__hint">Todavía no hay actividades en esta temporada.</span></li> }
         </ul>

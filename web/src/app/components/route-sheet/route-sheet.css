@@ -72,3 +72,14 @@
 @media (max-width: 660px) {
   .rs--board .rs__inner { padding: .5rem; gap: .6rem; }
 }
+.rs__activity-details,.rs__garage-setup,.rs__login{display:grid;gap:.55rem;min-width:0;padding:.8rem;border:1px solid var(--line-2);background:var(--bg-2);border-radius:.5rem}
+.rs__activity-details p{margin:0;font-size:.88rem;color:var(--text);overflow-wrap:anywhere}
+.rs__activity-details p .icon{color:var(--accent-hi);margin-right:.4rem}
+.rs__activity-details .rs__description{white-space:pre-wrap;color:var(--muted)}
+.rs__garage-setup strong{font-size:.95rem}
+.rs__garage-actions{display:flex;flex-wrap:wrap;gap:.4rem}
+.rs__claim-search{display:grid;gap:.5rem;min-width:0}
+.rs__claim-results{display:grid;gap:.35rem;max-height:12rem;overflow:auto}
+.rs__claim-car{display:flex;align-items:center;justify-content:space-between;gap:.5rem;text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line-2);border-radius:.4rem;padding:.55rem;font:inherit;min-height:44px;cursor:pointer}
+.rs__claim-car>span:first-child{display:grid;min-width:0;gap:.2rem}
+.rs__claim-car small{color:var(--muted)}.rs__claim-car>span:last-child{color:var(--accent-hi);font-size:.8rem}

@@ -84,7 +84,9 @@ export class MyGarage {
     const car = this.pass.myCars().find(c => c.id === this.account.editId());
     if (car) this.edit(car);
     else if (claim) this.startClaim(claim);
+    else if (this.account.newRequested() && this.pass.myCars().length < MAX_CARS) this.newCar();
     else this.view.set('list');
+    this.account.newRequested.set(false);
     if (!this.catalog()) {
       try {
         this.catalog.set(await loadCatalog());
