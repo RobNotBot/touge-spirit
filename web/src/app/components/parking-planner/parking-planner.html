@@ -7,9 +7,9 @@
         <div>
           <p class="pk-kicker">Parking del estadio</p>
           <h3>{{admin() ? 'Organizar convoyes' : 'Tu plaza de aparcamiento'}}</h3>
-          @if (editable()) { <p class="pk-hint">Arrastra los coches o toca un piloto y después una plaza. Los avisos se envían únicamente al publicar.</p> }
+          @if (editable()) { <p class="pk-hint">Arrastra un coche hasta su plaza o tócalo y elige una plaza.</p> }
         </div>
-        @if (admin()) { <button type="button" class="pk-btn" (click)="load()" [disabled]="loading()||busy()">Actualizar inscritos</button> }
+        @if (admin()) { <button type="button" class="pk-btn" (click)="load()" [disabled]="loading()||busy()">Actualizar</button> }
       </header>
       @if (!admin()) {
         @if (mySpot(); as mine) {
@@ -23,9 +23,17 @@
       <div class="pk-board">
         <div class="pk-map" aria-label="Plano de plazas">
           <div class="pk-map-top"><span>PLANO DEL APARCAMIENTO</span><span>← N</span></div>
+          @if (admin() && sections().length > 1) {
+            <div class="pk-zone-switch" role="group" aria-label="Zona del aparcamiento">
+              @for (area of sections(); track area.title; let i = $index) {
+                <button type="button" [attr.aria-pressed]="activeArea()===i" (click)="activeArea.set(i)">{{area.title}}</button>
+              }
+              <button type="button" [attr.aria-pressed]="activeArea()==='all'" (click)="activeArea.set('all')">Todo</button>
+            </div>
+          }
           <div class="pk-map-grid">
-            @for (section of sections(); track section.title) {
-              <div class="pk-area">
+            @for (section of sections(); track section.title; let areaIndex = $index) {
+              <div class="pk-area" [class.pk-zone-hidden]="admin() && activeArea()!=='all' && activeArea()!==areaIndex">
                 <div class="pk-area-title">{{section.title}}</div>
                 <div class="pk-road pk-road-small">Calle</div>
                 @for (row of section.rows; track $index; let i = $index) {
@@ -51,39 +59,49 @@
               </div>
             }
           </div>
-          <p class="pk-legend"><span><i class="pk-key pk-key-ref"></i> Fantasma</span><span><i class="pk-key pk-key-me"></i> Tu plaza</span><span class="pk-star">★ Líder</span></p>
+          <p class="pk-legend"><span><i class="pk-key pk-key-ref"></i> Fantasma</span>@if(!admin()){<span><i class="pk-key pk-key-me"></i> Tu plaza</span>}<span class="pk-star">★ Líder</span></p>
         </div>
         @if (admin()) {
-          <aside class="pk-sidebar" data-parking-pool>
-            <div class="pk-side-heading"><strong>Pilotos sin plaza</strong><span>{{pool().length}}</span></div>
-            @if (editable()) {
+          <aside class="pk-sidebar">
+            <div class="pk-tray" data-parking-pool>
+              <div class="pk-side-heading"><strong>Sin plaza <span>{{pool().length + (reference().spot ? 0 : 1)}}</span></strong><small class="pk-swipe">Desliza ↔</small></div>
+              @if (editable()) {
+                <div class="pk-pool" aria-label="Coches arrastrables">
               @if(!reference().spot){
                 <button class="pk-driver pk-ref-driver" [class.pk-selected]="selected()===refId" [attr.data-parking-driver]="refId" type="button" (click)="select(refId)">
-                  <span class="pk-car" [style.--paint]="paint(reference().color)"><i></i><b></b><em></em><small></small></span><span><strong>Fantasma · Ghosty</strong><small>Celica · Referencia</small></span><span class="pk-grip">⋮⋮</span>
+                  <span class="pk-car" [style.--paint]="paint(reference().color)"><i></i><b></b><em></em><small></small></span><span><strong>Fantasma</strong><small>Ghosty · Referencia</small><small class="pk-tray-color">{{reference().color}}</small></span><span class="pk-grip">⋮⋮</span>
                 </button>
               }
               @for (p of pool();track p.id) {
                 <button class="pk-driver" [class.pk-selected]="selected()===p.id" [attr.data-parking-driver]="p.id" type="button" (click)="select(p.id)">
                   <span class="pk-car" [style.--paint]="paint(p.color)"><i></i><b></b><em></em><small></small></span>
-                  <span><strong>{{p.alias}}</strong><small>{{p.car||'Coche sin indicar'}} · {{p.color||'Sin color'}}</small>@if(p.guest){<small>Invitado sin cuenta</small>}</span><span class="pk-grip">⋮⋮</span>
+                  <span><strong>{{p.alias}}</strong><small class="pk-tray-model">{{p.car||'Coche sin indicar'}}</small><small class="pk-tray-color">{{p.color||'Sin color'}} @if(p.guest){ · Invitado}</small></span><span class="pk-grip">⋮⋮</span>
                 </button>
-              } @empty {<p class="pk-hint">Todos los pilotos tienen plaza.</p>}
+              } @empty { @if(reference().spot){<p class="pk-hint pk-pool-empty">Todos los coches están colocados.</p>} }
+                </div>
               @if(selected()){
                 <div class="pk-edit">
-                  <strong>{{selectionName()}}</strong>
-                  <span>Color: {{selectionColor()||'sin indicar'}}</span>
+                  <div class="pk-edit-heading"><strong>{{selectionName()}}</strong><span>{{selectionColor()||'Elige color'}}</span><button class="pk-clear" type="button" aria-label="Cancelar selección" (click)="selected.set(null)">×</button></div>
                   <div class="pk-colors">
                     @for(c of palette;track c.key){<button class="pk-swatch" type="button" [attr.aria-label]="'Color '+c.key" [attr.aria-pressed]="selectionColor()===c.key" [style.--paint]="c.hex" (click)="changePaint(c.key)"></button>}
                   </div>
                   <div class="pk-edit-actions">
                     @if (selectedPilot()?.spot || (selected()===refId && reference().spot)){<button class="pk-btn" type="button" (click)="returnToPool()">Devolver a lista</button>}
                     @if(selectedPilot()?.guest||selectedPilot()?.added){<button class="pk-btn" type="button" (click)="removeAdded()">Quitar del plano</button>}
-                    <button class="pk-btn" type="button" (click)="selected.set(null)">Cancelar</button>
+
                   </div>
                 </div>
               }
+              } @else {<p class="pk-hint">Esta ruta no admite más cambios.</p>}
+            </div>
+            @if (editable()) {
+              <div class="pk-add-drawers">
+                <div class="pk-add-buttons">
+                  <button class="pk-btn" type="button" [attr.aria-expanded]="addMode()==='member'" (click)="addMode.set(addMode()==='member'?null:'member')">+ Usuario web</button>
+                  <button class="pk-btn" type="button" [attr.aria-expanded]="addMode()==='guest'" (click)="addMode.set(addMode()==='guest'?null:'guest')">+ Invitado</button>
+                </div>
+                @if (addMode()==='member') {
               <section class="pk-add-section">
-                <h4>Añadir de la web</h4>
                 <label>Buscar usuario registrado<input [value]="query()" (input)="searchInput($event)" type="search" placeholder="Nombre o apodo"></label>
                 @if (searching()) {<p class="pk-hint">Buscando…</p>}
                 <div class="pk-members">
@@ -96,13 +114,16 @@
                   <button type="button" class="pk-btn pk-primary" (click)="addMember()">Añadir al borrador</button>
                 }
               </section>
+                }
+                @if (addMode()==='guest') {
               <form class="pk-add-section" (submit)="addGuest($event)">
-                <h4>Invitado sin cuenta</h4>
                 <label>Nombre<input [value]="guestName()" (input)="guestName.set(value($event))" maxlength="48" required placeholder="Nombre o apodo"></label>
                 <label>Coche<input [value]="guestCar()" (input)="guestCar.set(value($event))" maxlength="60" placeholder="Marca y modelo"></label>
                 <button class="pk-btn pk-primary" type="submit">Añadir invitado</button>
               </form>
-            } @else {<p class="pk-hint">Esta ruta no admite más cambios.</p>}
+                }
+              </div>
+            }
           </aside>
         }
       </div>

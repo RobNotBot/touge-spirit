@@ -46,6 +46,8 @@ export class ParkingPlanner {
   protected readonly guestName = signal('');
   protected readonly guestCar = signal('');
   protected readonly selected = signal<string | null>(null);
+  protected readonly activeArea = signal<number | 'all'>(0);
+  protected readonly addMode = signal<'member' | 'guest' | null>(null);
   protected readonly hoverSpot = signal<string | null>(null);
   protected readonly ghost = signal<{ x: number; y: number; name: string; color: Paint | null } | null>(null);
   protected readonly editable = computed(() => this.admin() && this.plan()?.editable === true);
@@ -88,7 +90,7 @@ export class ParkingPlanner {
       const route = this.route(), account = this.pass.userId();
       untracked(() => {
         this.draftKey = account ? 'ts:parking:' + account + ':' + route.id : '';
-        this.plan.set(null); this.selected.set(null); this.query.set(''); this.members.set([]);
+        this.plan.set(null); this.selected.set(null); this.activeArea.set(0); this.addMode.set(null); this.query.set(''); this.members.set([]);
         this.selectedMember.set(null);this.pilots.set([]);this.reference.set(emptyReference());
         this.busy.set(false); this.dirty.set(false); this.error.set('');this.status.set('');
         if(account) void this.load(true);else this.loading.set(false);
@@ -165,7 +167,7 @@ export class ParkingPlanner {
     const car=m.cars.find(c=>c.id===this.memberCar());
     if(m.cars.length>1&&!car){this.error.set('Elige el coche con el que viene.');return;}
     this.pilots.update(p=>[...p,{id:m.id,alias:m.alias,car:car?.name??null,car_id:car?.id??null,spot:null,color:null,is_me:false,added:true}]);
-    this.selectedMember.set(null);this.selected.set(m.id);this.error.set('');
+    this.selectedMember.set(null);this.selected.set(m.id);this.addMode.set(null);this.error.set('');
     this.status.set(m.alias+' añadido al borrador. Elige color y plaza.');this.saveDraft();
   }
   protected addGuest(e: Event) {
@@ -174,7 +176,7 @@ export class ParkingPlanner {
     if(!this.editable()||!alias||this.pilots().some(p=>normalized(p.alias)===normalized(alias))||normalized(alias)==='ghosty'){this.error.set('Escribe un nombre nuevo.');return;}
     const id='guest-'+crypto.randomUUID();
     this.pilots.update(p=>[...p,{id,alias,car:car||null,car_id:null,spot:null,color:null,is_me:false,guest:true}]);
-    this.guestName.set('');this.guestCar.set('');this.selected.set(id);this.error.set('');
+    this.guestName.set('');this.guestCar.set('');this.selected.set(id);this.addMode.set(null);this.error.set('');
     this.status.set(alias+' añadido sin cuenta. Cuando publiques podrás compartirle su plaza.');this.saveDraft();
   }
   protected value(e: Event){return (e.target as HTMLInputElement).value;}
