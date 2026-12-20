@@ -18,7 +18,7 @@
       @if (!adminView() && requiresCar()) {
         <div class="rs__parking">
           <a [href]="parking" target="_blank" rel="noopener"><i appIcon="location"></i> Zona de espera en Google Maps ↗</a>
-          <p>Aparca por esta zona. Cuando llegue Ghosty, te indicará personalmente dónde colocar el coche.</p>
+          <p>Cuando publiquemos los convoyes, toma como referencia a Fantasma, el Celica de Ghosty, y consulta tu plaza en el plano.</p>
         </div>
       }
       @if (!pass.userId()) {
@@ -71,6 +71,7 @@
               <p class="rs__text">Las inscripciones de esta actividad están cerradas.</p>
             }
           </section>
+          @if(requiresCar() && d.me){<app-parking-planner [route]="r" /> }
           <section class="rs__people" aria-label="Quién va">
             <h3 class="eyebrow">Quién va · {{ d.people.length }}</h3>
             <div class="rs__cards">
@@ -91,7 +92,10 @@
             </div>
           </section>
         } @else if (boardVisible()) {
-
+          @if(requiresCar()){
+            <div class="rs__tools" aria-label="Modo de organización"><button type="button" class="btn btn--sm" [class.btn--primary]="parkingMode()" (click)="parkingMode.set(true)">Plano de plazas</button><button type="button" class="btn btn--sm" [class.btn--primary]="!parkingMode()" (click)="parkingMode.set(false)">Lista de convoyes</button></div>
+          }
+          @if(requiresCar() && parkingMode()){<app-parking-planner [route]="r" [admin]="true" (published)="refresh()" />} @else {
           <section class="rs__people" aria-labelledby="rs-people">
             <div class="rs__people-head">
               <h3 class="eyebrow" id="rs-people">Convoyes · {{ drivers().length }}</h3>
@@ -186,6 +190,7 @@
               <button type="button" class="btn btn--ghost btn--sm" (click)="addRow()"><span>+ Añadir convoy</span></button>
             }
           </section>
+          }
         } @else {
           <p class="rs__text">Necesitas permisos de administración para gestionar convoyes.</p>
         }

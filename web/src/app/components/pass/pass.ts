@@ -329,6 +329,11 @@ export class Pass {
     effect(() => {
       if (this.scroll.profilePage()) untracked(() => void this.pass.start());
     });
+    effect(() => {
+      const id=this.scroll.routeRequest(),routes=this.pass.routes();
+      if(!id)return;
+      untracked(()=>{void this.pass.start(); const r=routes.find(item=>item.id===id); if(r)this.routeOpen.set(r);});
+    });
     // Al cambiar de nivel, la galería vuelve a la primera vista
     effect(() => {
       this.selLevel();
@@ -341,7 +346,7 @@ export class Pass {
     inject(DestroyRef).onDestroy(() => { clearInterval(timer); this.railStop(); });
     // Conecta con el backend cuando la sección se acerca a la pantalla.
     afterNextRender(() => {
-      if (location.hash === '#perfil' || location.hash.startsWith('#perfil/')) this.scroll.goTo(location.hash, false);
+      if (location.hash === '#perfil' || location.hash.startsWith('#perfil/') || location.hash.startsWith('#ruta-')) this.scroll.goTo(location.hash, false);
       const io = new IntersectionObserver((entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           io.disconnect();
@@ -352,6 +357,11 @@ export class Pass {
       if (location.hash === '#misiones') this.tab.set('misiones');
       if (location.hash === '#pase' || location.hash === '#misiones') void this.pass.start();
     });
+  }
+
+  protected closeRoute() {
+    this.routeOpen.set(null);
+    if(this.scroll.routeRequest())this.scroll.goTo('#pase');
   }
 
   protected setMode(m: Mode) {

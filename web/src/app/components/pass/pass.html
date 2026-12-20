@@ -583,7 +583,7 @@
           }
         </div>
       </div>
-      @defer (when !!routeOpen()) { <app-route-sheet [route]="routeOpen()" (closed)="routeOpen.set(null)" /> }
+      @defer (when !!routeOpen()) { <app-route-sheet [route]="routeOpen()" (closed)="closeRoute()" /> }
     }
   </div>
 </section>

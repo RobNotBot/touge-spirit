@@ -1,0 +1,129 @@
+@if (loading() && !plan()) { <p class="pk-hint" role="status">Cargando plano de aparcamiento…</p> }
+@if (admin() && error()) { <p class="pk-error" role="alert">{{error()}}</p> }
+@if (plan(); as data) {
+  @if (data.available) {
+    <section class="pk" [class.pk-admin]="admin()" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerEnd($event)" (pointercancel)="pointerEnd($event,true)">
+      <header class="pk-head">
+        <div>
+          <p class="pk-kicker">Parking del estadio</p>
+          <h3>{{admin() ? 'Organizar convoyes' : 'Tu plaza de aparcamiento'}}</h3>
+          @if (editable()) { <p class="pk-hint">Arrastra los coches o toca un piloto y después una plaza. Los avisos se envían únicamente al publicar.</p> }
+        </div>
+        @if (admin()) { <button type="button" class="pk-btn" (click)="load()" [disabled]="loading()||busy()">Actualizar inscritos</button> }
+      </header>
+      @if (!admin()) {
+        @if (mySpot(); as mine) {
+          <div class="pk-directions">
+            <div class="pk-you"><small>Tu plaza</small><strong>Convoy {{mine.convoy}} · Plaza {{mine.plaza}}</strong><span>{{myPilot()?.alias}} · {{myPilot()?.color}} @if(mine.leader){ · Líder}</span><a [href]="navigateUrl(mine)" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div>
+            @if(refSpot(); as ref){<div class="pk-reference"><small>Tu referencia · Fantasma</small><strong>El Celica de Ghosty</strong><span>Convoy {{ref.convoy}} · Plaza {{ref.plaza}} · {{reference().color}}</span><a [href]="navigateUrl(ref)" target="_blank" rel="noopener">Localizar Fantasma ↗</a></div>}
+          </div>
+          <p class="pk-hint">Toma como referencia a Fantasma, el Toyota Celica de Ghosty. {{relativeHint()}}</p>
+        } @else { <p class="pk-hint">Todavía no tienes una plaza asignada.</p> }
+      }
+      <div class="pk-board">
+        <div class="pk-map" aria-label="Plano de plazas">
+          <div class="pk-map-top"><span>PLANO DEL APARCAMIENTO</span><span>← N</span></div>
+          <div class="pk-map-grid">
+            @for (section of sections(); track section.title) {
+              <div class="pk-area">
+                <div class="pk-area-title">{{section.title}}</div>
+                <div class="pk-road pk-road-small">Calle</div>
+                @for (row of section.rows; track $index; let i = $index) {
+                  @if(i===2){<div class="pk-road"><span>Calle de circulación</span></div>}
+                  @else if(i>0){<div class="pk-back"></div>}
+                  <div class="pk-convoy">{{row.convoy ? 'Convoy '+row.convoy+' · '+(row.up?'↑':'↓') : 'Fuera del plano'}}</div>
+                  <div class="pk-spaces" [style.--cols]="row.spots.length||5">
+                    @for(s of row.spots;track s.id){
+                      @let p = at(s.id);
+                      @let isRef = reference().spot===s.id;
+                      <button type="button" class="pk-spot" [class.pk-down]="!row.up" [class.pk-occupied]="!!p||isRef" [class.pk-ref]="isRef" [class.pk-mine]="!admin()&&p?.is_me" [class.pk-selected]="selected() && (isRef ? selected()===refId : selected()===p?.id)" [class.pk-over]="hoverSpot()===s.id" [disabled]="!editable()||busy()" [attr.data-parking-spot]="s.id" [attr.data-parking-driver]="isRef?refId:p?.id??null" [attr.aria-label]="'Convoy '+s.convoy+', plaza '+s.plaza+(isRef?', Fantasma, '+reference().color:p?', '+p.alias+', '+(p.color||'sin color'):', libre')" (click)="clickSpot(s)">
+                        <span class="pk-number">{{s.plaza}} @if(s.leader){<span class="pk-star">★</span>}</span>
+                        @if(isRef||p){
+                          <span class="pk-car" [style.--paint]="paint(isRef?reference().color:p?.color)"><i></i><b></b><em></em><small></small></span>
+                          <span class="pk-name">{{isRef?'Fantasma':p?.alias}}</span>
+                          <span class="pk-color">{{isRef?reference().color:p?.color||'Sin color'}}</span>
+                        } @else {<span class="pk-empty">+</span>}
+                      </button>
+                    } @empty { @for(x of [1,2,3,4,5];track x){<div class="pk-no-spot">—</div>} }
+                  </div>
+                }
+                <div class="pk-road pk-road-small">Calle</div>
+              </div>
+            }
+          </div>
+          <p class="pk-legend"><span><i class="pk-key pk-key-ref"></i> Fantasma</span><span><i class="pk-key pk-key-me"></i> Tu plaza</span><span class="pk-star">★ Líder</span></p>
+        </div>
+        @if (admin()) {
+          <aside class="pk-sidebar" data-parking-pool>
+            <div class="pk-side-heading"><strong>Pilotos sin plaza</strong><span>{{pool().length}}</span></div>
+            @if (editable()) {
+              @if(!reference().spot){
+                <button class="pk-driver pk-ref-driver" [class.pk-selected]="selected()===refId" [attr.data-parking-driver]="refId" type="button" (click)="select(refId)">
+                  <span class="pk-car" [style.--paint]="paint(reference().color)"><i></i><b></b><em></em><small></small></span><span><strong>Fantasma · Ghosty</strong><small>Celica · Referencia</small></span><span class="pk-grip">⋮⋮</span>
+                </button>
+              }
+              @for (p of pool();track p.id) {
+                <button class="pk-driver" [class.pk-selected]="selected()===p.id" [attr.data-parking-driver]="p.id" type="button" (click)="select(p.id)">
+                  <span class="pk-car" [style.--paint]="paint(p.color)"><i></i><b></b><em></em><small></small></span>
+                  <span><strong>{{p.alias}}</strong><small>{{p.car||'Coche sin indicar'}} · {{p.color||'Sin color'}}</small>@if(p.guest){<small>Invitado sin cuenta</small>}</span><span class="pk-grip">⋮⋮</span>
+                </button>
+              } @empty {<p class="pk-hint">Todos los pilotos tienen plaza.</p>}
+              @if(selected()){
+                <div class="pk-edit">
+                  <strong>{{selectionName()}}</strong>
+                  <span>Color: {{selectionColor()||'sin indicar'}}</span>
+                  <div class="pk-colors">
+                    @for(c of palette;track c.key){<button class="pk-swatch" type="button" [attr.aria-label]="'Color '+c.key" [attr.aria-pressed]="selectionColor()===c.key" [style.--paint]="c.hex" (click)="changePaint(c.key)"></button>}
+                  </div>
+                  <div class="pk-edit-actions">
+                    @if (selectedPilot()?.spot || (selected()===refId && reference().spot)){<button class="pk-btn" type="button" (click)="returnToPool()">Devolver a lista</button>}
+                    @if(selectedPilot()?.guest||selectedPilot()?.added){<button class="pk-btn" type="button" (click)="removeAdded()">Quitar del plano</button>}
+                    <button class="pk-btn" type="button" (click)="selected.set(null)">Cancelar</button>
+                  </div>
+                </div>
+              }
+              <section class="pk-add-section">
+                <h4>Añadir de la web</h4>
+                <label>Buscar usuario registrado<input [value]="query()" (input)="searchInput($event)" type="search" placeholder="Nombre o apodo"></label>
+                @if (searching()) {<p class="pk-hint">Buscando…</p>}
+                <div class="pk-members">
+                  @for(m of membersAvailable();track m.id){
+                    <button type="button" class="pk-member" [class.pk-selected]="selectedMember()?.id===m.id" (click)="pickMember(m)"><strong>{{m.alias}}</strong><span>{{m.cars.length===1?m.cars[0].name:m.cars.length+' coches'}}</span></button>
+                  } @empty {<p class="pk-hint">No hay más usuarios con ese nombre.</p>}
+                </div>
+                @if(selectedMember();as m){
+                  <label>Coche de {{m.alias}}<select [value]="memberCar()" (change)="memberCar.set(value($event))"><option value="">Sin indicar</option>@for(c of m.cars;track c.id){<option [value]="c.id">{{c.name}}</option>}</select></label>
+                  <button type="button" class="pk-btn pk-primary" (click)="addMember()">Añadir al borrador</button>
+                }
+              </section>
+              <form class="pk-add-section" (submit)="addGuest($event)">
+                <h4>Invitado sin cuenta</h4>
+                <label>Nombre<input [value]="guestName()" (input)="guestName.set(value($event))" maxlength="48" required placeholder="Nombre o apodo"></label>
+                <label>Coche<input [value]="guestCar()" (input)="guestCar.set(value($event))" maxlength="60" placeholder="Marca y modelo"></label>
+                <button class="pk-btn pk-primary" type="submit">Añadir invitado</button>
+              </form>
+            } @else {<p class="pk-hint">Esta ruta no admite más cambios.</p>}
+          </aside>
+        }
+      </div>
+      @if (admin()) {
+        <footer class="pk-footer">
+          <div><strong>{{filled()}} / {{pilots().length}} pilotos listos</strong><small>{{reference().spot?'Fantasma colocado':'Coloca Fantasma como referencia'}}</small></div>
+          @if(editable()){<button class="pk-btn pk-primary" type="button" [disabled]="!canPublish()" (click)="publish()">{{busy()?'Publicando…':'Publicar convoys y avisar'}}</button>}
+        </footer>
+        @if (status()) {<p class="pk-status" role="status">{{status()}}</p>}
+        @if (data.published && !dirty()) {
+          <section class="pk-shares">
+            <h4>Compartir plazas</h4>
+            @for(p of pilots();track p.id){
+              @if (p.spot) {
+                <div class="pk-share-row"><span><strong>{{p.alias}}</strong> · Plaza {{spot(p.spot)?.plaza}} @if(p.guest){<small>Invitado</small>}</span><button class="pk-btn" type="button" (click)="copyPilot(p)">Copiar mensaje</button><button class="pk-btn pk-primary" type="button" (click)="sharePilot(p)">Compartir imagen</button></div>
+              }
+            }
+          </section>
+        }
+      }
+      @if(ghost();as g){<div class="pk-drag-ghost" [style.left.px]="g.x" [style.top.px]="g.y"><span class="pk-car" [style.--paint]="paint(g.color)"><i></i><b></b><em></em><small></small></span>{{g.name}}</div>}
+    </section>
+  }
+}
