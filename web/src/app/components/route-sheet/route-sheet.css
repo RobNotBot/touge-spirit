@@ -69,3 +69,6 @@
   .rs__cards { grid-template-columns: minmax(0,1fr); }
   .rs__card-actions button { min-height: 44px; }
 }
+@media (max-width: 660px) {
+  .rs--board .rs__inner { padding: .5rem; gap: .6rem; }
+}
