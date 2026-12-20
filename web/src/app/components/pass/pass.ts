@@ -334,6 +334,18 @@ export class Pass {
       if(!id)return;
       untracked(()=>{void this.pass.start(); const r=routes.find(item=>item.id===id); if(r)this.routeOpen.set(r);});
     });
+    effect(() => {
+      const profile = this.pass.profile(), routes = this.pass.routes();
+      if (!profile || !routes.length) return;
+      untracked(() => {
+        try {
+          const id = localStorage.getItem('ts:activity-return');
+          if (!id) return;
+          localStorage.removeItem('ts:activity-return');
+          if (routes.some(r => r.id === id && Date.parse(r.closes) > Date.now())) this.scroll.goTo('#ruta-' + id);
+        } catch {}
+      });
+    });
     // Al cambiar de nivel, la galería vuelve a la primera vista
     effect(() => {
       this.selLevel();
@@ -357,6 +369,12 @@ export class Pass {
       if (location.hash === '#misiones') this.tab.set('misiones');
       if (location.hash === '#pase' || location.hash === '#misiones') void this.pass.start();
     });
+  }
+
+  protected loginForActivity(id: string) {
+    try { localStorage.setItem('ts:activity-return', id); } catch {}
+    this.routeOpen.set(null);
+    this.scroll.goTo('#perfil');
   }
 
   protected closeRoute() {

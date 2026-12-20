@@ -583,7 +583,7 @@
           }
         </div>
       </div>
-      @defer (when !!routeOpen()) { <app-route-sheet [route]="routeOpen()" (closed)="closeRoute()" /> }
+      @defer (when !!routeOpen()) { <app-route-sheet [route]="routeOpen()" (closed)="closeRoute()" (loginRequested)="loginForActivity($event)" /> }
     }
   </div>
 </section>

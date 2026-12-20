@@ -13,6 +13,14 @@
         <button class="icon-btn" type="button" aria-label="Cerrar" (click)="close()"><i appIcon="xmark"></i></button>
       </header>
 
+      @if (r.destination || r.meeting_point || r.meeting_time || r.description) {
+        <section class="rs__activity-details" aria-label="Información de la actividad">
+          @if (r.destination) { <p><i appIcon="location"></i><strong>Destino:</strong> {{r.destination}}</p> }
+          @if (r.meeting_point) { <p><i appIcon="flag-checkered"></i><strong>Punto de encuentro:</strong> {{r.meeting_point}}</p> }
+          @if (r.meeting_time) { <p><i appIcon="calendar"></i><strong>Hora de encuentro:</strong> {{r.meeting_time}}</p> }
+          @if (r.description) { <p class="rs__description">{{r.description}}</p> }
+        </section>
+      }
       @if (msg(); as m) { <p class="pass-msg" [class.is-ok]="m.ok" role="status">{{ m.text }}</p> }
 
       @if (!adminView() && requiresCar()) {
@@ -22,7 +30,7 @@
         </div>
       }
       @if (!pass.userId()) {
-        <p class="rs__text">Para apuntarte y ver quién va, <a href="#pase" (click)="close()">entra con tu cuenta</a> del pase.</p>
+        <div class="rs__login"><p class="rs__text">Entra o crea tu cuenta para apuntarte. Después volverás a esta actividad.</p><button class="btn btn--primary btn--sm" type="button" (click)="requestLogin()"><span>Entrar o crear cuenta</span></button></div>
       } @else if (loading() && !data()) {
         <p class="rs__text" role="status">Cargando…</p>
       } @else if (data(); as d) {
@@ -46,16 +54,28 @@
                 @if (carChoice() === 'otro') {
                   <label>Coche<input type="text" maxlength="60" placeholder="Marca y modelo" [value]="carText()" (input)="carText.set(val($event))"></label>
                 }
-                @if (requiresCar()) {
-                  @if (pendingCar()) {
-                    <small class="rs__hint">Tienes un coche pendiente de revisión. Podrás elegirlo cuando lo apruebe un admin.</small>
-                  }
-                  @if (!myCars().length && !pendingCar()) {
-                    <small class="rs__hint">Para apuntarte necesitas un coche aprobado. Si el tuyo ya aparece en El Garaje, abre su ficha y reclámalo. Si aún no aparece, añádelo desde Mi garaje.</small>
-                  }
-                  <a class="link-btn" href="#garaje" (click)="close()">Ir a El Garaje</a>
-                } @else if (!myCars().length) {
-                  <small class="rs__hint">¿Tu coche no está? Súbelo en «Mi garaje» y podrás elegirlo aquí.</small>
+                @if (!myCars().length) {
+                    <div class="rs__garage-setup">
+                      <strong>{{ pendingCar() ? 'Tu coche está pendiente de revisión' : requiresCar() ? 'Asocia tu coche para apuntarte' : '¿Quieres asociar tu coche?' }}</strong>
+                      <small class="rs__hint">{{pendingCar() ? 'Cuando un admin lo apruebe, podrás seleccionarlo aquí.' : 'Si ya aparece en El Garaje, reclámalo. Si todavía no está, añade el tuyo.'}}</small>
+                      <div class="rs__garage-actions">
+                        <button class="btn btn--sm btn--ghost" type="button" (click)="claimOpen.set(!claimOpen())" [attr.aria-expanded]="claimOpen()"><i appIcon="magnifying-glass"></i>Reclamar mi coche</button>
+                        <button class="btn btn--sm btn--primary" type="button" (click)="account.show(null,true)"><i appIcon="car-side"></i>Añadir mi coche</button>
+                      </div>
+                      @if (claimOpen()) {
+                        <div class="rs__claim-search">
+                          <label>Busca por coche o propietario<input type="search" [value]="claimQuery()" (input)="claimQuery.set(val($event))" placeholder="Ej. Celica, Ghosty…"></label>
+                          @if (claimQuery().trim().length >= 2) {
+                            <div class="rs__claim-results">
+                              @for (c of claimMatches(); track c.id) {
+                                <button type="button" class="rs__claim-car" (click)="account.show(c.id)"><span><strong>{{c.brand}} {{c.model}}</strong><small>{{c.owner}}</small></span><span>Reclamar</span></button>
+                              } @empty { <small class="rs__hint">No se encontraron coches disponibles. Puedes añadir el tuyo.</small> }
+                            </div>
+                          }
+                        </div>
+                      }
+                      <button class="link-btn" type="button" (click)="refreshCars()">Actualizar mis coches</button>
+                    </div>
                 }
                 <label>Nota para el organizador <small>(opcional, solo la ven ellos)</small>
                   <input type="text" maxlength="200" placeholder="Voy con copiloto, llevo walkie…" [value]="note()" (input)="note.set(val($event))">

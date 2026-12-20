@@ -46,6 +46,10 @@ export interface PassRoute {
   counts: boolean;
   opens: string;
   closes: string;
+  destination?: string | null;
+  meeting_point?: string | null;
+  meeting_time?: string | null;
+  description?: string | null;
 }
 
 export type RewardType = 'banner' | 'titulo' | 'insignia' | 'marco' | 'ventaja' | 'objeto';
