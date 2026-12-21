@@ -8,6 +8,10 @@ import { REVIEW_SERVICES, WORKSHOPS, type Workshop as StaticWorkshop } from '../
 import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 import { PlateTool, type ProcessedPhoto } from '../plate-tool/plate-tool';
+import { ScrollService } from '../../services/scroll.service';
+import { UiService } from '../../services/ui.service';
+import { GHOSTED_WHATSAPP } from '../preparaciones/preparaciones-contact';
+import { AFFILIATE_GROUPS, affiliateCategory, affiliateId, affiliateHash, affiliateUrl, affiliateWhatsApp } from './affiliate-services';
 
 interface Msg { shop: string; ok: boolean; text: string }
 
@@ -25,10 +29,13 @@ const MAX_VIDEO_S = 90;
   selector: 'app-talleres',
   imports: [RevealDirective, Icon, PlateTool, Avatar],
   templateUrl: './talleres.html',
+  styleUrl: './affiliate-services.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Talleres {
   protected readonly pass = inject(PassService);
+  protected readonly scroll = inject(ScrollService);
+  private readonly ui = inject(UiService);
   private readonly garage = inject(GarageService);
   private readonly host = inject(ElementRef<HTMLElement>);
 
@@ -37,6 +44,30 @@ export class Talleres {
     const db = this.pass.workshops().filter((w) => w.active || w.is_mine);
     return db.length ? db : WORKSHOPS.map(fromStatic);
   });
+  protected readonly affiliateId = affiliateId;
+  protected readonly affiliateHash = affiliateHash;
+  protected readonly affiliateWhatsApp = affiliateWhatsApp;
+  protected readonly hasGhosted = computed(() => this.shops().some(s => affiliateId(s) === 'ghosted'));
+  protected readonly groups = computed(() => AFFILIATE_GROUPS.map(group => ({
+    ...group, shops: this.shops().filter(s => affiliateCategory(s) === group.id),
+  })).filter(group => group.id !== 'otros' || group.shops.length));
+  protected readonly selectedShops = computed(() => this.shops().filter(s => affiliateId(s) === this.scroll.serviceId()));
+  protected readonly selectedCategory = computed(() => {
+    const shop = this.selectedShops()[0];
+    const id = this.scroll.serviceId();
+    const group = shop ? affiliateCategory(shop) : id === 'ghosted' ? 'detailing' : id === 'talleres-a-padilla' ? 'chapa' : id === 'cda-sport-service' ? 'mecanica' : 'otros';
+    return AFFILIATE_GROUPS.find(x => x.id === group)?.label ?? 'Servicio afiliado';
+  });
+  protected readonly ghostedContact = 'https://wa.me/' + GHOSTED_WHATSAPP + '?text=' +
+    encodeURIComponent('¡Buenas, GhostED! He visto tu ficha en Servicios afiliados de Touge Spirit y me gustaría consultar un servicio de detailing.');
+
+  protected async copyAffiliate(id: string) {
+    try {
+      await navigator.clipboard.writeText(affiliateUrl(id));
+      this.ui.toast('Enlace directo de la ficha copiado.');
+    } catch { this.ui.toast('No se pudo copiar. Puedes compartir el enlace por WhatsApp.'); }
+  }
+
   protected readonly supporterColor = SUPPORTER_COLOR;
   /** Reclamar un negocio, editar la ficha y responder reseñas. */
   protected readonly claimOpen = signal<string | null>(null);

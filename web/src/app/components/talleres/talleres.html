@@ -1,14 +1,53 @@
-<section class="section talleres" id="talleres" aria-labelledby="talleres-title">
+<section class="section talleres" id="talleres" tabindex="-1" aria-labelledby="talleres-title" [class.affiliates--detail]="!!scroll.serviceId()">
   <div class="container">
-    <header class="section-head reveal">
-      <p class="section-head__num">提携ガレージ</p>
-      <h2 id="talleres-title" class="section-head__title">Talleres <em>afiliados</em></h2>
-      <p class="section-head__lead">Talleres de confianza del club. Si has pasado por alguno, deja tu reseña con tu coche y lo que te hicieron: así el resto sabe a dónde ir.</p>
-      <a class="btn btn--ghost btn--sm" href="#preparaciones" style="margin-top: 1rem;"><i appIcon="wrench"></i><span>¿Quieres preparar tu coche? Gestión integral GhostED · 40 €</span></a>
-    </header>
-
-    <div class="shops">
-      @for (s of shops(); track s.id) {
+    @if (!scroll.serviceId()) {
+      <header class="section-head reveal">
+        <p class="section-head__num">提携サービス</p>
+        <h2 id="talleres-title" class="section-head__title">Servicios <em>afiliados</em></h2>
+        <p class="section-head__lead">Encuentra el profesional que necesitas y accede directamente a su ficha, contacto y reseñas disponibles.</p>
+      </header>
+      <div class="affiliate-grid">
+        @for (group of groups(); track group.id) {
+          <section class="affiliate-group" [attr.aria-label]="group.label">
+            <div class="affiliate-group__heading">
+              <i [appIcon]="group.icon"></i><h3>{{ group.label }}</h3>
+            </div>
+            @for (s of group.shops; track s.id) {
+              <div class="affiliate-business">
+                <a class="affiliate-business__open" [href]="affiliateHash(affiliateId(s))">
+                  <div><strong>{{ s.name }}</strong><small>{{ s.area }}</small></div>
+                  <i appIcon="arrow-right"></i>
+                </a>
+                <div class="affiliate-share">
+                  <a [href]="affiliateWhatsApp(affiliateId(s), s.name)" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i> Compartir</a>
+                  <button type="button" (click)="copyAffiliate(affiliateId(s))"><i appIcon="copy"></i> Copiar enlace</button>
+                </div>
+              </div>
+            }
+            @if (group.id === 'detailing' && !hasGhosted()) {
+              <div class="affiliate-business affiliate-business--ghosted">
+                <a class="affiliate-business__open" [href]="affiliateHash('ghosted')">
+                  <div><strong class="ghosted-wordmark">GHOST<span>ED.</span></strong><small>Detailing</small></div><i appIcon="arrow-right"></i>
+                </a>
+                <div class="affiliate-share">
+                  <a [href]="affiliateWhatsApp('ghosted', 'GhostED Detailing')" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i> Compartir</a>
+                  <button type="button" (click)="copyAffiliate('ghosted')"><i appIcon="copy"></i> Copiar enlace</button>
+                </div>
+              </div>
+            }
+            @if (!group.shops.length && group.id !== 'detailing') { <p class="affiliate-empty">No hay negocios disponibles en esta categoría.</p> }
+          </section>
+        }
+      </div>
+      <a class="affiliate-preparations" href="#preparaciones"><i appIcon="gears"></i><div><strong>Gestión integral de preparaciones · GhostED</strong><small>Te buscamos piezas, proveedores y talleres por 40 €.</small></div><i appIcon="arrow-right"></i></a>
+      <p class="shops__note">¿Conoces un negocio que debería estar aquí? Háblalo con los administradores del club.</p>
+    } @else {
+      <header class="section-head affiliate-detail__heading">
+        <a class="affiliate-back" href="#talleres"><i appIcon="arrow-left"></i> Todos los servicios afiliados</a>
+        <h2 id="talleres-title" class="section-head__title">{{ selectedCategory() }}</h2>
+      </header>
+      <div class="shops affiliate-detail">
+      @for (s of selectedShops(); track s.id) {
         @let info = byShop()[s.id];
         <article class="shop reveal" [attr.aria-labelledby]="'shop-' + s.id">
           @if (s.photos.length) {
@@ -23,7 +62,7 @@
             </div>
           }
           <header class="shop__head">
-            <p class="eyebrow">Taller afiliado
+            <p class="eyebrow">Servicio afiliado
               @if (s.verified) { <span class="shop__verified"><i appIcon="circle-check"></i>Propietario verificado</span> }
             </p>
             <h3 class="shop__name" [id]="'shop-' + s.id">{{ s.name }}</h3>
@@ -61,6 +100,11 @@
               <a class="btn btn--ghost btn--sm" [href]="'https://www.instagram.com/' + s.instagram + '/'" target="_blank" rel="noopener noreferrer"><i appIcon="instagram"></i><span>&#64;{{ s.instagram }}</span></a>
             }
             <a class="btn btn--ghost btn--sm" [href]="mapsUrl(s)" target="_blank" rel="noopener noreferrer"><i appIcon="location"></i><span>Cómo llegar</span></a>
+          </div>
+
+          <div class="affiliate-share affiliate-share--detail">
+            <a [href]="affiliateWhatsApp(affiliateId(s), s.name)" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i> Compartir ficha</a>
+            <button type="button" (click)="copyAffiliate(affiliateId(s))"><i appIcon="copy"></i> Copiar enlace directo</button>
           </div>
 
           @if (pass.status() === 'ready') {
@@ -292,8 +336,26 @@
           </div>
         </article>
       }
-    </div>
-
-    <p class="shops__note reveal">¿Tienes un taller o conoces uno que debería estar aquí? Háblalo con los administradores en el grupo.</p>
+        @if (scroll.serviceId() === 'ghosted' && !selectedShops().length) {
+          <article class="shop affiliate-ghosted">
+            <div class="affiliate-ghosted__intro">
+              <h3 class="ghosted-wordmark">GHOST<span>ED.</span></h3>
+              <p>DETAILING</p>
+            </div>
+            <p class="shop__about">Cuidado y limpieza de tu vehículo, tanto interior como exterior. Consulta los tratamientos disponibles, el presupuesto y la cita directamente con GhostED.</p>
+            <div class="shop__actions">
+              <a class="btn btn--primary btn--sm" [href]="ghostedContact" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i><span>Contactar por WhatsApp</span></a>
+              <a class="btn btn--ghost btn--sm" href="#preparaciones"><i appIcon="gears"></i><span>Gestión de preparaciones · 40 €</span></a>
+            </div>
+            <div class="affiliate-share affiliate-share--detail">
+              <a [href]="affiliateWhatsApp('ghosted', 'GhostED Detailing')" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i> Compartir ficha</a>
+              <button type="button" (click)="copyAffiliate('ghosted')"><i appIcon="copy"></i> Copiar enlace directo</button>
+            </div>
+          </article>
+        } @else if (!selectedShops().length) {
+          <p class="affiliate-empty" role="status">No se ha encontrado ese servicio. <a href="#talleres">Ver todos los servicios</a>.</p>
+        }
+      </div>
+    }
   </div>
 </section>

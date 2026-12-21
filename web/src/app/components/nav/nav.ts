@@ -13,7 +13,7 @@ const LINKS = [
   { href: '#cartas', label: 'Cartas', icon: 'bullseye' as const },
   { href: '#rutas', label: 'Rutas', icon: 'route' as const },
   { href: '#pase', label: 'Pase', icon: 'crown' as const },
-  { href: '#talleres', label: 'Talleres', icon: 'wrench' as const },
+  { href: '#talleres', label: 'Servicios', icon: 'wrench' as const },
   { href: '#comunidad', label: 'Comunidad', icon: 'comments' as const },
 ];
 
@@ -35,7 +35,7 @@ export class Nav {
   protected readonly scroll = inject(ScrollService);
   protected readonly links = LINKS;
   protected readonly menuLinks = [
-    ...LINKS,
+    ...LINKS.map(link => link.href === '#talleres' ? { ...link, label: 'Servicios afiliados' } : link),
     { href: '#preparaciones', label: 'Preparaciones', icon: 'wrench' as const },
     { href: '#reglamento', label: 'Reglamento', icon: 'book' as const },
     { href: '#misiones', label: 'Misiones', icon: 'bullseye' as const },

@@ -19,6 +19,7 @@ export class ScrollService {
   readonly jumping = signal(false);
   readonly passTab = signal<'pase' | 'misiones' | 'recompensas'>('pase');
   readonly profilePage = signal(false);
+  readonly serviceId = signal<string | null>(null);
   readonly memberAlias = signal<string | null>(null);
   readonly routeRequest = signal<string | null>(null);
   readonly returnHash = signal('#inicio');
@@ -26,17 +27,21 @@ export class ScrollService {
 
   constructor() {
     if (!this.isBrowser) return; // al prerenderizar no hay navegador
+    const initialService = /^#servicio\/([a-z0-9-]+)$/i.exec(location.hash)?.[1];
+    if (initialService) this.serviceId.set(initialService);
     window.addEventListener('hashchange', () => {
-      if (this.profilePage() || location.hash.startsWith('#perfil/') || location.hash.startsWith('#ruta-') || this.routeRequest() || ['#perfil', '#misiones', '#pase'].includes(location.hash)) this.goTo(location.hash || '#inicio', false);
+      if (this.profilePage() || this.serviceId() || location.hash.startsWith('#servicio/') || location.hash.startsWith('#perfil/') || location.hash.startsWith('#ruta-') || this.routeRequest() || ['#perfil', '#misiones', '#pase'].includes(location.hash)) this.goTo(location.hash || '#inicio', false);
     });
     this.doc.addEventListener('click', (e) => this.onClick(e));
     // Con el menú móvil abierto, la página de debajo no hace scroll
     effect(() => this.doc.body.classList.toggle('menu-open', this.menuOpen()));
     // Al abrir la web con #seccion, colocarla bien cuando todo haya cargado
-    window.addEventListener('load', () => {
+    const restoreHash = () => {
       const hash = location.hash;
       if (hash && !hash.startsWith('#coche/')) setTimeout(() => this.goTo(hash, false), 50);
-    });
+    };
+    if (this.doc.readyState === 'complete') restoreHash();
+    else window.addEventListener('load', restoreHash, { once: true });
   }
 
   registerHeader(el: HTMLElement) {
@@ -58,7 +63,8 @@ export class ScrollService {
     catch { return false; }
     const alias = target.startsWith('perfil/') ? target.slice(7) : null;
     const route = /^ruta-([0-9a-f-]{36})$/i.exec(target)?.[1] ?? null;
-    const el = target ? this.doc.getElementById(alias ? 'perfil' : route ? 'pase' : target) : null;
+    const serviceId = /^servicio\/([a-z0-9-]+)$/i.exec(target)?.[1] ?? null;
+    const el = target ? this.doc.getElementById(alias ? 'perfil' : route ? 'pase' : serviceId ? 'talleres' : target) : null;
     if (!el) return false;
     if (hash === '#misiones') this.passTab.set('misiones');
     if (hash === '#pase' || route) this.passTab.set('pase');
@@ -68,16 +74,17 @@ export class ScrollService {
       el.scrollIntoView();
       return true;
     }
-    if (profile !== this.profilePage() || (profile && this.memberAlias() !== alias)) {
+    if (profile !== this.profilePage() || (profile && this.memberAlias() !== alias) || this.serviceId() !== serviceId) {
       if (profile && !this.profilePage()) this.returnHash.set(location.hash && !location.hash.startsWith('#perfil') && this.doc.getElementById(location.hash.slice(1)) ? location.hash : '#inicio');
       if (push && location.hash !== hash) history.pushState(null, '', hash);
       this.memberAlias.set(profile ? alias : null);
       this.profilePage.set(profile);
+      this.serviceId.set(serviceId);
       const transition = ++this.jumpId;
       this.jumping.set(true);
       requestAnimationFrame(() => {
         if (transition !== this.jumpId) return;
-        window.scrollTo({ top: profile ? 0 : this.targetTop(el), behavior: 'instant' });
+        window.scrollTo({ top: profile || serviceId ? 0 : this.targetTop(el), behavior: 'instant' });
         el.focus({ preventScroll: true });
         this.jumping.set(false);
       });

@@ -27,11 +27,12 @@ import { UiService } from './services/ui.service';
   selector: 'app-root',
   imports: [Cards, Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Preparaciones, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: ['main.view-service > :not(app-talleres) { display: none !important; }'],
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
     <app-nav (openDealer)="dealer.open()" />
     <app-dealer #dealer />
-    <main id="main" [class.view-profile]="scroll.profilePage()">
+    <main id="main" [class.view-profile]="scroll.profilePage()" [class.view-service]="!!scroll.serviceId()">
       <app-hero />
       <app-garage ngSkipHydration />
       <section id="cartas" tabindex="-1" aria-label="Cartas del club">
@@ -49,7 +50,7 @@ import { UiService } from './services/ui.service';
       <app-community />
       <app-support ngSkipHydration />
     </main>
-    <app-footer [hidden]="scroll.profilePage()" />
+    <app-footer [hidden]="scroll.profilePage() || !!scroll.serviceId()" />
     <app-car-modal />
     <!-- "Mi garaje" (y su herramienta de matrículas) se descarga solo la primera vez que se abre -->
     @defer (when account.open()) { <app-my-garage /> }
