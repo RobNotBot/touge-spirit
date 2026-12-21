@@ -27,7 +27,7 @@ import { UiService } from './services/ui.service';
   selector: 'app-root',
   imports: [Cards, Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Preparaciones, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: ['main.view-service > :not(app-talleres) { display: none !important; }'],
+  styles: ['main.view-service > :not(#talleres) { display: none !important; }'],
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
     <app-nav (openDealer)="dealer.open()" />
@@ -43,8 +43,14 @@ import { UiService } from './services/ui.service';
       @if(!scroll.profilePage()){<ng-container [ngTemplateOutlet]="dealer.teaser() ?? null" />}
       <app-routes-section />
       <app-pass ngSkipHydration />
-      <app-talleres ngSkipHydration />
-      <app-preparaciones />
+      <section id="talleres" tabindex="-1" aria-label="Servicios afiliados">
+        @defer (on immediate) { <app-talleres /> }
+        @placeholder { <div class="container" style="min-height:12rem;padding-block:4rem">Servicios afiliados</div> }
+      </section>
+      <section id="preparaciones" tabindex="-1" aria-label="Gestión de preparaciones GhostED">
+        @defer (on immediate) { <app-preparaciones /> }
+        @placeholder { <div class="container" style="min-height:12rem;padding-block:4rem">Preparaciones · GhostED</div> }
+      </section>
       <app-rules />
       <app-about />
       <app-community />
