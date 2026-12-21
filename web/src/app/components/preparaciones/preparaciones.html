@@ -1,0 +1,87 @@
+<section class="section preparations" id="preparaciones" tabindex="-1" aria-labelledby="preparations-title">
+  <div class="container">
+    <div class="prep-hero">
+      <div class="prep-hero__copy">
+        <p class="ghosted-brand">GHOST<span>ED.</span> <small>PROJECT MANAGEMENT</small></p>
+        <h2 id="preparations-title">Tu proyecto.<br><em>Nuestros contactos.</em></h2>
+        <p class="prep-lead">Gestionamos tu preparación de principio a fin. Aprovechamos nuestra red de talleres, proveedores y contactos para negociar presupuestos y reducir costes sin renunciar a la calidad.</p>
+        <a class="prep-button" href="#solicitar-preparacion"><i appIcon="arrow-right"></i> Cuéntanos tu proyecto</a>
+      </div>
+      <div class="prep-hero__visual">
+        <img src="img/garage/toyota-celica-t23-ghosty-30604d08-640.webp"
+             srcset="img/garage/toyota-celica-t23-ghosty-30604d08-640.webp 640w, img/garage/toyota-celica-t23-ghosty-30604d08-1400.webp 1400w"
+             sizes="(max-width: 760px) 100vw, 45vw" alt="Toyota Celica de Ghosty, miembro de Touge Spirit" loading="lazy">
+        <div class="prep-price">
+          <span>Gestión integral del proyecto</span>
+          <strong>40 <small>€</small></strong>
+          <p>Pago único por toda la gestión.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="prep-services">
+      <h3>De qué nos encargamos</h3>
+      <div class="prep-services__grid">
+        @for (service of services; track service.title) {
+          <article class="prep-service">
+            <i [appIcon]="service.icon"></i>
+            <div><h4>{{ service.title }}</h4><p>{{ service.description }}</p></div>
+          </article>
+        }
+      </div>
+    </div>
+
+    <div class="prep-contact" id="solicitar-preparacion" tabindex="-1">
+      <div class="prep-contact__info">
+        <h3>De la idea al proyecto real.</h3>
+        <ol class="prep-steps">
+          <li><b>01</b><div><h4>Cuéntame qué tienes en mente</h4><p>Tu coche, lo que quieres hacerle y tu presupuesto.</p></div></li>
+          <li><b>02</b><div><h4>Buscamos la mejor opción</h4><p>Consultamos a nuestros contactos, comparamos y negociamos precios.</p></div></li>
+          <li><b>03</b><div><h4>Tú apruebas, nosotros coordinamos</h4><p>Te presentamos las opciones y gestionamos el trabajo que autorices.</p></div></li>
+        </ol>
+        <div class="prep-terms">
+          <strong>Solo 40 € por la gestión.</strong>
+          <p>Sin comisiones porcentuales. Las piezas, la mano de obra, homologaciones u otros servicios de terceros se presupuestan aparte. El ahorro depende de cada proyecto.</p>
+        </div>
+        <a class="prep-direct" [href]="quickContact" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i> Hablar directamente con GhostED</a>
+      </div>
+
+      <form class="prep-form" (submit)="submit($event)">
+        <h3>Solicita tu preparación</h3>
+        <p>Rellena los datos y contacta directamente con Ghosty por WhatsApp.</p>
+        <div class="prep-form__row">
+          <label>Tu nombre
+            <input name="name" autocomplete="given-name" placeholder="Nombre o apodo" required maxlength="80">
+          </label>
+          <label>Tu coche
+            <input name="vehicle" placeholder="Marca, modelo, año y motor" required maxlength="120">
+          </label>
+        </div>
+        <div class="prep-form__row">
+          <label>Tipo de proyecto
+            <select name="service" required>
+              <option value="" disabled selected>Selecciona un servicio</option>
+              <option>Mecánica y rendimiento</option>
+              <option>Escape, frenos o suspensión</option>
+              <option>Chapa, pintura y estética</option>
+              <option>Búsqueda de piezas</option>
+              <option>Homologaciones / ITV</option>
+              <option>Preparación integral</option>
+              <option>Otro</option>
+            </select>
+          </label>
+          <label>Presupuesto aproximado (opcional)
+            <input name="budget" placeholder="Ej. 800 €" maxlength="80">
+          </label>
+        </div>
+        <label>¿Qué quieres hacerle a tu coche?
+          <textarea name="project" rows="5" required maxlength="1200" placeholder="Cuéntame qué quieres conseguir, si ya tienes piezas o presupuestos y cualquier detalle importante."></textarea>
+        </label>
+        @if (error()) { <p class="prep-error" role="alert">{{ error() }}</p> }
+        <button class="prep-button prep-button--submit" type="submit"><i appIcon="whatsapp"></i> Enviar consulta por WhatsApp</button>
+        <p class="prep-form__note">Se abrirá WhatsApp con el mensaje preparado. No se envía hasta que tú lo confirmes ni se realiza ningún pago desde la web.</p>
+      </form>
+    </div>
+  </div>
+</section>
+

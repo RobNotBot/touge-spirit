@@ -36,6 +36,7 @@ export class Nav {
   protected readonly links = LINKS;
   protected readonly menuLinks = [
     ...LINKS,
+    { href: '#preparaciones', label: 'Preparaciones', icon: 'wrench' as const },
     { href: '#reglamento', label: 'Reglamento', icon: 'book' as const },
     { href: '#misiones', label: 'Misiones', icon: 'bullseye' as const },
     { href: '#apoya', label: 'Apoya el proyecto', icon: 'gift' as const },

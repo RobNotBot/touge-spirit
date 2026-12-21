@@ -17,6 +17,7 @@ import { RoutesSection } from './components/routes-section/routes-section';
 import { Rules } from './components/rules/rules';
 import { Support } from './components/support/support';
 import { Talleres } from './components/talleres/talleres';
+import { Preparaciones } from './components/preparaciones/preparaciones';
 import { AccountGarageService } from './services/account-garage.service';
 import { ScrollService } from './services/scroll.service';
 import { UiService } from './services/ui.service';
@@ -24,7 +25,7 @@ import { UiService } from './services/ui.service';
 /** Página única de Touge Spirit: cada sección es un componente. */
 @Component({
   selector: 'app-root',
-  imports: [Cards, Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
+  imports: [Cards, Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Preparaciones, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -42,6 +43,7 @@ import { UiService } from './services/ui.service';
       <app-routes-section />
       <app-pass ngSkipHydration />
       <app-talleres ngSkipHydration />
+      <app-preparaciones />
       <app-rules />
       <app-about />
       <app-community />

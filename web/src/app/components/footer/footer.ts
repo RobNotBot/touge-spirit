@@ -21,6 +21,7 @@ import { Icon } from '../icon/icon';
           <a href="#pase">Pase de temporada</a>
           <a href="#apoya">Apoya el proyecto</a>
           <a href="#talleres">Talleres afiliados</a>
+          <a href="#preparaciones">Preparaciones · GhostED</a>
           <a href="#reglamento">Reglamento</a>
           <a href="#comunidad">Comunidad</a>
         </nav>
