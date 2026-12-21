@@ -1,6 +1,10 @@
-<section class="section routes" id="rutas" aria-label="Rutas oficiales">
+<section class="section routes" id="rutas" tabindex="-1" aria-label="Rutas oficiales y álbumes" [class.routes--album]="!!scroll.galleryId()">
   <div class="container">
-    <app-official-routes ngSkipHydration />
-    <app-convoy-map ngSkipHydration />
+    @defer (on immediate) { <app-route-gallery /> }
+    @placeholder { <div style="min-height:8rem" role="status">Cargando álbumes de rutas…</div> }
+    @if (!scroll.galleryId()) {
+      <app-official-routes ngSkipHydration />
+      <app-convoy-map ngSkipHydration />
+    }
   </div>
 </section>

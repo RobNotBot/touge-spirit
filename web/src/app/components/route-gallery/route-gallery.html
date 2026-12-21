@@ -1,0 +1,96 @@
+<section class="route-albums" aria-labelledby="route-album-title" [class.route-albums--detail]="!!scroll.galleryId()">
+  @if (!scroll.galleryId()) {
+    <div class="album-section-head">
+      <div><h2 id="route-album-title">Álbumes de <em>rutas realizadas</em></h2><p>Elige una ruta para ver las fotos de la comunidad y añadir las tuyas.</p></div>
+      <button type="button" class="btn btn--ghost btn--sm" (click)="refresh()"><i appIcon="route"></i><span>Actualizar</span></button>
+    </div>
+    @if (loading() && !routes().length && !error()) { <p class="album-status" role="status">Cargando las últimas rutas…</p> }
+    @if (error()) { <p class="album-status" role="alert">{{ error() }}</p> }
+    <div class="album-route-grid">
+      @for (r of routes(); track r.id) {
+        <article class="album-route-card">
+          <a class="album-route-open" [href]="albumHash(r.id)">
+            <i appIcon="camera"></i>
+            <div><small>{{ longDate(r.date) }}</small><h3>{{ r.title }}</h3><span>Ver y añadir fotos <i appIcon="arrow-right"></i></span></div>
+          </a>
+          <div class="album-share">
+            <a [href]="albumShare(r)" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i> Compartir</a>
+            <button type="button" (click)="copy(r)"><i appIcon="copy"></i> Copiar enlace</button>
+          </div>
+        </article>
+      } @empty { @if (!loading() && !error()) { <p class="album-status">Todavía no hay rutas realizadas.</p> } }
+    </div>
+  } @else {
+    <a class="album-back" href="#rutas"><i appIcon="arrow-left"></i> Volver a las rutas</a>
+    @if (route(); as r) {
+      <div class="album-title-row">
+        <div><p class="album-date">{{ longDate(r.date) }}</p><h2 id="route-album-title">{{ r.title }}</h2><p class="album-meta">{{ photos().length }} fotos · {{ groups().length }} colaboradores</p></div>
+        <div class="album-share album-share--hero">
+          <a [href]="albumShare(r)" target="_blank" rel="noopener noreferrer"><i appIcon="whatsapp"></i> Compartir álbum</a>
+          <button type="button" (click)="copy(r)"><i appIcon="copy"></i> Copiar enlace</button>
+        </div>
+      </div>
+      <div class="album-controls">
+        @if (pass.userId()) {
+          <label class="album-add"><i appIcon="camera"></i> Añadir fotos
+            <input type="file" accept="image/*,.heic,.heif" multiple (change)="pick($event)" [disabled]="uploadBusy() || downloadBusy()">
+          </label>
+        } @else {
+          <a class="album-add" href="#perfil"><i appIcon="user"></i> Inicia sesión para añadir fotos</a>
+        }
+        <button type="button" class="btn btn--ghost btn--sm" (click)="refresh()" [disabled]="uploadBusy() || downloadBusy()"><i appIcon="route"></i><span>Actualizar fotos</span></button>
+      </div>
+      @if (pending().length) {
+        <div class="album-upload">
+          <strong>{{ pending().length }} fotos listas para subir</strong>
+          <p>Se podrán ver y descargar desde el enlace del álbum. Utiliza únicamente imágenes que tengas permiso para publicar y revisa las matrículas, caras y otros datos personales.</p>
+          <label class="album-consent"><input type="checkbox" [checked]="consent()" (change)="consent.set($any($event.target).checked)" [disabled]="uploadBusy()"> Autorizo que las fotos se compartan públicamente con mi apodo de Touge Spirit y tengo permiso para publicarlas.</label>
+          <div class="album-upload-actions">
+            <button class="btn btn--primary btn--sm" type="button" (click)="upload()" [disabled]="!consent() || uploadBusy() || downloadBusy()"><i appIcon="image"></i><span>{{ uploadBusy() ? 'Subiendo…' : 'Publicar fotos' }}</span></button>
+            <button class="btn btn--ghost btn--sm" type="button" (click)="pending.set([]); consent.set(false)" [disabled]="uploadBusy()"><span>Cancelar</span></button>
+          </div>
+        </div>
+      }
+      @if (progress()) { <p class="album-status" role="status">{{ progress() }}</p> }
+      @if (error()) { <p class="album-status album-error" role="alert">{{ error() }}</p> }
+      @if (loading() && !photos().length && !error()) { <p class="album-status" role="status">Cargando fotos…</p> }
+      @if (selected().size) {
+        <div class="album-selection" aria-live="polite">
+          <div><strong>{{ selected().size }} seleccionadas</strong><small>Hasta {{ maxDownload }} por descarga</small></div>
+          <button type="button" class="btn btn--ghost btn--sm" (click)="clearSelection()" [disabled]="downloadBusy()"><span>Limpiar</span></button>
+          <button type="button" class="album-add" (click)="download()" [disabled]="downloadBusy() || uploadBusy()"><i appIcon="image"></i>{{ downloadBusy() ? 'Preparando…' : 'Descargar' }}</button>
+        </div>
+      }
+      @for (group of groups(); track group.id) {
+        <section class="album-author" [attr.aria-label]="'Fotos de ' + group.alias">
+          <div class="album-author-head">
+            <div class="album-author-icon"><i appIcon="user"></i></div>
+            <div><h3>{{ group.alias }}</h3><small>{{ group.photos.length }} fotos</small></div>
+            <button class="album-link" type="button" (click)="selectGroup(group.photos)" [disabled]="downloadBusy()"><i appIcon="circle-check"></i> Seleccionar fotos</button>
+          </div>
+          <div class="album-photos">
+            @for (photo of group.photos; track photo.id) {
+              <article class="album-photo" [class.is-selected]="selected().has(photo.id)">
+                <button class="album-photo__select" type="button" (click)="toggle(photo)" [attr.aria-pressed]="selected().has(photo.id)" [attr.aria-label]="(selected().has(photo.id) ? 'Deseleccionar' : 'Seleccionar') + ' foto de ' + group.alias" [disabled]="downloadBusy()">
+                  <img [src]="photoUrl(photo, true)" [alt]="'Foto de ' + group.alias" loading="lazy" decoding="async">
+                  <span class="album-check" aria-hidden="true">@if (selected().has(photo.id)) { <i appIcon="circle-check"></i> }</span>
+                </button>
+                <div class="album-photo__actions">
+                  <a [href]="photoUrl(photo)" target="_blank" rel="noopener noreferrer" aria-label="Abrir foto en tamaño grande"><i appIcon="external"></i><span>Ver</span></a>
+                  @if (canDelete(photo)) { <button type="button" (click)="remove(photo)" [disabled]="deleting() === photo.id || downloadBusy()" aria-label="Retirar foto"><i appIcon="trash"></i></button> }
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      } @empty {
+        @if (!loading() && !error()) { <div class="album-no-photos"><i appIcon="camera"></i><h3>Aún no hay fotos</h3><p>¡Sé el primero en aportar tus fotos de esta ruta!</p></div> }
+      }
+      <p class="album-footer-note">Las descargas múltiples se guardan en un archivo ZIP. En móvil, ábrelo desde Descargas o Archivos.</p>
+    } @else {
+      <h2 id="route-album-title">Álbum de la ruta</h2>
+      @if (error()) { <p class="album-status" role="alert">{{ error() }}</p><button class="btn btn--ghost" (click)="refresh()">Reintentar</button> }
+      @else { <p class="album-status" role="status">Cargando ruta…</p> }
+    }
+  }
+</section>

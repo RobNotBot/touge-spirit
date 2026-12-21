@@ -27,12 +27,12 @@ import { UiService } from './services/ui.service';
   selector: 'app-root',
   imports: [Cards, Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Preparaciones, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: ['main.view-service > :not(#talleres) { display: none !important; }'],
+  styles: ['main.view-service > :not(#talleres), main.view-album > :not(app-routes-section) { display: none !important; }'],
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
     <app-nav (openDealer)="dealer.open()" />
     <app-dealer #dealer />
-    <main id="main" [class.view-profile]="scroll.profilePage()" [class.view-service]="!!scroll.serviceId()">
+    <main id="main" [class.view-profile]="scroll.profilePage()" [class.view-service]="!!scroll.serviceId()" [class.view-album]="!!scroll.galleryId()">
       <app-hero />
       <app-garage ngSkipHydration />
       <section id="cartas" tabindex="-1" aria-label="Cartas del club">
@@ -41,7 +41,7 @@ import { UiService } from './services/ui.service';
         @error { <p class="container">No se pudo cargar el juego. Recarga la página para volver a intentarlo.</p> }
       </section>
       @if(!scroll.profilePage()){<ng-container [ngTemplateOutlet]="dealer.teaser() ?? null" />}
-      <app-routes-section />
+      <app-routes-section ngSkipHydration />
       <app-pass ngSkipHydration />
       <section id="talleres" tabindex="-1" aria-label="Servicios afiliados">
         @defer (on immediate) { <app-talleres /> }
@@ -56,7 +56,7 @@ import { UiService } from './services/ui.service';
       <app-community />
       <app-support ngSkipHydration />
     </main>
-    <app-footer [hidden]="scroll.profilePage() || !!scroll.serviceId()" />
+    <app-footer [hidden]="scroll.profilePage() || !!scroll.serviceId() || !!scroll.galleryId()" />
     <app-car-modal />
     <!-- "Mi garaje" (y su herramienta de matrículas) se descarga solo la primera vez que se abre -->
     @defer (when account.open()) { <app-my-garage /> }

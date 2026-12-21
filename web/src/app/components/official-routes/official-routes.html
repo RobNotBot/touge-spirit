@@ -55,13 +55,15 @@
             <span class="done-routes__name"><strong>{{ r.title }}</strong>
               @if (r.date) { <small>{{ short(r.date) }}</small> }
             </span>
-            <span class="route-action">{{ selected() === r ? 'Cerrar −' : 'Asistentes +' }}</span>
+            <span class="route-action">{{ selected() === r ? 'Cerrar −' : 'Ver ruta +' }}</span>
           </button>
         </li>
       }
     </ol>
     <div class="attendance" id="route-attendance" [hidden]="!selected()" aria-live="polite">
       @if (selected(); as r) {
+        @if (selectedAlbum(); as album) { <a class="btn btn--primary btn--sm" [href]="album" style="margin-bottom: 1rem;"><i appIcon="camera"></i><span>Ver y añadir fotos de esta ruta</span></a> }
+
         @if (pass.status() === 'loading') { Cargando… }
         @else if (pass.status() !== 'ready') { El registro de asistencia no está disponible en este momento. }
         @else if (!pass.userId()) { <a href="#perfil">Inicia sesión</a> para ver quién vino y con qué coche. }

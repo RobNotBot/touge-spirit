@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, viewChild, ef
 import { PassService } from '../../services/pass.service';
 import { CONFIG } from '../../config';
 import { OFFICIAL_ROUTES, type OfficialRoute } from '../../rutas.config';
+import { albumHash } from '../route-gallery/route-gallery-utils';
 import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 
@@ -222,6 +223,12 @@ export class OfficialRoutes {
   }
 
   protected readonly partial = signal(false);
+  protected readonly selectedAlbum = computed(() => {
+    const route = this.selected();
+    if (!route) return null;
+    const matches = this.pass.routes().filter(r => r.kind === 'ruta' && r.date === route.date && r.title.toLowerCase().includes(route.title.toLowerCase()) && Date.parse(r.closes) < Date.now());
+    return matches.length === 1 ? albumHash(matches[0].id) : null;
+  });
 
   private async attendees(id: string, organizer: boolean) {
     const args = { p_route: id };
