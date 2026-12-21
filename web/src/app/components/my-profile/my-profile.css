@@ -137,3 +137,5 @@ button.ts-visit:hover {color:#b7d7ff}
 .driver-choices.bonus-choices button[data-theme="navidad-t1"] { background:linear-gradient(#060d2380,#060d23aa),url('/img/recompensas/navidad-t1.webp') center/cover; }
 
 .driver-choices.bonus-choices button[data-theme="luna-t1"] { background:linear-gradient(#05071c55,#080826be),url('/img/recompensas/luna-t1.webp') center/cover; }
+
+.driver-choices.bonus-choices button[data-theme="m3-t1"] { background:linear-gradient(#05071c33,#080826be),url('/img/recompensas/m3-t1.webp') center/cover; }

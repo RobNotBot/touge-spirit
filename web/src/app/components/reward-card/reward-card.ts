@@ -15,11 +15,11 @@ import { Icon } from '../icon/icon';
   template: `
     @if (reward(); as r) {
       <span class="rw__img reward-surface" [class.is-premium]="premium()" [class.is-ready]="claimable() && !noPremium()" [class.is-done]="r.state === 'done'">
-        @if (moon()) { <video class="pass-film luna-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4"></video> } @else if (r.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (r.type === 'marco' && r.name === 'Marco Trazo Polar') { <div class="polar-sample" aria-hidden="true"></div> } @else if (pin(); as medal) { <app-founder-badge class="reward-pin" [pin]="medal" /> } @else if (r.name.trim().toLowerCase() === 'ambientador') { <app-air-freshener /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
+        @if (m3()) { <video class="pass-film m3-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/m3-t1.webp" src="/img/recompensas/m3-t1.mp4"></video> } @else if (moon()) { <video class="pass-film luna-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/luna-t1.webp" src="/img/recompensas/luna-t1.mp4"></video> } @else if (r.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (r.type === 'titulo') { <app-title-info [name]="r.name" /> } @else if (r.type === 'marco' && r.name === 'Marco Trazo Polar') { <div class="polar-sample" aria-hidden="true"></div> } @else if (pin(); as medal) { <app-founder-badge class="reward-pin" [pin]="medal" /> } @else if (r.name.trim().toLowerCase() === 'ambientador') { <app-air-freshener /> } @else if (r.image) { <img [src]="img()" alt="" loading="lazy"> } @else { <i [appIcon]="icon()"></i> }
         <span class="rw__state" [attr.title]="state().label" aria-hidden="true">{{ lockedPremium() ? '⭐' : state().emoji }}</span>
       </span>
       <span class="rw__name">{{ moon() ? 'Puerto de Luna' : (pin()?.name ?? name()) }}</span>
-      <span class="rw__type">{{ moon() ? '◆ Banner épico' : r.type === 'banner' ? '» Banner raro' : type().label }}@if (r.photo) { · con foto }</span>
+      <span class="rw__type">{{ m3() ? 'Marco + banner BMW M3 CS Touring' : moon() ? '◆ Banner épico' : r.type === 'banner' ? '» Banner raro' : type().label }}@if (r.photo) { · con foto }</span>
       <span class="visually-hidden">{{ lockedPremium() ? 'Solo premium' : state().label }}</span>
       @if (claimable()) {
         <button class="rw__claim" type="button" [disabled]="busy()" (click)="claim.emit()">{{ claimLabel() }}</button>
@@ -49,6 +49,7 @@ export class RewardCard {
   readonly reward = input<Reward | null>(null);
   readonly pin = input<SeasonPin>();
   readonly moon = input(false);
+  readonly m3 = input(false);
   readonly premium = input(false);
   /** El usuario no tiene el pase premium (para mostrar el candado de premium). */
   readonly noPremium = input(false);

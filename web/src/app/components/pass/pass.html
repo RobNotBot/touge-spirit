@@ -17,7 +17,7 @@
           @for (c of l.rewards; track c.premium) {
             <div class="rail-prize" [class.title-prize]="!inProfile && c.rw.type === 'titulo'" [class.is-premium]="c.premium" [class.is-ready]="c.ready" [class.is-done]="c.rw.state === 'done'">
               <div class="reward-art" [attr.data-art]="c.rw.type === 'marco' ? bannerForFrame(c.level, season().id || 1)?.key ?? null : null">
-                @if (c.rw.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (c.rw.type === 'titulo') {
+                @if (c.rw.type === 'marco' && c.level === 16 && !c.premium && season().id === 1) { <video class="pass-film m3-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/m3-t1.webp" src="/img/recompensas/m3-t1.mp4"></video> } @else if (c.rw.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (c.rw.type === 'titulo') {
                   <app-title-info [name]="c.rw.name" />
                 } @else if (c.rw.type === 'marco' && c.level === 3) {
                   <div class="polar-sample" aria-hidden="true"></div>
@@ -54,6 +54,7 @@
                 }
                 @if (c.rw.type === 'marco' && c.level === 6 && season().id === 1) { <small style="color:#ceacff">◆ Banner épico</small> }
                 @else if (c.rw.type === 'marco' && bannerForFrame(c.level, season().id || 1); as banner) { <em>+ Banner {{ banner.label }}</em> }
+                @if (c.rw.type === 'marco' && c.level === 16 && !c.premium && season().id === 1) { <em>+ Banner BMW M3 CS Touring</em> }
               </div>
               @if (c.ready) {
                 <button type="button" class="rail-claim" [disabled]="busy() || !!claimTarget()" (click)="claim('nivel',{level:c.level,track:c.premium ? 'premium' : 'free'},c.rw.name,c.rw.photo)">Reclamar</button>
@@ -96,6 +97,9 @@
     <strong>Banner · {{ banner.label }}</strong>
     <small>Incluido con el marco</small>
   </div>
+  }
+  @if (level === 16 && season().id === 1) {
+    <div class="pass-banner m3-banner" data-art="m3-t1"><strong>Banner · BMW M3 CS Touring</strong><small>Incluido con el marco · Vídeo: &#64;s4nntus</small></div>
   }
 </ng-template>
 <article id="perfil" tabindex="-1" [hidden]="!scroll.profilePage()" aria-labelledby="account-title">
@@ -342,7 +346,7 @@
                     @if (rw) {
                       <li [class.is-premium]="$index === 1">
                         <span class="bp-detail__kind">{{ $index === 1 ? 'Premium' : l.overpass ? 'Título' : 'Gratis' }}</span>
-                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>@if (rw.type === 'titulo') { <app-title-info [name]="rw.name" /> } @else { {{ display(rw.name) }} }<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco' && bannerForFrame(l.level, season().id || 1); as banner) { + banner «{{ banner.label }}» }@else if (rw.type === 'marco' && l.level === 6 && season().id === 1) { + banner «Puerto de Luna» }@if (rw.photo) { · pide una foto }</small></span>
+                        <span class="bp-detail__rname"><i [appIcon]="iconOf(rw)"></i>@if (rw.type === 'titulo') { <app-title-info [name]="rw.name" /> } @else { {{ display(rw.name) }} }<small>{{ rewardType[rw.type].label }}@if (rw.type === 'marco' && bannerForFrame(l.level, season().id || 1); as banner) { + banner «{{ banner.label }}» }@else if (rw.type === 'marco' && l.level === 6 && season().id === 1) { + banner «Puerto de Luna» }@if (rw.type === 'marco' && l.level === 16 && $index === 0 && season().id === 1) { + banner «BMW M3 CS Touring» }@if (rw.photo) { · pide una foto }</small></span>
                         @if (pass.profile()) {
                           @if ($index === 1 && !pass.profile()!.premium && rw.state === 'locked') {
                             <span class="rw__chip">⭐ Solo premium</span>
@@ -363,11 +367,11 @@
                   }
                 </ul>
               </div>
-              <div class="bp-detail__media reward-surface" [class.film-detail]="headline(l)?.type === 'banner' || (headline(l)?.type === 'marco' && l.level === 6 && season().id === 1)" [class.is-premium]="selectedPremium()"
+              <div class="bp-detail__media reward-surface" [class.film-detail]="headline(l)?.type === 'banner' || (headline(l)?.type === 'marco' && season().id === 1 && (l.level === 6 || (l.level === 16 && !selectedPremium())))" [class.is-premium]="selectedPremium()"
                 [class.is-ready]="headline(l)?.state === 'available' && (!selectedPremium() || !!pass.profile()?.premium)"
                 [class.is-done]="headline(l)?.state === 'done'"
                 [attr.data-art]="headline(l)?.type === 'marco' ? bannerForFrame(l.level, season().id || 1)?.key ?? null : null">
-                @if (headline(l)?.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (headline(l)?.type === 'titulo') {
+                @if (headline(l)?.type === 'marco' && l.level === 16 && !selectedPremium() && season().id === 1) { <video class="pass-film m3-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/m3-t1.webp" src="/img/recompensas/m3-t1.mp4"></video> } @else if (headline(l)?.type === 'banner') { <video class="pass-film navidad-t1" aria-hidden="true" muted [muted]="true" autoplay loop playsinline preload="metadata" poster="/img/recompensas/navidad-t1.webp" src="/img/recompensas/navidad-t1.mp4"></video> } @else if (headline(l)?.type === 'titulo') {
                   <app-title-info [name]="headline(l)?.name ?? ''" />
                 } @else if (headline(l)?.type === 'marco' && l.level === 3) {
                   <div class="polar-sample" aria-hidden="true"></div>
@@ -461,7 +465,7 @@
                   [class.is-milestone]="!l.overpass && l.level % 5 === 0" [class.is-final]="l.level === mainLevels()"
                   [class.is-overpass]="l.overpass" [class.is-reached]="myLevel() >= l.level" [class.is-current]="pass.profile() && myLevel() === l.level">
                 <span class="bp__lv"><small>Nivel</small>{{ l.level }}</span>
-                <app-reward-card [moon]="l.level === 6 && season().id === 1 && l.free?.type === 'marco'" [reward]="l.free" [pin]="pinFor(l.free?.name)" [mine]="!!pass.profile()" [busy]="busy()"
+                <app-reward-card [m3]="l.level === 16 && season().id === 1 && l.free?.type === 'marco'" [moon]="l.level === 6 && season().id === 1 && l.free?.type === 'marco'" [reward]="l.free" [pin]="pinFor(l.free?.name)" [mine]="!!pass.profile()" [busy]="busy()"
                                  (claim)="claim('nivel', { level: l.level, track: 'free' }, l.free!.name, l.free!.photo)" />
                 @if (!l.overpass) {
                   <app-reward-card [reward]="l.premium" [pin]="pinFor(l.premium?.name)" [premium]="true" [noPremium]="!pass.profile()?.premium" [mine]="!!pass.profile()" [busy]="busy()"

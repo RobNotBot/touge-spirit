@@ -10,6 +10,7 @@ export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|nu
   if(['night','sunset','jade'].includes(key))return key;
   if(key==='navidad-t1'&&inventory?.banners?.includes('1:4:free'))return key;
   if(key==='luna-t1'&&inventory?.frames.some(f=>f.key==='1:6:free'))return key;
+  if(key==='m3-t1')return inventory?.frames.some(f=>f.key==='1:16:free')?key:'night';
   return inventory?.frames.some(f=>bannerForFrame(f.level,Number(f.key.split(':')[0]))?.key===key)?key:'night';
 }
 
@@ -18,7 +19,7 @@ export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|nu
  changeDetection:ChangeDetectionStrategy.OnPush,
  host:{'[attr.data-theme]':'theme()','[class.preview]':'preview()'},
  template:`
-   @if(theme()==='luna-t1'||theme()==='navidad-t1'){
+   @if(theme()==='luna-t1'||theme()==='navidad-t1'||theme()==='m3-t1'){
      @if(preview()){
        <img [src]="'/img/recompensas/'+theme()+'.webp'" [class.luna]="theme()==='luna-t1'" alt="" loading="lazy" decoding="async">
      }@else{
@@ -49,7 +50,9 @@ export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|nu
    :host([data-theme=gold]) .driver-sun{width:27%;top:5%;mask-image:none}
    :host([data-theme=neon]) .driver-sun{background:transparent;border:5px solid var(--sun)}
    :host([data-theme=ice]) .driver-ridge{background:linear-gradient(180deg,#fff 40%,#3768a9 48%,#071535 75%)}
-   :host([data-theme=navidad-t1])::before,:host([data-theme=navidad-t1])::after{display:none}
+   :host([data-theme=navidad-t1])::before,:host([data-theme=navidad-t1])::after,:host([data-theme=m3-t1])::before,:host([data-theme=m3-t1])::after{display:none}
+   :host([data-theme=m3-t1]){background:#0b0b0d url('/img/recompensas/m3-t1.webp') center/cover}
+   @media(prefers-reduced-motion:reduce){:host([data-theme=m3-t1]) video{display:none}}
    :host([data-theme=luna-t1]){background:#091126}
    :host([data-theme=luna-t1])::before{inset:-18px;transform:none;clip-path:none;opacity:.72;background:url('/img/recompensas/luna-t1.webp') center/cover;filter:blur(14px)}
    :host([data-theme=luna-t1])::after{display:none}

@@ -114,6 +114,7 @@
                 {{ t.label }}
                 @if (t.key === 'luna-t1') { <small style="color:#dbbcff">◆ Épico</small> }
                 @if (t.key === 'navidad-t1') { <small style="color:#96d6ff">» Raro</small> }
+                @if (t.key === 'm3-t1') { <small style="color:#dbbcff">◆ Animado</small> }
                 @if (!t.owned) { <small><i appIcon="lock"></i> Nivel {{ t.level }}</small> }
               </button>
             }
@@ -121,6 +122,7 @@
           @if (theme() === 'luna-t1') {
             <p class="acct__hint"><strong style="color:#dbbcff">◆ Puerto de Luna · Épico</strong><br>La nieve borra las huellas del convoy. Bajo la luna del Fuji, dos pares de faros dibujan la última curva.</p>
           }
+          @if (theme() === 'm3-t1') { <p class="acct__hint">BMW M3 CS Touring · Vídeo: &#64;s4nntus</p> }
           <p class="acct__hint">Reclama el banner o su marco en el <a href="#pase">pase de batalla</a> para usarlo aquí.</p>
         }
         <h4>Títulos · {{ equipped().length }}/5</h4>

@@ -3527,3 +3527,9 @@ dialog.title-sheet button { margin-top:.75rem; width:100%; background:var(--ink)
 
 .pass-film { display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;pointer-events:none; }
 .bp-detail__media.reward-surface.film-detail { width:100%;height:auto;min-height:0;aspect-ratio:16/9;align-self:center; }
+
+/* Banner animado de nivel 16: la panorámica se mantiene completa en las vistas de recompensa. */
+.pass-film.m3-t1 { object-fit:contain; background:#0b0b0d; }
+.pass-banner.m3-banner { background:linear-gradient(0deg,#07070de8,#07070d14),url('/img/recompensas/m3-t1.webp') center/cover; min-height:5rem; }
+.pass-banner.m3-banner:before { display:none; }
+@media (prefers-reduced-motion:reduce) { .pass-film.m3-t1 { visibility:hidden; } .reward-art:has(>.pass-film.m3-t1),.bp-detail__media:has(>.pass-film.m3-t1),.rw__img:has(>.pass-film.m3-t1) { background:#0b0b0d url('/img/recompensas/m3-t1.webp') center/contain no-repeat; } }
