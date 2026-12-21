@@ -27,7 +27,7 @@ import { UiService } from './services/ui.service';
   selector: 'app-root',
   imports: [Cards, Dealer, NgTemplateOutlet, Nav, Hero, About, Garage, RoutesSection, Pass, Support, Talleres, Preparaciones, Rules, Community, Footer, CarModal, Lightbox, MyGarage],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: ['main.view-service > :not(#talleres) { display: none !important; }'],
+  styles: ['.dealer-teaser-slot { display: contents; } main.view-service > :not(#talleres) { display: none !important; }'],
   template: `
     <a class="skip-link" href="#main">Saltar al contenido</a>
     <app-nav (openDealer)="dealer.open()" />
@@ -40,7 +40,7 @@ import { UiService } from './services/ui.service';
         @placeholder { <div class="container" style="min-height:18rem;padding-block:4rem">Cartas del club</div> }
         @error { <p class="container">No se pudo cargar el juego. Recarga la página para volver a intentarlo.</p> }
       </section>
-      @if(!scroll.profilePage()){<ng-container [ngTemplateOutlet]="dealer.teaser() ?? null" />}
+      @if(!scroll.profilePage()) { <div class="dealer-teaser-slot"><ng-container [ngTemplateOutlet]="dealer.teaser() ?? null" /></div> }
       <app-routes-section />
       <app-pass ngSkipHydration />
       <section id="talleres" tabindex="-1" aria-label="Servicios afiliados">
