@@ -113,13 +113,12 @@ app-profile-banner[data-theme^="rank:"]{background:#0b0d13}
 .avatar.rank-BOOSTER .rank-metalwork,.avatar.rank-BEATER .rank-metalwork{display:block;position:absolute;inset:-30%;z-index:3;pointer-events:none;background-position:center;background-repeat:no-repeat;background-size:contain}
 .avatar.rank-BOOSTER .rank-metalwork{background-image:url('/img/ranks/frame-booster.webp');filter:drop-shadow(0 1px 5px #ffd4884d)}
 .avatar.rank-BEATER .rank-metalwork{background-image:url('/img/ranks/frame-beater.webp');inset:-32%;transform:translateY(1.6%);animation:beater-metal-energy 3.2s ease-in-out infinite;filter:drop-shadow(0 0 5px #8bd1ff60)}
-/* Two separately rotating gold orbital tracks, with a bright moving reflection each.
-   The image and avatar conceal the back arcs instead of painting a line over the face. */
+/* Both complete orbits clear the avatar and rotate in opposite directions. */
 .avatar.rank-BOOSTER .rank-halo{inset:-8%;z-index:0;background:conic-gradient(from 25deg,#60431e,#ffe9a8,#bc8f3b,#fff9d4,#8a5d20,#ffe1ad,#60431e);box-shadow:0 0 12px #fbc56055;animation:rank-rotate 6s linear infinite}
-.avatar.rank-BOOSTER .rank-orbit,.avatar.rank-BOOSTER .rank-sparks{inset:-29% -40%;z-index:1;border:0;border-radius:50%;background:conic-gradient(from 10deg,#70461655,#fff2cb,#d79d49,#fae59b55,#8c601c,#fff5c3,#70461655);mask:radial-gradient(ellipse at center,transparent 65.5%,#000 66%,#000 69%,transparent 69.5%);filter:drop-shadow(0 0 5px #ffd77d);box-shadow:none;animation:booster-orbit-a 4.5s linear infinite}
-.avatar.rank-BOOSTER .rank-sparks{inset:-32% -42%;z-index:4;clip-path:polygon(0 53%,100% 53%,100% 100%,0 100%);background:conic-gradient(from 45deg,#d6a64a88,#fff7d9,#b87826,#edbb5b88,#fff1be,#805019,#d6a64a88);animation:booster-orbit-b 5.3s linear infinite}
-@keyframes booster-orbit-a{from{transform:rotate(-26deg) scaleY(.48)}to{transform:rotate(334deg) scaleY(.48)}}
-@keyframes booster-orbit-b{from{transform:rotate(38deg) scaleY(.55)}to{transform:rotate(-322deg) scaleY(.55)}}
+.avatar.rank-BOOSTER .rank-orbit,.avatar.rank-BOOSTER .rank-sparks{inset:-29% -40%;z-index:4;border:0;border-radius:50%;background:conic-gradient(from 10deg,#70461655,#fff2cb,#d79d49,#fae59b55,#8c601c,#fff5c3,#70461655);mask:radial-gradient(ellipse at center,transparent 65.5%,#000 66%,#000 69%,transparent 69.5%);filter:drop-shadow(0 0 5px #ffd77d);box-shadow:none;animation:booster-orbit-a 4.5s linear infinite}
+.avatar.rank-BOOSTER .rank-sparks{inset:-32% -42%;z-index:4;background:conic-gradient(from 45deg,#d6a64a88,#fff7d9,#b87826,#edbb5b88,#fff1be,#805019,#d6a64a88);animation:booster-orbit-b 5.3s linear infinite}
+@keyframes booster-orbit-a{from{transform:rotate(-26deg) scaleY(.84)}to{transform:rotate(334deg) scaleY(.84)}}
+@keyframes booster-orbit-b{from{transform:rotate(38deg) scaleY(.79)}to{transform:rotate(-322deg) scaleY(.79)}}
 /* A rotating prismatic highlight above the real metal ring, plus changing arcs. */
 .avatar.rank-BEATER .rank-halo{inset:-11%;z-index:4;background:conic-gradient(from 10deg,#4ccde500 0%,#6fe8ff 11%,#fff 13%,#9f75ff 20%,#c093ff00 37%,#d1a9ff 48%,#acfff7 58%,#fff 60%,#6df5d9 64%,#9b95ff00 82%,#7fb0ff 93%,#4ccde500 100%);mask:radial-gradient(circle,transparent 61.5%,#000 63%,#000 66%,transparent 67.5%);box-shadow:none;filter:drop-shadow(0 0 5px #8bdfff);animation:rank-rotate 2s linear infinite}
 .avatar.rank-BEATER .rank-orbit{inset:-31%;z-index:4;background:url('/img/ranks/beater-lightning.svg') center/contain no-repeat;opacity:.5;filter:drop-shadow(0 0 2px #b1f8ff);animation:beater-lightning-a 3.3s ease-in-out infinite}
