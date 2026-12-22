@@ -7,8 +7,10 @@ import { PassService } from '../../services/pass.service';
 @Component({
   selector: 'app-avatar',
   template: `
-    @if (rankLook(frame())) { <i class="rank-halo" aria-hidden="true"></i><i class="rank-orbit" aria-hidden="true"></i> }
-    @if (photo(); as p) {
+    @if (rankLook(frame())) { <i class="rank-halo" aria-hidden="true"></i><i class="rank-metalwork" aria-hidden="true"></i><i class="rank-orbit" aria-hidden="true"></i> }
+    @if (previewPhoto(); as src) {
+      <img [src]="src" alt="" loading="lazy" decoding="async">
+    } @else if (photo(); as p) {
       <img [src]="url()" alt="" [style.background]="p.color" loading="lazy" decoding="async">
     } @else {
       <span aria-hidden="true">{{ initials() }}</span>
@@ -21,6 +23,7 @@ import { PassService } from '../../services/pass.service';
 export class Avatar {
   protected readonly rankLook = rankLook;
   private readonly pass = inject(PassService);
+  readonly previewPhoto = input<string | null>(null);
   readonly photo = input<CarPhoto | null | undefined>(null);
   readonly alias = input('');
   readonly size = input<'sm' | 'md' | 'lg'>('md');

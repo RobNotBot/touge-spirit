@@ -15,7 +15,7 @@
      </div>
      <div class="driver-level"><small>Nivel</small><strong>{{p.level}}</strong></div>
    </div>
-   <app-pin-case [visitor]="true" [publicCollection]="p.medals" />
+   <app-pin-case [visitor]="true" [publicCollection]="p.medals" [rankMedal]="rankLook(p.frame)" />
    <div class="member-xp"><strong>{{p.xp}} XP</strong></div>
    <div class="me__stats driver-stats">
      <div><strong>{{ranked()?'#'+ranked():'—'}}</strong><span>Ranking</span></div>

@@ -39,13 +39,17 @@
           <div class="rank-sample">
             <app-profile-banner [theme]="'rank:'+r.rank" [preview]="true"/>
             <div class="rank-sample-id">
-              <app-avatar alias="TS" [frame]="'rank:'+r.rank" size="lg"/>
+              <app-avatar alias="TS" previewPhoto="/img/garage/toyota-celica-t23-ghosty-30604d08-640.webp" [frame]="'rank:'+r.rank" size="lg"/>
               <div><strong [class]="'rank-name rank-'+r.rank">PILOTO</strong><span [class]="'badge-supporter rank-'+r.rank">{{r.rank}}</span></div>
             </div>
           </div>
+          <div [class]="'rank-medal-preview rank-'+r.rank">
+            <img [src]="'/img/ranks/medal-'+r.rank.toLowerCase()+'.webp'" [alt]="'Medalla '+r.rank" loading="lazy" decoding="async">
+            <div><small>MEDALLA EXCLUSIVA</small><strong>{{r.rank}}</strong></div>
+          </div>
           <ul>
             <li>Pegatina física exclusiva de tu rango para el coche</li>
-            <li>Insignia, banner y letras animadas de {{r.tier.toLowerCase()}}</li>
+            <li>Medalla, banner y letras animadas de {{r.tier.toLowerCase()}}</li>
             <li>{{r.rank==='SUPPORTER'?'Marco con brillo de plata':r.rank==='BOOSTER'?'Dos anillos dorados en órbitas opuestas':'Anillo iridiscente, katana y rayos'}}</li>
             <li>Distintivo visible en el ranking y en tus reseñas</li>
           </ul>

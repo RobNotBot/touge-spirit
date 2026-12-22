@@ -14,16 +14,7 @@
 .avatar.frame--rank .rank-halo,.avatar.frame--rank .rank-orbit,.avatar.frame--rank .rank-sparks{position:absolute;pointer-events:none;display:block;inset:-8%;border-radius:50%}
 .avatar.rank-SUPPORTER .rank-halo{background:conic-gradient(from 25deg,#7f8e9d,#fff,#a0acb9,#f2faff,#586777,#eff7ff,#7f8e9d);box-shadow:0 0 10px #e6f4ff70,inset 0 0 3px #fff;animation:rank-rotate 6s linear infinite}
 .avatar.rank-SUPPORTER .rank-orbit{inset:-4%;border:1px solid #fff9;z-index:3;box-shadow:0 0 4px #b8d9ff}
-.avatar.rank-BOOSTER .rank-halo{inset:-7%;background:conic-gradient(#9d681c,#fff1bc,#a36518,#ffeab3,#9d681c);box-shadow:0 0 12px #ffc14a75;animation:rank-rotate 5s linear infinite}
-.avatar.rank-BOOSTER .rank-orbit,.avatar.rank-BOOSTER .rank-sparks{inset:-24% -32%;border-radius:50%;z-index:3;border:2px solid #ffdf97;box-shadow:0 0 5px #ffae31,inset 0 0 4px #ffe4a2;transform:rotate(-26deg) scaleY(.38);animation:rank-orbit-a 4.8s linear infinite;background:transparent}
-.avatar.rank-BOOSTER .rank-sparks{border-color:#f6bf55;border-width:1px;transform:rotate(36deg) scaleY(.53);animation:rank-orbit-b 5.5s linear infinite;box-shadow:0 0 6px #ffaa51}
-.avatar.rank-BEATER .rank-halo{inset:-9%;background:conic-gradient(#76e7ff,#9271ff,#f7a8ff,#d6fffc,#59ffd4,#93b5ff,#76e7ff);box-shadow:0 0 13px #86e8ff,0 0 21px #9168ff80;animation:rank-rotate 2.4s linear infinite}
-.avatar.rank-BEATER .rank-orbit{inset:-38%;background:url('/img/ranks/beater-katana.svg') center/contain no-repeat;z-index:1;filter:drop-shadow(0 0 4px #aee8ff)}
-.avatar.rank-BEATER .rank-sparks{inset:-31%;background:url('/img/ranks/beater-lightning.svg') center/contain no-repeat;z-index:3;animation:rank-electric 1.65s steps(1,end) infinite}
 @keyframes rank-rotate{to{transform:rotate(360deg)}}
-@keyframes rank-orbit-a{from{transform:rotate(-26deg) scaleY(.38)}to{transform:rotate(334deg) scaleY(.38)}}
-@keyframes rank-orbit-b{from{transform:rotate(36deg) scaleY(.53)}to{transform:rotate(-324deg) scaleY(.53)}}
-@keyframes rank-electric{0%,100%{opacity:.95;transform:rotate(0)}19%{opacity:.55;transform:rotate(30deg)}38%{opacity:1;transform:rotate(65deg)}53%{opacity:.8;transform:rotate(145deg)}72%{opacity:.95;transform:rotate(230deg)}86%{opacity:.62;transform:rotate(295deg)}}
 app-profile-banner[data-theme^="rank:"]{background:#0b0d13}
 .rank-cover-art{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 70% 0%,color-mix(in srgb,var(--rank-metal),transparent 70%),transparent 65%),linear-gradient(120deg,#090b10 10%,#1a202a 44%,#080a10);isolation:isolate}
 .rank-cover-art::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(120deg,#fff1 0 1px,transparent 1px 5px);opacity:.28;mask-image:linear-gradient(120deg,#000,transparent 70%)}
@@ -32,12 +23,6 @@ app-profile-banner[data-theme^="rank:"]{background:#0b0d13}
 .rank-cover-art em{inset:-36% -16%;transform:rotate(17deg) scaleY(.46);border-width:1px;opacity:.46}
 [data-theme="rank:SUPPORTER"] .rank-cover-art i{border-radius:0;inset:-30% 0;transform:skew(-32deg);border-width:0 1px;background:linear-gradient(110deg,transparent 10%,#d6e5f544 30%,#fff9 32%,#8996a633 36%,transparent 55%);animation:rank-cover-glint 6s ease infinite}
 [data-theme="rank:SUPPORTER"] .rank-cover-art em{display:none}
-[data-theme="rank:BOOSTER"] .rank-cover-art i{border-width:3px;box-shadow:0 0 22px #ffc76177,inset 0 0 20px #ffc76133;animation:rank-cover-gold 7s ease-in-out infinite alternate}
-[data-theme="rank:BOOSTER"] .rank-cover-art{background:radial-gradient(ellipse at 72% 45%,#4c311a 0%,#16110b 35%,#08090c 68%)}
-[data-theme="rank:BEATER"] .rank-cover-art{background:radial-gradient(ellipse at 57% 47%,#223152 0,#17122a 31%,#080a14 70%)}
-[data-theme="rank:BEATER"] .rank-cover-art i{inset:-5% 12%;background:url('/img/ranks/beater-lightning.svg') center/contain repeat-x;border:none;transform:none;box-shadow:none;animation:rank-cover-glint 3s ease-in-out infinite alternate}
-[data-theme="rank:BEATER"] .rank-cover-art em{border-color:#87eeee;box-shadow:0 0 20px #b68bff;animation:rank-cover-gold 5s ease infinite alternate}
-@keyframes rank-cover-gold{to{transform:rotate(-12deg) scaleY(.62)}}
 @keyframes rank-cover-glint{0%{opacity:.3;translate:-5% 0}100%{opacity:1;translate:5% 0}}
 .rank-sample{position:relative;overflow:hidden;border:1px solid #ffffff20;background:#111723;border-radius:12px;margin:.65rem 0;padding-bottom:14px;--cover-height:100px}
 .rank-sample app-profile-banner{height:100px}
@@ -88,3 +73,64 @@ app-profile-banner[data-theme^="rank:"]{background:#0b0d13}
 .rank-gift-items li{border:1px solid color-mix(in srgb,var(--rank-metal),transparent 75%);padding:9px 5px;border-radius:7px;color:var(--rank-metal);background:#10141d;font-size:.75rem}
 @keyframes rank-gift-reveal{from{opacity:0;transform:scale(.88) translateY(14px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.rank-gift-content *{animation:none!important}}
+
+/* Premium art revision — the physical medal is distinct from your typed rank name. */
+.rank-SUPPORTER{--rank-medal:url('/img/ranks/medal-supporter.webp')}
+.rank-BOOSTER{--rank-medal:url('/img/ranks/medal-booster.webp')}
+.rank-BEATER{--rank-medal:url('/img/ranks/medal-beater.webp')}
+.badge-supporter:is(.rank-SUPPORTER,.rank-BOOSTER,.rank-BEATER){gap:.38em;min-height:1.75em;letter-spacing:.09em;border-color:color-mix(in srgb,var(--rank-metal),transparent 65%)}
+.badge-supporter:is(.rank-SUPPORTER,.rank-BOOSTER,.rank-BEATER)::before{width:2em;height:2em;clip-path:none;background:var(--rank-medal) center/contain no-repeat;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--rank-glow),transparent 55%));margin:-.2em 0}
+.rank-medal-preview{display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--rank-metal),transparent 83%);border-radius:10px;background:radial-gradient(ellipse at 12% 50%,color-mix(in srgb,var(--rank-glow),transparent 90%),transparent 65%),#0a0e16;color:var(--rank-metal);min-width:0}
+.rank-medal-preview img{width:clamp(64px,18vw,91px);height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 4px 7px #000b);flex:none}
+.rank-medal-preview div{display:grid;gap:4px;text-align:left;min-width:0}
+.rank-medal-preview small{font:700 .62rem/1.3 var(--font-tech,system-ui);letter-spacing:.13em;color:#a6afc3}
+.rank-medal-preview strong{font:900 italic 1.05rem/1.1 var(--font-display,system-ui);letter-spacing:.04em}
+.rank-gift-content>.rank-medal-preview{width:min(360px,100%)}
+.rank-gift-content>.rank-medal-preview img{width:80px}
+[data-theme="rank:BOOSTER"] .rank-cover-art{background:#101010 url('/img/ranks/booster-cover.webp') 70% center/cover no-repeat}
+[data-theme="rank:BEATER"] .rank-cover-art{background:#090f1d url('/img/ranks/beater-cover.webp') 73% center/cover no-repeat}
+[data-theme="rank:BOOSTER"] .rank-cover-art b,[data-theme="rank:BEATER"] .rank-cover-art b,[data-theme="rank:BOOSTER"] .rank-cover-art em,[data-theme="rank:BEATER"] .rank-cover-art em{display:none}
+[data-theme="rank:BOOSTER"] .rank-cover-art::before,[data-theme="rank:BEATER"] .rank-cover-art::before{background:linear-gradient(90deg,#0007 0%,transparent 55%);opacity:1;mask-image:none}
+[data-theme="rank:BOOSTER"] .rank-cover-art i{inset:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(125deg,transparent 30%,#ffe8b41f 49%,transparent 55%);transform:none;animation:rank-banner-glint 6s ease-in-out infinite;mix-blend-mode:screen;opacity:.7}
+[data-theme="rank:BEATER"] .rank-cover-art i{inset:0;border:0;border-radius:0;box-shadow:none;background:radial-gradient(ellipse at 77% 40%,#93c4ff29,transparent 63%);transform:none;animation:rank-banner-storm 5s ease-in-out infinite;mix-blend-mode:screen}
+@keyframes rank-banner-glint{0%,100%{translate:-75% 0;opacity:0}45%{opacity:.9}75%{translate:75% 0;opacity:0}}
+@keyframes rank-banner-storm{0%,26%,51%,100%{opacity:.18}28%{opacity:.9}31%{opacity:.3}53%{opacity:.65}56%{opacity:.2}}
+/* Keep the avatar large enough to actually see the decoration in the shop. */
+.rank-sample{padding-bottom:25px;--cover-height:134px;min-height:205px}
+.rank-sample app-profile-banner{height:134px}
+.rank-sample-id{margin-top:-17px;padding:0 27px;gap:24px;min-height:82px}
+.rank-sample-id .avatar{width:79px;height:79px}
+.rank-sample-id>div{flex:1}
+.rank-sample-id strong{font-size:clamp(.94rem,3vw,1.22rem)}
+.rank-gift-sample.rank-sample{padding-bottom:25px}
+.rank-gift-sample .rank-sample-id{padding:0 32px}
+@media(min-width:762px) and (max-width:1120px){.support-rank .rank-sample-id{gap:14px;padding:0 15px}.support-rank .rank-sample-id .avatar{width:62px;height:62px}.support-rank .rank-sample-id .badge-supporter{font-size:.54rem;padding:0 .2rem}}
+@media(max-width:450px){.rank-sample-id .avatar{width:78px;height:78px}.rank-sample-id{padding:0 26px;gap:24px}.rank-sample app-profile-banner{height:130px}}
+@media(prefers-reduced-motion:reduce){.rank-cover-art i{animation:none!important}}
+
+/* Detailed custom metalwork, transparent middle; the avatar remains visible. */
+.avatar.frame--rank .rank-metalwork{position:absolute;pointer-events:none;display:none}
+.avatar.rank-BOOSTER .rank-metalwork,.avatar.rank-BEATER .rank-metalwork{display:block;position:absolute;inset:-30%;z-index:3;pointer-events:none;background-position:center;background-repeat:no-repeat;background-size:contain}
+.avatar.rank-BOOSTER .rank-metalwork{background-image:url('/img/ranks/frame-booster.webp');filter:drop-shadow(0 1px 5px #ffd4884d)}
+.avatar.rank-BEATER .rank-metalwork{background-image:url('/img/ranks/frame-beater.webp');inset:-32%;transform:translateY(1.6%);animation:beater-metal-energy 3.2s ease-in-out infinite;filter:drop-shadow(0 0 5px #8bd1ff60)}
+/* Two separately rotating gold orbital tracks, with a bright moving reflection each.
+   The image and avatar conceal the back arcs instead of painting a line over the face. */
+.avatar.rank-BOOSTER .rank-halo{inset:-8%;z-index:0;background:conic-gradient(from 25deg,#60431e,#ffe9a8,#bc8f3b,#fff9d4,#8a5d20,#ffe1ad,#60431e);box-shadow:0 0 12px #fbc56055;animation:rank-rotate 6s linear infinite}
+.avatar.rank-BOOSTER .rank-orbit,.avatar.rank-BOOSTER .rank-sparks{inset:-29% -40%;z-index:1;border:0;border-radius:50%;background:conic-gradient(from 10deg,#70461655,#fff2cb,#d79d49,#fae59b55,#8c601c,#fff5c3,#70461655);mask:radial-gradient(ellipse at center,transparent 65.5%,#000 66%,#000 69%,transparent 69.5%);filter:drop-shadow(0 0 5px #ffd77d);box-shadow:none;animation:booster-orbit-a 4.5s linear infinite}
+.avatar.rank-BOOSTER .rank-sparks{inset:-32% -42%;z-index:4;clip-path:polygon(0 53%,100% 53%,100% 100%,0 100%);background:conic-gradient(from 45deg,#d6a64a88,#fff7d9,#b87826,#edbb5b88,#fff1be,#805019,#d6a64a88);animation:booster-orbit-b 5.3s linear infinite}
+@keyframes booster-orbit-a{from{transform:rotate(-26deg) scaleY(.48)}to{transform:rotate(334deg) scaleY(.48)}}
+@keyframes booster-orbit-b{from{transform:rotate(38deg) scaleY(.55)}to{transform:rotate(-322deg) scaleY(.55)}}
+/* A rotating prismatic highlight above the real metal ring, plus changing arcs. */
+.avatar.rank-BEATER .rank-halo{inset:-11%;z-index:4;background:conic-gradient(from 10deg,#4ccde500 0%,#6fe8ff 11%,#fff 13%,#9f75ff 20%,#c093ff00 37%,#d1a9ff 48%,#acfff7 58%,#fff 60%,#6df5d9 64%,#9b95ff00 82%,#7fb0ff 93%,#4ccde500 100%);mask:radial-gradient(circle,transparent 61.5%,#000 63%,#000 66%,transparent 67.5%);box-shadow:none;filter:drop-shadow(0 0 5px #8bdfff);animation:rank-rotate 2s linear infinite}
+.avatar.rank-BEATER .rank-orbit{inset:-31%;z-index:4;background:url('/img/ranks/beater-lightning.svg') center/contain no-repeat;opacity:.5;filter:drop-shadow(0 0 2px #b1f8ff);animation:beater-lightning-a 3.3s ease-in-out infinite}
+.avatar.rank-BEATER .rank-sparks{inset:-36%;z-index:3;background:url('/img/ranks/beater-lightning.svg') center/contain no-repeat;opacity:.6;animation:beater-lightning-b 4s ease-in-out infinite}
+@keyframes beater-metal-energy{0%,100%{filter:drop-shadow(0 0 3px #8bd1ff50) brightness(1)}50%{filter:drop-shadow(0 0 8px #c08bff90) brightness(1.12)}}
+@keyframes beater-lightning-a{0%,100%{opacity:.42;transform:rotate(12deg)}33%{opacity:.92;transform:rotate(51deg)}66%{opacity:.23;transform:rotate(102deg)}}
+@keyframes beater-lightning-b{0%,100%{opacity:.28;transform:rotate(68deg)}38%{opacity:.78;transform:rotate(112deg)}72%{opacity:.38;transform:rotate(186deg)}}
+@media(prefers-reduced-motion:reduce){.avatar.frame--rank .rank-metalwork,.avatar.frame--rank .rank-halo,.avatar.frame--rank .rank-orbit,.avatar.frame--rank .rank-sparks{animation:none!important}}
+.rank-BOOSTER,[data-theme="rank:BOOSTER"]{--rank-gradient:linear-gradient(112deg,#bb9149 0%,#ffe4a3 24%,#fff8dd 40%,#dea64a 57%,#fff3c8 76%,#d1a353 100%)}
+.driver-id .avatar:is(.rank-BOOSTER,.rank-BEATER){margin-inline:clamp(9px,2vw,18px)}
+
+.member-preview .identity:has(.rank-BOOSTER,.rank-BEATER){gap:13px}
+.rank-name:is(.rank-SUPPORTER,.rank-BOOSTER,.rank-BEATER) button{background:var(--rank-gradient);background-size:230% 100%;background-clip:text;-webkit-background-clip:text;color:transparent;animation:rank-shine 4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.rank-name button{animation:none!important}}

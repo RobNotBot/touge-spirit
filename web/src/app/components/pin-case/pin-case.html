@@ -14,7 +14,7 @@
   </div>
 </ng-template>
 <ng-template #action let-pin>
-  @if (!visitor()) {
+  @if (!visitor() && !pin.rank) {
     <button type="button" class="choose" [disabled]="saving()" [attr.aria-pressed]="featured()?.key === pin.key"
       (click)="choose(pin)">{{ featured()?.key === pin.key ? 'Guardar en caja' : 'Mostrar en perfil' }}</button>
     @if (error()) { <p role="alert">{{ error() }}</p> }
@@ -58,6 +58,7 @@
     <small>{{ item.season }}</small><h3>{{ item.name }}</h3>
     @if (item.image) { <img [src]="item.image" [alt]="item.name"> }
     @else { <i appIcon="medal"></i> }
+    @if (item.rank) { <p>Medalla exclusiva del rango actual. Al subir de rango, la anterior queda bloqueada.</p> }
     <ng-container *ngTemplateOutlet="action; context: {$implicit: item}" />
   }
 </dialog>

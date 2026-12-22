@@ -7,7 +7,7 @@ import { Icon } from '../icon/icon';
 
 export type Medal = { name: string; season: string; earned_on?: string };
 export type Collection = { founder: boolean; badges: Medal[]; selected: string | null };
-type Pin = Medal & { key: string; image?: string; dragon: boolean };
+type Pin = Medal & { key: string; image?: string; dragon: boolean; rank?: string };
 
 @Component({
   selector: 'app-pin-case',
@@ -21,6 +21,7 @@ export class PinCase {
   /** A collection supplied by another member is strictly read-only. */
   readonly visitor = input(false);
   readonly publicCollection = input<Collection | null>(null);
+  readonly rankMedal = input<string | null>(null);
   private readonly pass = inject(PassService);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
@@ -57,6 +58,11 @@ export class PinCase {
     const data = this.collection();
     const pins: Pin[] = [];
     if (!data) return pins;
+    const me=this.pass.profile();
+    const rank=this.visitor()?this.rankMedal():me?.supporter.pending?null:me?.supporter.rank;
+    if(rank&&['SUPPORTER','BOOSTER','BEATER'].includes(rank)){
+      pins.push({key:'rank:'+rank,name:rank,season:'Rango de colaborador',dragon:false,rank,image:'/img/ranks/medal-'+rank.toLowerCase()+'.webp'});
+    }
     if (data.founder) pins.push({key:'founder', dragon:true, name:'Fundador', season:'Nº 001'});
     const images = new Map<string,string>();
     for (const l of this.pass.profile()?.track ?? this.pass.levels()) {
@@ -79,7 +85,7 @@ export class PinCase {
   });
 
   protected async choose(pin: Pin) {
-    if (this.visitor() || this.saving()) return;
+    if (this.visitor() || this.saving() || pin.rank) return;
     this.error.set('');
     this.saving.set(true);
     try {
