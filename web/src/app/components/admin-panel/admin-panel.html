@@ -100,6 +100,15 @@
                 <button class="link-btn" type="button" (click)="showMember(m)">{{ detail()?.alias === m.alias ? 'Cerrar' : 'Progreso' }}</button>
                 <button class="link-btn" type="button" (click)="setPremium(m)">{{ m.premium ? 'Quitar premium' : 'Activar premium' }}</button>
                 <button class="link-btn" type="button" (click)="contribute(m)">Aportación</button>
+                <label class="pass-form">Rango de apoyo
+                  <select #supportChoice [disabled]="busy()" (change)="setSupport(m,supportChoice)" [attr.aria-label]="'Rango de apoyo de ' + m.alias">
+                    <option value="">Asignar rango…</option>
+                    <option value="SUPPORTER">Supporter</option>
+                    <option value="BOOSTER">Booster</option>
+                    <option value="BEATER">Beater</option>
+                    <option value="AUTO">Quitar rango manual</option>
+                  </select>
+                </label>
                 @if (!m.is_admin) { <button class="link-btn" type="button" (click)="setOrganizer(m, !m.is_organizer)">{{ m.is_organizer ? 'Quitar organizador' : 'Hacer organizador' }}</button> }
               </span>
             </li>

@@ -200,6 +200,15 @@ export class AdminPanel {
     if (!Number.isFinite(amount)) return;
     void this.act('admin_set_premium', { p_alias: m.alias, p_on: true, p_amount: amount, p_method: method }, `Premium activado para ${m.alias}.`);
   }
+  protected setSupport(m: Member, selector: HTMLSelectElement) {
+    const tier = selector.value;
+    selector.value = '';
+    if (!tier) return;
+    const action = tier === 'AUTO' ? 'Retirar el rango manual de' : 'Asignar ' + tier + ' a';
+    if (!confirm(action + ' ' + m.alias + '? Se conserva cualquier rango superior por aportaciones. No se registra dinero.')) return;
+    void this.act('admin_set_support_tier', {p_alias:m.alias, p_tier:tier}, 'Rango actualizado para ' + m.alias + '.');
+  }
+
   protected contribute(m: Member | null) {
     const who = m?.alias ?? prompt('Apodo de quien aporta (vacío = anónima)', '') ?? null;
     if (who === null) return;

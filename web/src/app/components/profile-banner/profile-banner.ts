@@ -19,7 +19,9 @@ export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|nu
  changeDetection:ChangeDetectionStrategy.OnPush,
  host:{'[attr.data-theme]':'theme()','[class.preview]':'preview()'},
  template:`
-   @if(theme()==='luna-t1'||theme()==='navidad-t1'||theme()==='m3-t1'){
+   @if(metal();as r){
+     <div class="ts-landscape" [attr.data-tier]="r.rank" [style.--metal]="r.color"><b>{{ r.design }}</b></div>
+   }@else if(theme()==='luna-t1'||theme()==='navidad-t1'||theme()==='m3-t1'){
      @if(preview()){
        <img [src]="'/img/recompensas/'+theme()+'.webp'" [class.luna]="theme()==='luna-t1'" alt="" loading="lazy" decoding="async">
      }@else{
@@ -62,6 +64,7 @@ export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|nu
  `]
 })
 export class ProfileBanner{
+ readonly metal=input<{rank:string;color:string;design:string}|undefined>();
  readonly theme=input('night');
  readonly photo=input<CarPhoto|null|undefined>();
  readonly preview=input(false);

@@ -1,3 +1,4 @@
+import { appearance, type Looks } from '../../support-looks';
 import { Component, ChangeDetectionStrategy, ViewEncapsulation, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { CarPhoto, MyProfile, PublicCar, RankRow } from '../../services/pass-api';
 import { SUPPORTER_COLOR } from '../../pass.config';
@@ -11,7 +12,7 @@ import { GarageDoor } from '../garage-door/garage-door';
 
 type Member=Pick<MyProfile,'alias'|'avatar'|'frame'|'is_admin'|'is_organizer'|'title'|'level'|'xp'|'activities'|'premium'>&{
  inventory:Pick<MyProfile['inventory'],'titles'|'frames'|'banners'>;
- banner:string|null;equipped:string[];games:string[];cars:PublicCar[];
+ looks?:Looks; banner:string|null;equipped:string[];games:string[];cars:PublicCar[];
  medals:Collection;
  streak:number;supporter:RankRow['supporter'];
 };
@@ -34,6 +35,7 @@ export class PublicProfile {
  readonly supporterColor=SUPPORTER_COLOR;
  readonly ranked=computed(()=>this.pass.ranking().findIndex(r=>r.alias===this.alias())+1);
  readonly cover=computed<CarPhoto|undefined>(()=>{const p=this.member();return p?.cars.flatMap(c=>c.photos).find(ph=>'car:'+ph.src===p.banner);});
+ readonly look=computed(()=>appearance(this.member()?.supporter,this.member()?.looks));
  readonly theme=computed(()=>publicBannerTheme(this.member()?.banner,this.cover(),this.member()?.inventory));
  readonly equipped=computed(()=>{
    const p=this.member();if(!p)return [];

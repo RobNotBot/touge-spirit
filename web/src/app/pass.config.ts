@@ -72,9 +72,9 @@ export const frameClass = (key: string | null | undefined) => {
 
 /** Rangos de colaborador (aportaciones acumuladas). */
 export const SUPPORTER_RANKS = [
-  { rank: 'SUPPORTER', amount: 15, tier: 'Bronce', color: '#d08a4e' },
-  { rank: 'BOOSTER', amount: 25, tier: 'Plata', color: '#c9d1dc' },
-  { rank: 'BEATER', amount: 40, tier: 'Oro', color: '#ffc83d' },
+  { rank: 'SUPPORTER', amount: 15, tier: 'Bronce', design: 'Hito de carretera', color: '#ffaf80' },
+  { rank: 'BOOSTER', amount: 25, tier: 'Plata', design: 'Doble ápice', color: '#82dfff' },
+  { rank: 'BEATER', amount: 40, tier: 'Oro', design: 'Cresta de montaña', color: '#d9afff' },
 ] as const;
 export const SUPPORTER_COLOR: Record<string, string> = Object.fromEntries(SUPPORTER_RANKS.map((r) => [r.rank, r.color]));
 

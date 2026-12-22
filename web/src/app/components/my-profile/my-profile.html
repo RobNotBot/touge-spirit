@@ -1,16 +1,17 @@
 @if (p(); as me) {
   <div #topCard class="driver-card">
-    <app-profile-banner class="driver-cover" [theme]="theme()" [photo]="cover()">
+    <app-profile-banner class="driver-cover" [metal]="look().cover" [theme]="look().cover ? 'night' : theme()" [photo]="look().cover ? undefined : cover()">
       <small>TOUGE SPIRIT　 /　 {{ pass.season()?.name }}</small>
       <button type="button" class="edit-driver" [disabled]="busy()" [attr.aria-expanded]="editing()" (click)="toggleEdit()">
         <i [appIcon]="editing() ? 'circle-check' : 'pen'"></i> {{ editing() ? 'Listo' : 'Editar perfil' }}
       </button>
     </app-profile-banner>
     <div class="driver-id">
-      <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="me.frame" size="lg" />
+      <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="look().ring ? null : me.frame" size="lg" [attr.data-tier]="look().ring?.rank" [class.ts-ring]="!!look().ring" [style.--metal]="look().ring?.color" />
       <div>
         <div class="driver-name">
-          <h2>{{ me.alias }}</h2>
+          <h2 [class.ts-glow]="!!look().name" [style.--metal]="look().name?.color">{{ me.alias }}</h2>
+          @if (look().pin; as pin) { <span class="ts-medal" role="img" [attr.data-tier]="pin.rank" [style.--metal]="pin.color" [title]="pin.rank" [attr.aria-label]="'Medalla ' + pin.rank"></span> }
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
           @else if (me.is_organizer) { <span class="tag tag--role">Organizador</span> }
           @if (me.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
@@ -95,10 +96,22 @@
       <section aria-labelledby="prof-inv">
         <h3 id="prof-inv">Editar perfil</h3>
         <p class="acct__hint">Los cambios se guardan al elegir cada opción.</p>
+        @if (tiers().length) {
+          <h4>Diseños de colaborador</h4>
+          @for (part of parts; track part.key) {
+            <strong>{{ part.label }}</strong>
+            <div class="ts-parts">
+              <button type="button" [disabled]="busy()" [attr.aria-pressed]="!look()[part.key]" (click)="equip(part.key,'')">Normal</button>
+              @for (r of tiers(); track r.rank) {
+                <button type="button" [style.--metal]="r.color" [disabled]="busy()" [attr.aria-pressed]="look()[part.key]?.rank === r.rank" (click)="equip(part.key,r.rank)">{{ r.rank }}</button>
+              }
+            </div>
+          }
+        }
         <h4>Banner</h4>
         <div class="driver-choices">
           @for (t of themes; track t.key) {
-            <button type="button" [attr.data-theme]="t.key" [disabled]="busy()" [attr.aria-pressed]="theme() === t.key" (click)="chooseBanner(t.key)">{{ t.label }}</button>
+            <button type="button" [attr.data-theme]="t.key" [disabled]="busy()" [attr.aria-pressed]="!look().cover && theme() === t.key" (click)="chooseBanner(t.key)">{{ t.label }}</button>
           }
           @for (ph of carPhotos(); track ph.src; let idx = $index) {
             <button type="button" [disabled]="busy()" [attr.aria-pressed]="cover()?.src === ph.src" (click)="chooseBanner('car:' + ph.src)">
@@ -110,7 +123,7 @@
           <h4>Banners del pase</h4>
           <div class="driver-choices bonus-choices">
             @for (t of bonus(); track t.key) {
-              <button type="button" [attr.data-theme]="t.key" [disabled]="busy() || !t.owned" [attr.aria-pressed]="theme() === t.key" (click)="chooseBanner(t.key)">
+              <button type="button" [attr.data-theme]="t.key" [disabled]="busy() || !t.owned" [attr.aria-pressed]="!look().cover && theme() === t.key" (click)="chooseBanner(t.key)">
                 {{ t.label }}
                 @if (t.key === 'luna-t1') { <small style="color:#dbbcff">◆ Épico</small> }
                 @if (t.key === 'navidad-t1') { <small style="color:#96d6ff">» Raro</small> }

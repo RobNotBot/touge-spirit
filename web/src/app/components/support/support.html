@@ -31,20 +31,29 @@
     @if (tab() === 'colabora') {
 
     <ul class="support-ranks">
-      @for (r of ranks; track r.rank) {
+      @for (r of ranks; track r.rank; let position = $index) {
         <li class="support-rank" [style.--c]="r.color">
           <span class="support-rank__tier">{{ r.tier }}</span>
           <strong class="support-rank__name">{{ r.rank }}</strong>
           <span class="support-rank__amount">{{ r.amount }} €</span>
+          <div class="ts-sample" [style.--metal]="r.color">
+            <div class="ts-landscape" [attr.data-tier]="r.rank"><b>{{ r.design }}</b></div>
+            <footer>
+              <strong class="ts-ring" [attr.data-tier]="r.rank"><svg aria-hidden="true" width="36" viewBox="0 0 80 40"><path fill="#deebf8" d="M0 26L23 4H52L66 18L80 22V35H0Z"/><path fill="#50637b" d="M17 18L26 7H49L58 18Z"/><g fill="#60768b" stroke="#101521" stroke-width="4"><circle cx="17" cy="34" r="7"/><circle cx="63" cy="34" r="7"/></g></svg></strong>
+              <i class="ts-medal" [attr.data-tier]="r.rank" aria-label="Medalla"></i>
+              <span class="ts-glow">Piloto de muestra</span><small>{{ r.rank }}</small>
+            </footer>
+          </div>
+          <p>Incluye los diseños de @for (tier of ranks.slice(0, position + 1); track tier.rank) {<strong [style.color]="tier.color">{{ tier.rank }}</strong>{{ $last ? '.' : ' + ' }} }</p>
           <ul>
             <li>Pegatina física exclusiva de tu rango para el coche</li>
-            <li>Insignia en tu perfil</li>
+            <li>Banner, marco, medalla y letras con brillo por cada rango desbloqueado</li>
             <li>Distintivo visible en el ranking y en tus reseñas</li>
           </ul>
         </li>
       }
     </ul>
-    <p class="support-note">Las aportaciones se suman: si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
+    <p class="support-note">Combina los diseños desde Mi perfil → Editar perfil. Las aportaciones se suman. Si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
       @if (pass.profile(); as p) { <strong>Llevas {{ eur(p.supporter.total) }}{{ p.supporter.rank ? ' · eres ' + p.supporter.rank : '' }}.</strong> }
     </p>
 

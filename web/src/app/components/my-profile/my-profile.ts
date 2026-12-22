@@ -1,3 +1,4 @@
+import { appearance, parts, unlocked, type Part } from '../../support-looks';
 import { ProfileBanner } from '../profile-banner/profile-banner';
 import { ProfileGames } from '../profile-games/profile-games';
 import { ScrollService } from '../../services/scroll.service';
@@ -129,9 +130,21 @@ export class MyProfile {
 
   /** Fotos de mis coches para elegir como foto de perfil. */
   protected readonly carPhotos = computed(() => this.pass.myCars().flatMap((c) => c.photos).slice(0, 12));
+  protected readonly parts = parts;
+  protected readonly tiers = computed(()=>unlocked(this.p()?.supporter.rank));
+  protected readonly look = computed(()=>appearance(this.p()?.supporter.rank,this.pass.looks()));
+  protected async equip(part:Part, rank:string) {
+    if (rank && !this.tiers().some(t=>t.rank===rank)) return;
+    this.busy.set(true);
+    const ok = await this.pass.saveLooks({...this.pass.looks(),[part]:rank});
+    this.msg.set({ok,text:ok?'Diseño actualizado.':'No se pudo guardar el diseño.'});
+    this.busy.set(false);
+  }
+
   protected async chooseBanner(key: string) {
     this.busy.set(true);
-    const ok = await this.pass.setBanner(key);
+    let ok = await this.pass.setBanner(key);
+    if (ok && this.look().cover) ok = await this.pass.saveLooks({...this.pass.looks(),cover:''});
     this.msg.set({ ok, text: ok ? 'Banner actualizado.' : 'No se pudo guardar el banner. Vuelve a intentarlo.' });
     this.busy.set(false);
   }
@@ -147,7 +160,10 @@ export class MyProfile {
   private async save(changes: Parameters<PassService['setProfile']>[0], ok: string) {
     this.busy.set(true);
     try {
-      const error = await this.pass.setProfile(changes);
+      let error = await this.pass.setProfile(changes);
+      if (!error && 'frame' in changes && this.look().ring && !(await this.pass.saveLooks({...this.pass.looks(),ring:''}))) {
+        error = 'Desactiva el marco de colaborador para ver este cambio.';
+      }
       this.msg.set(error ? { ok: false, text: error } : { ok: true, text: ok });
       if (!error) this.picking.set(false);
     } catch {
