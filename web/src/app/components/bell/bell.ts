@@ -110,7 +110,8 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
                 <div><strong [class]="'rank-name rank-'+tier">{{pass.profile()?.alias}}</strong><span [class]="'badge-supporter rank-'+tier">{{tier}}</span></div>
               </div>
             </div>
-            <ul class="rank-gift-items"><li>Insignia exclusiva</li><li>Marco de perfil animado</li><li>Banner exclusivo</li><li>Nombre con brillo</li></ul>
+            <div [class]="'rank-medal-preview rank-'+tier"><img [src]="'/img/ranks/medal-'+tier.toLowerCase()+'.webp'" [alt]="'Medalla '+tier"><div><small>MEDALLA EXCLUSIVA</small><strong>{{tier}}</strong></div></div>
+            <ul class="rank-gift-items"><li>Medalla exclusiva</li><li>Marco de perfil animado</li><li>Banner exclusivo</li><li>Nombre con brillo</li></ul>
             <p class="rank-gift-description">¡Gracias por apoyar Touge Spirit! Tu nuevo estilo ya está equipado.</p>
             <button type="button" class="btn btn--primary" (click)="rankDialog.close(); goToProfile()">Ver mi perfil</button>
           }
