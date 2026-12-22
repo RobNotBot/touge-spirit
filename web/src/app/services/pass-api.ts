@@ -134,7 +134,7 @@ export interface MyProfile {
   streak: { current: number; best: number };
   missions: Mission[];
   track: PassLevel[];
-  supporter: { rank: SupporterRank; total: number };
+  supporter: { rank: SupporterRank; total: number; pending?: SupporterRank; style?: SupporterRank };
 }
 
 export interface RankRow {

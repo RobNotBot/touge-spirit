@@ -5,7 +5,7 @@ import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { CONFIG } from '../../config';
-import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rewardIcon, bannerForFrame } from '../../pass.config';
+import { DEFAULT_LEVELS, DEFAULT_SEASON, KIND_LABEL, PREMIUM_PRICE, REWARD_TYPE, SUPPORTER_COLOR, rankLook, rewardIcon, bannerForFrame } from '../../pass.config';
 import type { CarPhoto, PassLevel, PassRoute, RankRow, Reward, RewardType } from '../../services/pass-api';
 import { type Car, photoUrl, srcset } from '../../models';
 import { GarageService } from '../../services/garage.service';
@@ -53,6 +53,7 @@ export class Pass {
   protected readonly kindLabel = KIND_LABEL;
   protected readonly whatsapp = CONFIG.whatsappCommunity;
   protected readonly premiumPrice = PREMIUM_PRICE;
+  protected readonly rankLook=rankLook;
   protected readonly supporterColor = SUPPORTER_COLOR;
 
   protected readonly mode = signal<Mode>('signin');

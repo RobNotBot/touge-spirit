@@ -218,7 +218,7 @@ export class PassService {
     if(!id||!this.api)return;
     await Promise.allSettled([this.refreshNotices(),this.api.myProfile().then(p=>{
       if(p&&id===this.userId()&&this.profile()===previous){
-        if(!previous||JSON.stringify([p.missions,p.track,p.premium])!==JSON.stringify([previous.missions,previous.track,previous.premium]))this.profile.set(p);
+        if(!previous||JSON.stringify([p.missions,p.track,p.premium,p.supporter,p.frame])!==JSON.stringify([previous.missions,previous.track,previous.premium,previous.supporter,previous.frame])){this.profile.set(p);if(p.frame!==previous?.frame)void this.refreshRanking();}
       }
     })]);
   }

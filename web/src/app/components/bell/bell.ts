@@ -1,7 +1,10 @@
 import {seasonPin} from '../founder-badge/season-pins';
 import { computed } from '@angular/core';
 import { ScrollService } from '../../services/scroll.service';
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Avatar } from '../avatar/avatar';
+import { ProfileBanner } from '../profile-banner/profile-banner';
+import type { SupporterRank } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 
 
@@ -10,6 +13,7 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
 /** Campana de avisos (solo con sesión): coche aprobado, misión completada, respuesta a tu reseña… */
 @Component({
   selector: 'app-bell',
+  imports:[Avatar, ProfileBanner],
   styles: [`
     .push-options{padding:10px;border:1px solid #394d74;background:#101d35;border-radius:12px;margin-bottom:12px;color:#fff;font-size:13px}
     .push-options button{background:#2753ca;border:0;border-radius:8px;color:white;font:600 13px system-ui;padding:9px 12px;cursor:pointer;margin:6px 6px 2px 0}
@@ -29,7 +33,7 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
   template: `
     @if (pass.userId()) {
       <button class="bell__btn" [class.has-prizes]="count()>0" type="button" [attr.aria-expanded]="open()" aria-controls="bell-list"
-              [attr.aria-label]="count() ? count() + ' recompensas de nivel pendientes' : 'Avisos'" (click)="toggle()">
+              [attr.aria-label]="count() ? count() + ' recompensas pendientes' : 'Avisos'" (click)="toggle()">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v2m-6.5 6.5a6.5 6.5 0 0 1 13 0c0 3.7 1.1 5 2 6.4a.8.8 0 0 1-.7 1.2H4.2a.8.8 0 0 1-.7-1.2c.9-1.4 2-2.7 2-6.4zM10 21q2 2 4 0"/></svg>@if (count()) { <span class="bell__count">{{ count() }}</span> }
       </button>
       @if (open()) {
@@ -50,6 +54,12 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
             }
             <p role="status">{{feedback()}}</p>
           </div>
+          @if(pendingRank();as tier){
+            <button type="button" class="rank-inbox" (click)="showRankGift(tier)">
+              <span class="rank-inbox-box"><img src="/img/logo-full-640.webp" alt=""></span>
+              <span><small>Recompensa de rango</small><strong>¡Nuevo rango desbloqueado!</strong><span>Toca para abrir tu caja →</span></span>
+            </button>
+          }
           @if(prizes().length){
             <p class="bell__title">Por reclamar · {{ prizes().length }}</p>
             <ul class="prizes">
@@ -71,12 +81,43 @@ const timeFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short
                 </li>
               }
             </ul>
-          } @else if (!prizes().length) {
+          } @else if (!prizes().length && !pendingRank()) {
             <p class="bell__empty">No tienes avisos.</p>
           }
         </div>
       }
     }
+    <dialog #rankDialog class="rank-gift-dialog" aria-label="Recompensa de rango" (cancel)="cancelRankGift($event)">
+      @if (giftRank(); as tier) {
+        <div [class]="'rank-gift-content rank-'+tier" [attr.data-phase]="giftPhase()">
+          <button type="button" class="rank-gift-close" aria-label="Cerrar" [disabled]="giftPhase()==='opening'" (click)="rankDialog.close()">×</button>
+          @if(giftPhase()!=='revealed'){
+            <div class="rank-gift-heading"><p>¡NUEVO RANGO</p><h2>DESBLOQUEADO!</h2></div>
+            <button type="button" class="rank-gift-open" [disabled]="giftPhase()==='opening'" (click)="openRankGift()">
+              <span class="rank-gift-light"></span>
+              <span class="rank-shoebox" aria-hidden="true">
+                <span class="rank-case-base"><i></i><b></b></span>
+                <span class="rank-case-lid"><i></i><b></b><em></em><img src="/img/logo-full-640.webp" alt=""></span>
+              </span>
+              <strong>{{giftPhase()==='opening'?'Abriendo caja…':'Toca para abrir'}}</strong>
+            </button>
+            <p class="rank-gift-description">Tienes una recompensa exclusiva de Touge Spirit.</p>
+          }@else{
+            <div class="rank-gift-heading"><p>¡RANGO CONSEGUIDO!</p><h2 [class]="'rank-name rank-'+tier">{{tier}}</h2></div>
+            <div class="rank-sample rank-gift-sample">
+              <app-profile-banner [theme]="'rank:'+tier"/>
+              <div class="rank-sample-id"><app-avatar [alias]="pass.profile()?.alias??'TS'" [photo]="pass.profile()?.avatar" [frame]="'rank:'+tier" size="lg"/>
+                <div><strong [class]="'rank-name rank-'+tier">{{pass.profile()?.alias}}</strong><span [class]="'badge-supporter rank-'+tier">{{tier}}</span></div>
+              </div>
+            </div>
+            <ul class="rank-gift-items"><li>Insignia exclusiva</li><li>Marco de perfil animado</li><li>Banner exclusivo</li><li>Nombre con brillo</li></ul>
+            <p class="rank-gift-description">¡Gracias por apoyar Touge Spirit! Tu nuevo estilo ya está equipado.</p>
+            <button type="button" class="btn btn--primary" (click)="rankDialog.close(); goToProfile()">Ver mi perfil</button>
+          }
+          @if(giftError()){<p role="alert" class="rank-gift-description">{{giftError()}}</p>}
+        </div>
+      }
+    </dialog>
   `,
   host: { class: 'bell', '(document:keydown.escape)': 'open.set(false)', '(document:click)': 'outside($event)', '(window:scroll)': 'onScroll()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,10 +150,34 @@ export class Bell {
     const medal=seasonPin(name,season?.name);
     return medal?'Insignia '+medal.name:name;
   }
-  protected readonly messages=computed(()=>this.pass.notices().filter(n=>
+  protected readonly messages=computed(()=>this.pass.notices().filter(n=>n.link!=='#support-rank'&&
     !this.prizes().some(i=>i.link==='#misiones'&&(n.text==='¡Misión completada: '+i.source.substring('Misión · '.length)+'!'||
       (i.key==='m:lider'&&n.text==='Ya puedes reclamar la insignia Líder de convoy en Misiones.')))));
-  protected readonly count=computed(()=>this.prizes().filter(i=>i.link==='#pase').length);
+  protected readonly count=computed(()=>this.prizes().filter(i=>i.link==='#pase').length+(this.pendingRank()?1:0));
+  protected readonly pendingRank=computed(()=>this.pass.profile()?.supporter.pending??null);
+  protected readonly giftRank=signal<SupporterRank>(null);
+  protected readonly giftPhase=signal<'closed'|'opening'|'revealed'>('closed');
+  protected readonly giftError=signal('');
+  private readonly rankDialog=viewChild.required<ElementRef<HTMLDialogElement>>('rankDialog');
+  protected showRankGift(tier:NonNullable<SupporterRank>){
+    this.giftRank.set(tier);this.giftPhase.set('closed');this.giftError.set('');
+    this.open.set(false);this.rankDialog().nativeElement.showModal();
+  }
+  protected cancelRankGift(event:Event){if(this.giftPhase()==='opening')event.preventDefault()}
+  protected async openRankGift(){
+    if(this.giftPhase()!=='closed')return;
+    const user=this.pass.userId();this.giftPhase.set('opening');this.giftError.set('');
+    const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduced){try{navigator.vibrate?.([90,120,100,100,120,85,180])}catch{}}
+    await new Promise(resolve=>setTimeout(resolve,reduced?50:1650));
+    if(!user||user!==this.pass.userId()){this.giftPhase.set('closed');this.rankDialog().nativeElement.close();return;}
+    const r=await this.pass.call<{rank:NonNullable<SupporterRank>}>('claim_support_rank');
+    if(user!==this.pass.userId()){this.giftPhase.set('closed');this.rankDialog().nativeElement.close();return;}
+    if(!r.ok){this.giftError.set(r.error);this.giftPhase.set('closed');void this.pass.refreshAlerts();return;}
+    this.giftRank.set(r.rank);this.giftPhase.set('revealed');
+    await Promise.all([this.pass.refreshMine(),this.pass.refreshNotices()]);
+  }
+  protected goToProfile(){this.scroll.goTo('#perfil')}
   protected visit(event:MouseEvent,link:string){
     event.preventDefault();this.open.set(false);this.scroll.goTo(link);
   }

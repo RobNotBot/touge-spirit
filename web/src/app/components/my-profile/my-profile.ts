@@ -5,7 +5,7 @@ import { GarageDoor } from '../garage-door/garage-door';
 import { PinCase } from '../pin-case/pin-case';
 import { TitleInfo } from '../title-info/title-info';
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
-import { KIND_LABEL, SUPPORTER_COLOR, bannerForFrame } from '../../pass.config';
+import { KIND_LABEL, SUPPORTER_COLOR, bannerForFrame, rankLook } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 import { Avatar } from '../avatar/avatar';
@@ -117,8 +117,9 @@ export class MyProfile {
   }
 
   protected readonly rank = computed(() => this.pass.ranking().findIndex(r => r.is_me) + 1);
-  protected readonly cover = computed(() => this.carPhotos().find(ph => 'car:' + ph.src === this.pass.banner()));
-  protected readonly theme = computed(() => this.cover() ? 'car' : [...this.themes, ...this.bonus().filter(t => t.owned)].find(t => t.key === this.pass.banner())?.key ?? 'night');
+  protected readonly rankLook=rankLook;
+  protected readonly cover = computed(() => rankLook(this.p()?.frame) ? undefined : this.carPhotos().find(ph => 'car:' + ph.src === this.pass.banner()));
+  protected readonly theme = computed(() => rankLook(this.p()?.frame) ? this.p()!.frame! : this.cover() ? 'car' : [...this.themes, ...this.bonus().filter(t => t.owned)].find(t => t.key === this.pass.banner())?.key ?? 'night');
   protected readonly kindLabel = KIND_LABEL;
   protected readonly supporterColor = SUPPORTER_COLOR;
   protected readonly p = this.pass.profile;
@@ -220,6 +221,15 @@ export class MyProfile {
 
 
 
+  protected async setRankStyle(enabled:boolean){
+    if(this.busy())return;
+    this.busy.set(true);
+    try{
+      const result=await this.pass.call('set_support_rank_style',{p_enabled:enabled});
+      if(result.ok)await this.pass.refreshMine();
+      this.msg.set({ok:result.ok,text:result.ok?(enabled?'Estilo de tu rango equipado.':'Estilo normal restaurado.'):result.error});
+    }finally{this.busy.set(false)}
+  }
   protected setFrame(key: string | null) {
     void this.save({ frame: key }, key ? 'Marco puesto.' : 'Marco quitado.');
   }
