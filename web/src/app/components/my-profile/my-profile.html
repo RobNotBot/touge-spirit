@@ -7,11 +7,11 @@
       </button>
     </app-profile-banner>
     <div class="driver-id">
-      <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="look().ring ? null : me.frame" size="lg" [class.ts-ring]="!!look().ring" [style.--metal]="look().ring?.color" />
+      <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="look().ring ? null : me.frame" size="lg" [attr.data-tier]="look().ring?.rank" [class.ts-ring]="!!look().ring" [style.--metal]="look().ring?.color" />
       <div>
         <div class="driver-name">
           <h2 [class.ts-glow]="!!look().name" [style.--metal]="look().name?.color">{{ me.alias }}</h2>
-          @if (look().pin; as pin) { <span class="ts-medal" [style.--metal]="pin.color" [title]="pin.rank" [attr.aria-label]="'Medalla ' + pin.rank">峠</span> }
+          @if (look().pin; as pin) { <span class="ts-medal" role="img" [attr.data-tier]="pin.rank" [style.--metal]="pin.color" [title]="pin.rank" [attr.aria-label]="'Medalla ' + pin.rank"></span> }
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
           @else if (me.is_organizer) { <span class="tag tag--role">Organizador</span> }
           @if (me.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
