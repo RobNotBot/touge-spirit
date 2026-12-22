@@ -43,10 +43,7 @@
               <div><strong [class]="'rank-name rank-'+r.rank">PILOTO</strong><span [class]="'badge-supporter rank-'+r.rank">{{r.rank}}</span></div>
             </div>
           </div>
-          <div [class]="'rank-medal-preview rank-'+r.rank">
-            <img [src]="'/img/ranks/medal-'+r.rank.toLowerCase()+'.webp'" [alt]="'Medalla '+r.rank" loading="lazy" decoding="async">
-            <div><small>MEDALLA EXCLUSIVA</small><strong>{{r.rank}}</strong></div>
-          </div>
+          <app-rank-medal [tier]="r.rank"/>
           <ul>
             <li>Pegatina física exclusiva de tu rango para el coche</li>
             <li>Medalla, banner y letras animadas de {{r.tier.toLowerCase()}}</li>

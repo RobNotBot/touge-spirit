@@ -21,7 +21,8 @@
   }
 </ng-template>
 <ng-template #art let-pin>
-  @if (pin.dragon) { <app-founder-badge><ng-container *ngTemplateOutlet="action; context: {$implicit: pin}" /></app-founder-badge> }
+  @if (pin.rank) { <app-rank-medal [tier]="pin.rank" [compact]="true" /> }
+  @else if (pin.dragon) { <app-founder-badge><ng-container *ngTemplateOutlet="action; context: {$implicit: pin}" /></app-founder-badge> }
   @else if (seasonPin(pin.name,pin.season); as medal) {
     <app-founder-badge [pin]="medal" [owned]="true" [earned]="pin.earned_on"><ng-container *ngTemplateOutlet="action; context: {$implicit: pin}" /></app-founder-badge>
   }
@@ -58,7 +59,6 @@
     <small>{{ item.season }}</small><h3>{{ item.name }}</h3>
     @if (item.image) { <img [src]="item.image" [alt]="item.name"> }
     @else { <i appIcon="medal"></i> }
-    @if (item.rank) { <p>Medalla exclusiva del rango actual. Al subir de rango, la anterior queda bloqueada.</p> }
     <ng-container *ngTemplateOutlet="action; context: {$implicit: item}" />
   }
 </dialog>

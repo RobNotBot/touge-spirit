@@ -1,3 +1,4 @@
+import { RankMedal } from '../pin-case/rank-medal';
 import { seasonPin } from '../founder-badge/season-pins';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -11,7 +12,7 @@ type Pin = Medal & { key: string; image?: string; dragon: boolean; rank?: string
 
 @Component({
   selector: 'app-pin-case',
-  imports: [NgTemplateOutlet, FounderBadge, Icon],
+  imports: [RankMedal, NgTemplateOutlet, FounderBadge, Icon],
   templateUrl: './pin-case.html',
   styleUrl: './pin-case.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,3 +1,4 @@
+import { RankMedal } from '../pin-case/rank-medal';
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CONFIG } from '../../config';
 import { RevealDirective } from '../../directives/reveal.directive';
@@ -18,7 +19,7 @@ const CATEGORY: Record<string, string> = {
 /** Apoya el proyecto: rangos de colaborador, pase premium y tesorería (solo miembros). */
 @Component({
   selector: 'app-support',
-  imports: [RevealDirective, Icon, Avatar, ProfileBanner],
+  imports: [RankMedal, RevealDirective, Icon, Avatar, ProfileBanner],
   templateUrl: './support.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
