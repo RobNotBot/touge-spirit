@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ViewEncapsulation, ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CONFIG } from '../../config';
 import { RevealDirective } from '../../directives/reveal.directive';
 import { DEFAULT_LEVELS, PREMIUM_PRICE, SUPPORTER_RANKS } from '../../pass.config';
@@ -18,6 +18,8 @@ const CATEGORY: Record<string, string> = {
   selector: 'app-support',
   imports: [RevealDirective, Icon],
   templateUrl: './support.html',
+  styleUrl: './support-looks.css',
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Support {

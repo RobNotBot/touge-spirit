@@ -1,12 +1,13 @@
 @if (member(); as p) {
  <div class="driver-card member-card">
-   <app-profile-banner class="driver-cover" [theme]="theme()" [photo]="cover()">
+   <app-profile-banner class="driver-cover" [metal]="look().cover" [theme]="look().cover ? 'night' : theme()" [photo]="look().cover ? undefined : cover()">
      <small>TOUGE SPIRIT　/　{{pass.season()?.name}}</small>
    </app-profile-banner>
    <div class="driver-id">
-     <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="lg" />
+     <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="look().ring ? null : p.frame" size="lg" [class.ts-ring]="!!look().ring" [style.--metal]="look().ring?.color" />
      <div>
-       <div class="driver-name"><h2>{{p.alias}}</h2>
+       <div class="driver-name"><h2 [class.ts-glow]="!!look().name" [style.--metal]="look().name?.color">{{p.alias}}</h2>
+          @if (look().pin; as pin) { <span class="ts-medal" [style.--metal]="pin.color" [title]="pin.rank" [attr.aria-label]="'Medalla ' + pin.rank">峠</span> }
        @if(p.is_admin){<span class="tag tag--role">Admin</span>}@else if(p.is_organizer){<span class="tag tag--role">Organizador</span>}
        @if(p.premium){<span class="badge-premium">★ Premium</span>}
        @if(p.supporter){<span class="badge-supporter" [style.--c]="supporterColor[p.supporter]">{{p.supporter}}</span>}

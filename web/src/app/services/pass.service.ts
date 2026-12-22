@@ -1,3 +1,4 @@
+import type { Looks } from '../support-looks';
 import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
 import { CONFIG } from '../config';
 import { ScrollService } from './scroll.service';
@@ -48,6 +49,18 @@ export class PassService {
       await this.api.writeBadge(key);
       if (id !== this.userId()) return false;
       this.badge.set(key);
+      return true;
+    } catch { return false; }
+  }
+
+  readonly looks = signal<Looks>({});
+  async saveLooks(looks: Looks) {
+    const id = this.userId(), db = this.radioClient();
+    if (!id || !db) return false;
+    try {
+      const {error} = await db.auth.updateUser({data:{ts_looks:looks}});
+      if (error || id !== this.userId()) return false;
+      this.looks.set(looks);
       return true;
     } catch { return false; }
   }
@@ -156,10 +169,12 @@ export class PassService {
   private async refreshUser() {
     if (!this.api) return;
     const id = this.userId();
-    const [profile, banner, badge, titles] = id ? await Promise.all([this.api.myProfile(), this.api.readBanner().catch(() => null), this.api.readBadge().catch(() => null), this.api.readTitles().catch(() => null)]) : [null, null, null, null];
+    const [profile, banner, badge, titles, looks] = id ? await Promise.all([this.api.myProfile(), this.api.readBanner().catch(() => null), this.api.readBadge().catch(() => null), this.api.readTitles().catch(() => null),
+      this.radioClient()?.auth.getSession().then(({data})=>data.session?.user.user_metadata?.['ts_looks'] as Looks | undefined).catch(()=>undefined)]) : [null, null, null, null, undefined];
     if (id === this.userId()) {
       this.titles.set(titles);
       this.badge.set(badge);
+      this.looks.set(looks ?? {});
       this.banner.set(banner);
       this.profile.set(profile);
     }
@@ -218,7 +233,7 @@ export class PassService {
     if(!id||!this.api)return;
     await Promise.allSettled([this.refreshNotices(),this.api.myProfile().then(p=>{
       if(p&&id===this.userId()&&this.profile()===previous){
-        if(!previous||JSON.stringify([p.missions,p.track,p.premium])!==JSON.stringify([previous.missions,previous.track,previous.premium]))this.profile.set(p);
+        if(!previous||JSON.stringify([p.missions,p.track,p.premium,p.supporter])!==JSON.stringify([previous.missions,previous.track,previous.premium,previous.supporter]))this.profile.set(p);
       }
     })]);
   }

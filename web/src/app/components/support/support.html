@@ -31,20 +31,25 @@
     @if (tab() === 'colabora') {
 
     <ul class="support-ranks">
-      @for (r of ranks; track r.rank) {
+      @for (r of ranks; track r.rank; let position = $index) {
         <li class="support-rank" [style.--c]="r.color">
           <span class="support-rank__tier">{{ r.tier }}</span>
           <strong class="support-rank__name">{{ r.rank }}</strong>
           <span class="support-rank__amount">{{ r.amount }} €</span>
+          <div class="ts-sample" [style.--metal]="r.color">
+            <div class="ts-landscape"><b>{{ r.rank }}</b></div>
+            <footer><strong class="ts-ring">TS</strong><span class="ts-glow">Tu alias</span><i class="ts-medal" aria-label="Medalla">峠</i></footer>
+          </div>
+          <p>Incluye los diseños de @for (tier of ranks.slice(0, position + 1); track tier.rank) {<strong [style.color]="tier.color">{{ tier.rank }}</strong>{{ $last ? '.' : ' + ' }} }</p>
           <ul>
             <li>Pegatina física exclusiva de tu rango para el coche</li>
-            <li>Insignia en tu perfil</li>
+            <li>Banner, marco, medalla y letras con brillo por cada rango desbloqueado</li>
             <li>Distintivo visible en el ranking y en tus reseñas</li>
           </ul>
         </li>
       }
     </ul>
-    <p class="support-note">Las aportaciones se suman: si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
+    <p class="support-note">Combina los diseños desde Mi perfil → Editar perfil. Las aportaciones se suman. Si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
       @if (pass.profile(); as p) { <strong>Llevas {{ eur(p.supporter.total) }}{{ p.supporter.rank ? ' · eres ' + p.supporter.rank : '' }}.</strong> }
     </p>
 
