@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { frameClass } from '../../pass.config';
+import { frameClass, rankLook } from '../../pass.config';
 import type { CarPhoto } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
 
@@ -7,16 +7,19 @@ import { PassService } from '../../services/pass.service';
 @Component({
   selector: 'app-avatar',
   template: `
+    @if (rankLook(frame())) { <i class="rank-halo" aria-hidden="true"></i><i class="rank-orbit" aria-hidden="true"></i> }
     @if (photo(); as p) {
       <img [src]="url()" alt="" [style.background]="p.color" loading="lazy" decoding="async">
     } @else {
       <span aria-hidden="true">{{ initials() }}</span>
     }
+    @if (rankLook(frame())) { <i class="rank-sparks" aria-hidden="true"></i> }
   `,
   host: { '[class]': 'hostClass()', '[attr.title]': 'alias()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Avatar {
+  protected readonly rankLook = rankLook;
   private readonly pass = inject(PassService);
   readonly photo = input<CarPhoto | null | undefined>(null);
   readonly alias = input('');

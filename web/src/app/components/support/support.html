@@ -36,15 +36,23 @@
           <span class="support-rank__tier">{{ r.tier }}</span>
           <strong class="support-rank__name">{{ r.rank }}</strong>
           <span class="support-rank__amount">{{ r.amount }} €</span>
+          <div class="rank-sample">
+            <app-profile-banner [theme]="'rank:'+r.rank" [preview]="true"/>
+            <div class="rank-sample-id">
+              <app-avatar alias="TS" [frame]="'rank:'+r.rank" size="lg"/>
+              <div><strong [class]="'rank-name rank-'+r.rank">PILOTO</strong><span [class]="'badge-supporter rank-'+r.rank">{{r.rank}}</span></div>
+            </div>
+          </div>
           <ul>
             <li>Pegatina física exclusiva de tu rango para el coche</li>
-            <li>Insignia en tu perfil</li>
+            <li>Insignia, banner y letras animadas de {{r.tier.toLowerCase()}}</li>
+            <li>{{r.rank==='SUPPORTER'?'Marco con brillo de plata':r.rank==='BOOSTER'?'Dos anillos dorados en órbitas opuestas':'Anillo iridiscente, katana y rayos'}}</li>
             <li>Distintivo visible en el ranking y en tus reseñas</li>
           </ul>
         </li>
       }
     </ul>
-    <p class="support-note">Las aportaciones se suman: si aportas 15 € y luego otros 10 €, pasas a BOOSTER. También puedes aportar la cantidad que quieras.
+    <p class="support-note">Las aportaciones se suman: si aportas 15 € y luego otros 10 €, pasas a BOOSTER. Solo puedes equipar los cosméticos de tu rango actual: al subir de rango, los anteriores quedan bloqueados. Tus premios del pase se conservan. También puedes aportar la cantidad que quieras.
       @if (pass.profile(); as p) { <strong>Llevas {{ eur(p.supporter.total) }}{{ p.supporter.rank ? ' · eres ' + p.supporter.rank : '' }}.</strong> }
     </p>
 

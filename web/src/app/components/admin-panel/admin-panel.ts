@@ -103,6 +103,11 @@ export class AdminPanel {
     this.account.show();
   }
 
+  protected grantSupport(m:Member,tier:string){
+    if(!['AUTO','SUPPORTER','BOOSTER','BEATER'].includes(tier)||this.busy())return;
+    void this.act('admin_set_support_tier',{p_alias:m.alias,p_tier:tier},tier==='AUTO'?'Rango automático actualizado.':'Rango asignado. Si ha cambiado, recibirá una caja en avisos.');
+  }
+
   /** Ejecuta una acción y muestra el resultado. */
   private async act(fn: string, args: Record<string, unknown>, ok: string, reload: Tab | null = this.tab()) {
     this.busy.set(true);

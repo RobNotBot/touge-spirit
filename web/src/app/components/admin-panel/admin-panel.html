@@ -100,6 +100,11 @@
                 <button class="link-btn" type="button" (click)="showMember(m)">{{ detail()?.alias === m.alias ? 'Cerrar' : 'Progreso' }}</button>
                 <button class="link-btn" type="button" (click)="setPremium(m)">{{ m.premium ? 'Quitar premium' : 'Activar premium' }}</button>
                 <button class="link-btn" type="button" (click)="contribute(m)">Aportación</button>
+                <select #supportTier [attr.aria-label]="'Rango de '+m.alias" [disabled]="busy()">
+                  <option value="AUTO">Automático por aportación</option>
+                  <option value="SUPPORTER">Supporter · Plata</option><option value="BOOSTER">Booster · Oro</option><option value="BEATER">Beater · Iridiscente</option>
+                </select>
+                <button class="link-btn" type="button" [disabled]="busy()" (click)="grantSupport(m,supportTier.value)">Asignar rango</button>
                 @if (!m.is_admin) { <button class="link-btn" type="button" (click)="setOrganizer(m, !m.is_organizer)">{{ m.is_organizer ? 'Quitar organizador' : 'Hacer organizador' }}</button> }
               </span>
             </li>

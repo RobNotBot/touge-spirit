@@ -3,6 +3,7 @@ import { ScrollService } from '../../services/scroll.service';
 import {Component,ElementRef,computed,inject,signal,viewChild} from '@angular/core';
 import {PassService} from '../../services/pass.service';
 import type {RankRow,CarPhoto,MyProfile} from '../../services/pass-api';
+import {rankLook} from '../../pass.config';
 import {Avatar} from '../avatar/avatar';
 import { ProfileBanner,publicBannerTheme } from '../profile-banner/profile-banner';
 import { FounderBadge } from '../founder-badge/founder-badge';
@@ -29,11 +30,12 @@ const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().
    <app-profile-banner [preview]="true" [theme]="theme(p)" [photo]="p.banner_photo" />
    <div class="identity">
      <app-avatar [alias]="p.alias" [photo]="p.avatar" [frame]="p.frame!==undefined?p.frame:ranks().get(p.alias)?.frame" size="lg"/>
-     <div class="names"><b>{{p.alias}}</b>
+     <div class="names"><b [class]="look(p)?'rank-name rank-'+look(p):''">{{p.alias}}</b>
        @if(p.title || ranks().get(p.alias)?.title;as title){<small class="title">{{title}}</small>}
        @if(p.games?.length){<small class="games">{{summary(p)}}</small>}
      </div>
-     @if(p.badge;as badge){
+     @if(look(p);as tier){<span [class]="'badge-supporter rank-'+tier" [attr.aria-label]="tier"></span>}
+     @else if(p.badge;as badge){
        <span class="badge-preview" [attr.title]="badgeName(badge)">
          @if(badge.dragon){<app-founder-badge [preview]="true" />}
          @else if(seasonPin(badge.name,badge.season);as pin){<app-founder-badge [preview]="true" [pin]="pin" [owned]="true" />}
@@ -96,7 +98,8 @@ export class Members {
  private seq=0;
  ranks=computed(()=>new Map(this.pass.ranking().filter(r=>!r.is_me).map(r=>[r.alias,r] as const)));
  summary(p:Person){const games=p.games??[],q=this.query();return [...games].sort((a,b)=>Number(matchGame(b,q))-Number(matchGame(a,q))).slice(0,3).join(' · ')}
- theme(p:Person){return publicBannerTheme(p.banner,p.banner_photo,p.inventory)}
+ look(p:Person){return rankLook(p.frame!==undefined?p.frame:this.ranks().get(p.alias)?.frame)}
+ theme(p:Person){return this.look(p)?'rank:'+this.look(p):publicBannerTheme(p.banner,p.banner_photo,p.inventory)}
  badgeName(b:NonNullable<Person['badge']>){return b.dragon?'Fundador':seasonPin(b.name,b.season)?.name??b.name}
  badgeImage(b:NonNullable<Person['badge']>){
    if(b.season!==this.pass.season()?.name)return undefined;

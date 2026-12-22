@@ -4,6 +4,8 @@ import { RevealDirective } from '../../directives/reveal.directive';
 import { DEFAULT_LEVELS, PREMIUM_PRICE, SUPPORTER_RANKS } from '../../pass.config';
 import type { TreasurySummary } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
+import { Avatar } from '../avatar/avatar';
+import { ProfileBanner } from '../profile-banner/profile-banner';
 import { Icon } from '../icon/icon';
 
 const money = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
@@ -16,7 +18,7 @@ const CATEGORY: Record<string, string> = {
 /** Apoya el proyecto: rangos de colaborador, pase premium y tesorería (solo miembros). */
 @Component({
   selector: 'app-support',
-  imports: [RevealDirective, Icon],
+  imports: [RevealDirective, Icon, Avatar, ProfileBanner],
   templateUrl: './support.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

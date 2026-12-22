@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, input } from '@angular/core';
 import type { CarPhoto, MyProfile } from '../../services/pass-api';
 import { PassService } from '../../services/pass.service';
-import { bannerForFrame } from '../../pass.config';
+import { bannerForFrame, rankLook } from '../../pass.config';
 
 /** Same entitlement and appearance for both the profile and its search preview. */
 export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|null|undefined,inventory?:Pick<MyProfile['inventory'],'frames'|'banners'>){
@@ -19,7 +19,9 @@ export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|nu
  changeDetection:ChangeDetectionStrategy.OnPush,
  host:{'[attr.data-theme]':'theme()','[class.preview]':'preview()'},
  template:`
-   @if(theme()==='luna-t1'||theme()==='navidad-t1'||theme()==='m3-t1'){
+   @if(rankLook(theme())){
+     <div class="rank-cover-art" aria-hidden="true"><i></i><b>峠</b><em></em></div>
+   }@else if(theme()==='luna-t1'||theme()==='navidad-t1'||theme()==='m3-t1'){
      @if(preview()){
        <img [src]="'/img/recompensas/'+theme()+'.webp'" [class.luna]="theme()==='luna-t1'" alt="" loading="lazy" decoding="async">
      }@else{
@@ -58,10 +60,12 @@ export function publicBannerTheme(banner:string|null|undefined,photo:CarPhoto|nu
    :host([data-theme=luna-t1])::after{display:none}
    :host(.preview) .driver-sun{width:29%;max-width:90px;box-shadow:0 0 35px var(--horizon)}
    :host(.preview)>span{font-size:120px}
+   :host([data-theme^='rank:'])::before,:host([data-theme^='rank:'])::after{display:none}
    @media(prefers-reduced-motion:no-preference){:host:not(.preview) .driver-sun{animation:driver-rise .85s var(--ease)}@keyframes driver-rise{from{transform:translateY(45%);opacity:.3}}}
  `]
 })
 export class ProfileBanner{
+ readonly rankLook=rankLook;
  readonly theme=input('night');
  readonly photo=input<CarPhoto|null|undefined>();
  readonly preview=input(false);

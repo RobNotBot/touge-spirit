@@ -6,10 +6,10 @@
    <div class="driver-id">
      <app-avatar [photo]="p.avatar" [alias]="p.alias" [frame]="p.frame" size="lg" />
      <div>
-       <div class="driver-name"><h2>{{p.alias}}</h2>
+       <div class="driver-name"><h2 [class]="rankLook(p.frame)?'rank-name rank-'+rankLook(p.frame):''">{{p.alias}}</h2>
        @if(p.is_admin){<span class="tag tag--role">Admin</span>}@else if(p.is_organizer){<span class="tag tag--role">Organizador</span>}
        @if(p.premium){<span class="badge-premium">★ Premium</span>}
-       @if(p.supporter){<span class="badge-supporter" [style.--c]="supporterColor[p.supporter]">{{p.supporter}}</span>}
+       @if(p.supporter){<span [class]="rankLook(p.frame)?'badge-supporter rank-'+p.supporter:'badge-supporter'" [style.--c]="supporterColor[p.supporter]">{{p.supporter}}</span>}
        </div>
        @if(equipped().length){<div class="driver-titles" aria-label="Títulos equipados">@for(t of equipped();track t){<app-title-info [name]="t" />}</div>}
      </div>

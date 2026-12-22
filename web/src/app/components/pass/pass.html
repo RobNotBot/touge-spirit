@@ -537,7 +537,7 @@
                   <li [class]="'podium__step podium__step--' + r.pos" [class.is-me]="r.is_me">
                     <span class="podium__medal" aria-hidden="true">{{ r.pos === 1 ? '🥇' : r.pos === 2 ? '🥈' : '🥉' }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" [size]="r.pos === 1 ? 'lg' : 'md'" />
-                    <strong class="podium__name">@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="scroll.visitProfile(r.alias)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
+                    <strong class="podium__name" [class]="rankLook(r.frame)?'podium__name rank-name rank-'+rankLook(r.frame):'podium__name'">@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="scroll.visitProfile(r.alias)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
                         @if (r.title === "Fundador") { <app-founder-badge class="compact" /> }
                     <small class="podium__title">@if (r.title) { <app-title-info [name]="r.title" /> } @else { — }</small>
                     <span class="podium__xp"><b>Nv. {{ r.level }}</b> · {{ r.xp }} XP</span>
@@ -554,12 +554,12 @@
                     <span class="rank-list__pos">{{ r.pos }}</span>
                     <app-avatar [photo]="r.avatar" [alias]="r.alias" [frame]="r.frame" size="sm" />
                     <span class="rank-list__who">
-                      <strong>@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="scroll.visitProfile(r.alias)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
+                      <strong [class]="rankLook(r.frame)?'rank-name rank-'+rankLook(r.frame):''">@if (r.is_me) { {{ r.alias }} <small>(tú)</small> } @else { <button type="button" class="ts-visit" (click)="scroll.visitProfile(r.alias)" [attr.aria-label]="'Ver perfil de ' + r.alias">{{ r.alias }}</button> }</strong>
                       <small>
                         @if (r.title === "Fundador") { <app-founder-badge class="compact" /> }
                         @if (r.title) { <app-title-info [name]="r.title" /> } @else { — }
                         @if (r.premium) { · <span class="badge-premium badge-premium--tiny"><i appIcon="star"></i>Premium</span> }
-                        @if (r.supporter; as sr) { · <span class="badge-supporter badge-supporter--tiny" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
+                        @if (r.supporter; as sr) { · <span [class]="'badge-supporter badge-supporter--tiny rank-'+rankLook(r.frame)" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
                       </small>
                     </span>
                     @if (rankTab() === 'asistencias') {

@@ -10,11 +10,11 @@
       <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="me.frame" size="lg" />
       <div>
         <div class="driver-name">
-          <h2>{{ me.alias }}</h2>
+          <h2 [class]="rankLook(me.frame) ? 'rank-name rank-'+rankLook(me.frame) : ''">{{ me.alias }}</h2>
           @if (me.is_admin) { <span class="tag tag--role">Admin</span> }
           @else if (me.is_organizer) { <span class="tag tag--role">Organizador</span> }
           @if (me.premium) { <span class="badge-premium"><i appIcon="star"></i>Premium</span> }
-          @if (me.supporter.rank; as sr) { <span class="badge-supporter" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
+          @if (!me.supporter.pending ? me.supporter.rank : null; as sr) { <span class="badge-supporter" [class]="rankLook(me.frame) ? 'badge-supporter rank-'+sr : 'badge-supporter'" [style.--c]="supporterColor[sr]">{{ sr }}</span> }
         </div>
         @if (equipped().length) {
           <div class="driver-titles" role="group" aria-label="Títulos">
@@ -95,6 +95,15 @@
       <section aria-labelledby="prof-inv">
         <h3 id="prof-inv">Editar perfil</h3>
         <p class="acct__hint">Los cambios se guardan al elegir cada opción.</p>
+        @if (me.supporter.rank && !me.supporter.pending) {
+          <div class="rank-style-setting">
+            <app-avatar [photo]="me.avatar" [alias]="me.alias" [frame]="'rank:'+me.supporter.rank"/>
+            <p><strong>{{me.supporter.rank}}</strong><br>El marco, banner, insignia y letras de tu rango se equipan juntos. Solo puedes usar tu rango actual.</p>
+            <button type="button" class="btn btn--ghost btn--sm" [disabled]="busy()" (click)="setRankStyle(!me.supporter.style)">{{me.supporter.style?'Usar estilo normal':'Equipar rango'}}</button>
+          </div>
+        }
+        @if (me.supporter.pending) { <p class="acct__hint">Tienes una caja de rango pendiente en la campana de avisos.</p> }
+        @if (me.supporter.style) { <p class="acct__hint">Para ver tus otros marcos y banners, desactiva el estilo de rango. Tus recompensas del pase se conservan.</p> }
         <h4>Banner</h4>
         <div class="driver-choices">
           @for (t of themes; track t.key) {

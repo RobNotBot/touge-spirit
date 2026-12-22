@@ -28,7 +28,7 @@
             "loader": { ".sql": "text" },
             "styles": [
               "src/fonts.css",
-              "src/styles.css"
+              "src/styles.css", "src/support-rank-art.css"
             ],
             "server": "src/main.server.ts",
             "outputMode": "static"

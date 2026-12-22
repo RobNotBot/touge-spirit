@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, ViewEncapsulation, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { CarPhoto, MyProfile, PublicCar, RankRow } from '../../services/pass-api';
-import { SUPPORTER_COLOR } from '../../pass.config';
+import { SUPPORTER_COLOR, rankLook } from '../../pass.config';
 import { PassService } from '../../services/pass.service';
 import { Avatar } from '../avatar/avatar';
 import { TitleInfo } from '../title-info/title-info';
@@ -31,10 +31,11 @@ export class PublicProfile {
  readonly loading=signal(true);
  readonly error=signal('');
  private request=0;
+ readonly rankLook=rankLook;
  readonly supporterColor=SUPPORTER_COLOR;
  readonly ranked=computed(()=>this.pass.ranking().findIndex(r=>r.alias===this.alias())+1);
- readonly cover=computed<CarPhoto|undefined>(()=>{const p=this.member();return p?.cars.flatMap(c=>c.photos).find(ph=>'car:'+ph.src===p.banner);});
- readonly theme=computed(()=>publicBannerTheme(this.member()?.banner,this.cover(),this.member()?.inventory));
+ readonly cover=computed<CarPhoto|undefined>(()=>{const p=this.member();return rankLook(p?.frame)?undefined:p?.cars.flatMap(c=>c.photos).find(ph=>'car:'+ph.src===p.banner);});
+ readonly theme=computed(()=>rankLook(this.member()?.frame)?this.member()!.frame!:publicBannerTheme(this.member()?.banner,this.cover(),this.member()?.inventory));
  readonly equipped=computed(()=>{
    const p=this.member();if(!p)return [];
    const valid:string[]=[];

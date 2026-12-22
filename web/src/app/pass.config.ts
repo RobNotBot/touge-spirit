@@ -65,6 +65,7 @@ export const REWARD_STATE: Record<RewardState, { label: string; emoji: string }>
 /** Estilo del marco de perfil según su nivel (los de nivel alto, más especiales). */
 export const frameClass = (key: string | null | undefined) => {
   if (!key) return '';
+  if (rankLook(key)) return 'frame--rank rank-' + rankLook(key);
   const level = Number(key.split(':')[1] ?? 0);
   if (level === 3 && key.split(':')[0] === '1') return 'frame--polar';
   return level >= 15 ? 'frame--gold' : level >= 10 ? 'frame--xmas' : 'frame--silver';
@@ -72,9 +73,9 @@ export const frameClass = (key: string | null | undefined) => {
 
 /** Rangos de colaborador (aportaciones acumuladas). */
 export const SUPPORTER_RANKS = [
-  { rank: 'SUPPORTER', amount: 15, tier: 'Bronce', color: '#d08a4e' },
-  { rank: 'BOOSTER', amount: 25, tier: 'Plata', color: '#c9d1dc' },
-  { rank: 'BEATER', amount: 40, tier: 'Oro', color: '#ffc83d' },
+  { rank: 'SUPPORTER', amount: 15, tier: 'Plata', color: '#d9e3ed' },
+  { rank: 'BOOSTER', amount: 25, tier: 'Oro', color: '#f5cb75' },
+  { rank: 'BEATER', amount: 40, tier: 'Iridiscente', color: '#b8a1ff' },
 ] as const;
 export const SUPPORTER_COLOR: Record<string, string> = Object.fromEntries(SUPPORTER_RANKS.map((r) => [r.rank, r.color]));
 
@@ -84,3 +85,6 @@ export const bannerForFrame = (level: number, seasonId = 1) =>
   level >= 15 ? { key: 'gold', label: 'Cumbre dorada' } :
   level >= 6 ? { key: 'neon', label: 'Neón' } :
   { key: 'ice', label: 'Sierra azul' };
+
+/** Only server-issued rank frame keys activate rank cosmetics. */
+export const rankLook = (key: string | null | undefined) => ['rank:SUPPORTER','rank:BOOSTER','rank:BEATER'].includes(key ?? '') ? key!.slice(5) : '';
