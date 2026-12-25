@@ -4,7 +4,7 @@ export interface BrowserAudioSession {type:string}
 export interface DuckableMedia {volume:number;paused:boolean;muted:boolean}
 interface FocusState {enabled:boolean;participating:boolean;speaking:boolean;capturing:boolean;now:number}
 interface FocusEnvironment {session?:BrowserAudioSession;media:readonly DuckableMedia[];allowSession:boolean}
-const DUCK_FACTOR=.18;
+export const DUCK_FACTOR=.30;
 const RELEASE_MS=380;
 
 export class MusicFocus {
@@ -15,22 +15,15 @@ export class MusicFocus {
 
  update(state:FocusState,environment:FocusEnvironment):boolean{
   if(!state.enabled||!state.participating){
-   this.until=0;this.restoreMedia();
-   // If the user disables priority during capture, keep a session we already
-   // own if its original mode would terminate the still-open microphone.
-   if(state.capturing&&environment.allowSession&&this.owned&&
-    this.owned.previous!=='auto'&&this.owned.previous!=='play-and-record'){
-    this.setSession(this.owned.session,'play-and-record');return false;
-   }
    this.reset();return false;
   }
   if(state.speaking)this.until=state.now+RELEASE_MS;
   const active=state.speaking||state.now<this.until;
   if(active)this.duck(environment.media);else this.restoreMedia();
-  // Audio Session requires auto/play-and-record while a microphone track
-  // exists. Switching to transient or ambient can end that track.
-  if(!this.contended&&environment.allowSession&&environment.session){
-   this.setSession(environment.session,state.capturing?'play-and-record':active?'transient':'ambient');
+  // Let the browser/OS choose a compatible capture mode during actual TX.
+  // Request non-exclusive transient focus only for incoming voice.
+  if(state.speaking&&!state.capturing&&!this.contended&&environment.allowSession&&environment.session){
+   this.setSession(environment.session,'transient');
   }else this.restoreSession();
   return active;
  }
