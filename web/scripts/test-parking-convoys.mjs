@@ -6,7 +6,7 @@ const A='00000000-0000-0000-0000-000000000001',B='00000000-0000-0000-0000-000000
 await db.exec(`
 create role anon;create role authenticated;create schema auth;create schema ts_push;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-create table public.profiles(id uuid primary key,alias text,is_admin boolean default false);
+create table public.profiles(id uuid primary key,alias text,is_admin boolean default false,is_organizer boolean default false,is_public boolean not null default true);
 create table public.seasons(id int primary key,is_active boolean);
 create table public.meeting_layouts(id int primary key,name text,spots jsonb);
 create table public.routes(id uuid primary key,season_id int,title text,kind text,checkin_closes timestamptz,layout_id int references public.meeting_layouts);
@@ -15,6 +15,7 @@ create table public.route_signups(route_id uuid references public.routes,user_id
 create unique index route_signups_spot on public.route_signups(route_id,spot) where spot is not null;
 create table public.notifications(id bigint generated always as identity,user_id uuid,text text,link text,read_at timestamptz);
 create function public.is_admin() returns bool language sql stable security definer set search_path='' as $$select coalesce((select is_admin from public.profiles where id=auth.uid()),false)$$;
+create function public.is_organizer() returns bool language sql stable security definer set search_path='' as $$select coalesce((select is_admin or is_organizer from public.profiles where id=auth.uid()),false)$$;
 create function public.signup_car(uuid,text) returns text language sql stable as $$select coalesce((select brand||' '||model from public.user_cars where id=$1),$2)$$;
 create function public.notify(uuid,text,text) returns void language sql as $$insert into public.notifications(user_id,text,link) values($1,$2,$3)$$;
 create function public.signup_open(uuid) returns boolean language sql as $$select true$$;
@@ -22,14 +23,19 @@ create table ts_push.devices(id uuid primary key,person uuid,cursor_id bigint de
 create function ts_push.rewards(uuid) returns jsonb language sql as $$select '{"season":1,"level":1}'::jsonb$$;
 create function public.pass_track(uuid,int) returns json language sql as $$select '[]'::json$$;
 create function ts_push.wake() returns bigint language sql as $$select 1::bigint$$;
-insert into public.profiles values ('${A}','Admin',true),('${B}','Inscrito',false),('${C}','Registrado',false),('${G}','Ghosty',true);
+insert into public.profiles(id,alias,is_admin) values ('${A}','Admin',true),('${B}','Inscrito',false),('${C}','Registrado',false),('${G}','Ghosty',true);
 insert into public.seasons values(1,true);
 insert into public.meeting_layouts values(1,'Parking de salida (7 convoyes)','[{"id":"1-101","convoy":"1","plaza":"101","leader":true},{"id":"1-99","convoy":"1","plaza":"99","leader":false},{"id":"3-102","convoy":"3","plaza":"102","leader":true},{"id":"3-100","convoy":"3","plaza":"100","leader":false},{"id":"3-98","convoy":"3","plaza":"98","leader":false}]');
 insert into public.routes values('${R}',1,'Ruta de prueba','ruta','2099-12-01',null);
 insert into public.route_signups(route_id,user_id,note) values('${R}','${B}','');
 insert into ts_push.devices(id,person,snapshot) values('${B}','${B}','{"season":1,"level":1}');
 `);
-await db.exec(readFileSync(new URL('../../supabase/parking-convoys.sql',import.meta.url),'utf8'));
+await db.exec(process.argv[2]?readFileSync(process.argv[2],'utf8'):readFileSync(new URL('../../supabase/parking-convoys.sql',import.meta.url),'utf8'));
+const privacy=readFileSync(new URL('../../supabase/migrations/20261228180000_route_parking_perfiles_privados.sql',import.meta.url),'utf8');
+const live=await db.query("select pg_get_functiondef('public.route_parking(uuid)'::regprocedure) d");
+await db.exec(live.rows[0].d.replaceAll('v.visible','v.otra').replace('as visible','as otra').replace('begin','begin\n perform 1; -- cambio a mano'));
+await assert.rejects(db.exec(privacy),/no es la del repositorio/);await db.exec('rollback');
+await db.exec(live.rows[0].d.replace(/\n/g,'\n     '));assert.equal((await db.exec(privacy)).at(-1).rows[0].resultado,'true');await db.exec(privacy);
 const as=async(id)=>db.exec(`reset role; set request.jwt.claim.sub='${id}';set role authenticated;`);
 const scalar=async(q,params=[]) => (await db.query(q,params)).rows[0].value;
 const plan=()=>scalar('select public.route_parking($1) as value',[R]);
@@ -48,6 +54,18 @@ assert.equal((await pub(list,guests,0)).ok,false);
 r=await pub(list,guests,1);assert.equal(r.ok,true);assert.equal(r.notices,0);
 await as(B);const mine=await plan();assert.equal(mine.reference.spot,'1-101');assert.equal(mine.people.find(p=>p.is_me).spot,'1-99');assert.equal(mine.people.find(p=>p.guest).alias,'Invitado');
 await as(C);assert.equal((await plan()).people.find(p=>p.is_me).spot,'3-102');
+// Perfiles privados: los demás participantes ven la plaza, no quién es
+await db.exec(`reset role;update public.profiles set is_public=false where id='${B}';update public.route_signups set car_text='Celica secreto' where user_id='${B}'`);
+await as(C);let seen=await plan(),hidden=seen.people.find(p=>p.hidden);
+assert.deepEqual([hidden.id,hidden.alias,hidden.car,hidden.car_id,hidden.spot,hidden.color,hidden.is_me],['oculto-1-99','Privado',null,null,'1-99','azul',false]);
+assert.ok(!/Inscrito|secreto/.test(JSON.stringify(seen)));assert.ok(!JSON.stringify(seen).includes(B));
+assert.equal(seen.people.find(p=>p.is_me).alias,'Registrado');assert.equal(seen.people.find(p=>p.guest).alias,'Invitado');
+await as(B);assert.deepEqual((await plan()).people.filter(p=>p.is_me).map(p=>[p.alias,p.car,p.hidden]),[['Inscrito','Celica secreto',false]]);
+await as(A);assert.equal((await plan()).people.find(p=>p.id===B).alias,'Inscrito');
+await db.exec(`reset role;update public.profiles set is_organizer=true where id='${C}'`);
+await as(C);assert.equal((await plan()).people.find(p=>p.spot==='1-99').alias,'Inscrito');
+await db.exec(`reset role;update public.profiles set is_organizer=false where id='${C}';set role anon;set request.jwt.claim.sub=''`);
+await assert.rejects(plan(),/permission denied/);
 await db.exec('reset role');assert.equal(Number(await scalar('select count(*) as value from public.route_signups')),2);
 assert.equal(Number(await scalar('select count(*) as value from public.notifications')),2);
 assert.match(await scalar('select text as value from public.notifications where user_id=$1',[B]),/Fantasma.*Celica de Ghosty/);
@@ -56,5 +74,5 @@ assert.equal((await scalar('select pending as value from ts_push.devices where p
 await as(A);
 const swapped=[{...list[0],spot:'3-102'},{...list[1],spot:'1-99'}];r=await pub(swapped,guests,2);assert.equal(r.ok,true);assert.equal(r.notices,2);
 await db.exec('reset role');assert.equal(Number(await scalar('select count(*) as value from public.notifications')),4);
-console.log('PASS: role checks, registered search, guest validation and reserved slots, atomic assignment, notification idempotence, private plan, push queue, swap.');
+console.log('PASS: role checks, registered search, guest validation and reserved slots, atomic assignment, notification idempotence, private plan, push queue, swap, private profiles hidden from other participants.');
 await db.close();

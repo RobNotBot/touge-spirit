@@ -15,12 +15,15 @@ alter table public.route_parking_plans enable row level security;
 revoke all on public.route_parking_plans from public, anon, authenticated;
 
 -- The only public view of the plan is for signed-in administrators or its registered participants.
+-- De un perfil privado, los demás participantes solo ven su plaza y el color del coche («Privado»), no quién es.
+-- Los organizadores y la propia persona sí lo ven.
 create or replace function public.route_parking(p_route uuid)
 returns jsonb language plpgsql stable security definer set search_path=''
 as $$
 declare
   me uuid:=auth.uid();
   admin boolean:=public.is_admin();
+  organizer boolean:=public.is_organizer();
   r public.routes;
   plan public.route_parking_plans;
   lay public.meeting_layouts;
@@ -39,13 +42,16 @@ begin
     where id=coalesce(plan.layout_id,r.layout_id,(select id from public.meeting_layouts where name='Parking de salida (7 convoyes)' order by id limit 1));
   if lay.id is null then return jsonb_build_object('ok',true,'available',false); end if;
   select coalesce(jsonb_agg(jsonb_build_object(
-      'id',case when admin then p.id::text else p.alias end,
-      'alias',p.alias,'car',public.signup_car(x.car_id,x.car_text),
+      'id',case when admin then p.id::text when v.visible then p.alias else 'oculto-'||x.spot end,
+      'alias',case when v.visible then p.alias else 'Privado' end,
+      'car',case when v.visible then public.signup_car(x.car_id,x.car_text) end,
+      'hidden',not v.visible,
       'car_id',case when admin then x.car_id else null end,
       'spot',case when plan.route_id is not null and x.spot=plan.assignments->p.id::text->>'spot' then x.spot when plan.route_id is null then x.spot else null end,
       'color',plan.assignments->p.id::text->>'color','is_me',p.id=me)
-      order by lower(p.alias)),'[]'::jsonb)
+      order by v.visible desc,case when v.visible then lower(p.alias) end,x.spot),'[]'::jsonb)
     into people from public.route_signups x join public.profiles p on p.id=x.user_id
+      cross join lateral (select coalesce(admin or organizer or p.is_public or p.id=me,false) as visible) v
     where x.route_id=p_route and lower(p.alias)<>'ghosty'
       and (admin or (plan.assignments ? p.id::text and x.spot=plan.assignments->p.id::text->>'spot'));
   people:=people||coalesce(plan.guests,'[]'::jsonb);
