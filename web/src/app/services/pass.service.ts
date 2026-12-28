@@ -191,9 +191,24 @@ export class PassService {
     return r;
   }
 
-  /** Quién va a una actividad (solo con sesión). */
-  routePeople(routeId: string) {
-    return this.call<RoutePeople>('route_people', { p_route: routeId });
+  /** Quién va a una actividad (solo con sesión). Los perfiles privados llegan sin apodo, foto ni coche. */
+  async routePeople(routeId: string) {
+    const r = await this.call<RoutePeople>('route_people', { p_route: routeId });
+    if (r.ok) {
+      let n = 0;
+      r.people = r.people.map((p) => (p.hidden ? { ...p, alias: `Perfil privado${++n > 1 ? ` ${n}` : ''}` } : p));
+    }
+    return r;
+  }
+
+  /** URL temporales de las fotos de los reclamos (almacén privado; solo admins). */
+  async signedPhotos(srcs: string[], seconds = 3600) {
+    try {
+      return (await this.api?.signedPhotos(srcs, seconds)) ?? {};
+    } catch (e) {
+      console.error('[reclamos]', e);
+      return {};
+    }
   }
 
   /** Organizadores: mete a alguien en un convoy (null = sin convoy) y marca si lo lidera. */
@@ -271,8 +286,11 @@ export class PassService {
   /** Cambia mi foto, título o visibilidad. Devuelve un error legible o null. */
   async setProfile(changes: { avatar?: CarPhoto | null; title?: string | null; frame?: string | null; is_public?: boolean }) {
     if (!this.api || !this.userId()) return 'Tienes que iniciar sesión.';
+    const old = this.profile()?.avatar?.src;
     const r = await this.call('set_profile', { p_changes: changes });
     if (!r.ok) return r.error;
+    // La foto anterior, si era una subida: el almacenamiento la conserva si aún la usa un coche
+    if ('avatar' in changes && old?.startsWith('u/') && old !== changes.avatar?.src) void this.removePhotos([old]);
     await Promise.all([this.refreshUser(), this.refreshRanking(), this.refreshReviews()]);
     return null;
   }
@@ -474,22 +492,25 @@ export class PassService {
     try {
       const r = await this.api.deleteCar(id);
       if (!r.ok) return { ok: false, message: r.error };
-      // Fotos del borrador y de la versión publicada (cada foto es de un solo coche)
-      const published = this.publicCars().find((p) => p.uid === id)?.photos ?? [];
-      await this.removePhotos([...new Set([...(r.photos ?? []), ...published].map((p) => p.src))]);
+      // Fotos del borrador y de la versión publicada
+      const left = await this.removePhotos([...new Set((r.photos ?? []).map((p) => p.src))]);
       await Promise.all([this.refreshGarage(), this.refreshPublicCars()]);
-      return { ok: true, message: 'Coche borrado.' };
+      return { ok: true, message: left ? 'Coche borrado. Alguna foto no se ha borrado: puede que la uses en tu perfil o en un anuncio.' : 'Coche borrado.' };
     } catch (e) {
       console.error('[garaje]', e);
       return { ok: false, message: authErrorText(e instanceof Error ? e.message : String(e)) };
     }
   }
 
-  async adminDecide(id: string, approve: boolean, note: string | null): Promise<{ ok: boolean; message: string }> {
+  async adminDecide(id: string, approve: boolean, note: string | null, seen: string): Promise<{ ok: boolean; message: string }> {
     if (!this.api) return { ok: false, message: 'No disponible.' };
     try {
-      const r = await this.api.adminDecide(id, approve, note);
-      if (!r.ok) return { ok: false, message: r.error };
+      const r = await this.api.adminDecide(id, approve, note, seen);
+      if (!r.ok) {
+        if (r.changed) await this.refreshGarage(); // que el admin vea la versión nueva
+        return { ok: false, message: r.error };
+      }
+      if (r.removed?.length) await this.removePhotos(r.removed); // fotos de la versión anterior
       await Promise.all([this.refreshGarage(), this.refreshPublicCars()]);
       return { ok: true, message: approve ? 'Aprobado: ya sale en El Garaje.' : 'Rechazado. El dueño verá el motivo.' };
     } catch (e) {

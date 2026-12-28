@@ -20,11 +20,12 @@
   <div class="meta">{{r.people.length}} personas · {{r.closed ? 'Cerrada · '+when(r.closed) : 'Abierta'}} {{r.host?' · Eres responsable':''}}</div>
   @if(!r.prices && qr();as q){
     <details class="invite" >
-      <summary>QR de la mesa</summary>
+      <summary>QR y código de la mesa</summary>
+      <p class="room-code">Código <strong>{{r.code}}</strong></p>
       <svg [attr.viewBox]="q.view" shape-rendering="crispEdges" role="img" aria-label="Escanea para ver esta mesa">
         <rect width="100%" height="100%" fill="white"/><path [attr.d]="q.path" fill="black"/>
       </svg>
-      <p>Escanea, inicia sesión y pulsa «Unirme».</p>
+      <p>Escanea, inicia sesión y pulsa «Unirme». También se puede entrar escribiendo el código.</p>
       <button (click)="copy()">{{copied()?'Enlace copiado':'Copiar enlace'}}</button>
       <span>{{url()}}</span>
     </details>
@@ -111,20 +112,34 @@
 } @else {
   @if(invite()){
     <p>Invitación a la mesa · <button (click)="invite.set('');back()">Ver todas</button></p>
+    @if(ready() && !list().length){
+      <article><div><small>TE HAN INVITADO</small><b>Mesa {{invite()}}</b><span>Pulsa «Unirme» para sentarte.</span></div>
+        <button class="primary" [disabled]="busy()" (click)="joinCode(invite())">Unirme</button></article>
+    }
   } @else {
   <nav><button [attr.aria-pressed]="!past()" (click)="past.set(false)">Abiertas</button>
     <button [attr.aria-pressed]="past()" (click)="past.set(true)">Historial</button></nav>
+  @if(!past()){
+    <h3>Entrar en una mesa</h3>
+    <form class="join-code" (submit)="$event.preventDefault();joinCode(code.value)">
+      <input #code required maxlength="120" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código de 10 caracteres" aria-label="Código de la mesa" (input)="codeError.set('')">
+      <button class="primary" [disabled]="busy()">Entrar</button>
+    </form>
+    <p>Pídeselo al responsable o escanea el QR de la mesa.</p>
+  }
   @if(!past() && allowed()){
 <h3>Crear mesa en…</h3><select #bar aria-label="Bares guardados" (change)="selectedBar.set(bar.value)"><option value="">Nuevo bar</option>@for(name of bars();track name){<option [value]="name">{{name}}</option>}</select>
     <form (submit)="$event.preventDefault();run('create',{label:label.value})"><input required maxlength="50" #label [value]="selectedBar()" placeholder="Bar o nombre de mesa" aria-label="Nombre de mesa"><button class="primary" [disabled]="busy()">Abrir mesa</button></form>
   }
   }
-  @for(t of list();track t.code){
+  @if(codeError()){<p role="alert">{{codeError()}}</p>}
+  @for(t of list();track $index){
     <article><div><small>{{when(t.opened)}} · {{t.total}} personas</small><b>{{t.label}}</b><span>Responsable · {{t.manager}}</span>
       @if(t.closed){<span>Cierre · {{when(t.closed)}}</span>}</div>
-      @if(t.billing&&!t.closed){<small>En cobro</small>}@if((!t.closed && !t.billing) || t.joined){<button [disabled]="busy()" (click)="run(t.joined?'read':'join',{},t.code)">{{t.closed?'Consultar':t.joined?'Entrar':'Unirme'}}</button>}
+      @if(t.billing&&!t.closed){<small>En cobro</small>}@if(t.code && ((!t.closed && !t.billing) || t.joined)){<button [disabled]="busy()" (click)="run(t.joined?'read':'join',{},t.code)">{{t.closed?'Consultar':t.joined?'Entrar':'Unirme'}}</button>}
+      @else if(!t.closed && !t.billing){<small>Con código</small>}
     </article>
-  } @empty { @if(ready()){<p>{{invite()?'Esta mesa ya está cerrada o el enlace no es válido.':past()?'Todavía no hay mesas archivadas.':'No hay mesas abiertas.'}}</p>} }
+  } @empty { @if(ready() && !invite()){<p>{{past()?'Todavía no hay mesas archivadas.':'No hay mesas abiertas.'}}</p>} }
   @if(!ready() && error()){<button (click)="preview()">Probar con una mesa de ejemplo</button>}
   @if(busy()&&!ready()){<p>Cargando mesas…</p>}
 }

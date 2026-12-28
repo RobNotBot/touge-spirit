@@ -6,6 +6,7 @@ import { PassService } from '../../services/pass.service';
 import { SUPPORTER_COLOR } from '../../pass.config';
 import { REVIEW_SERVICES, WORKSHOPS, type Workshop as StaticWorkshop } from '../../talleres.config';
 import { Avatar } from '../avatar/avatar';
+import { linkParts, onlyHttpsLinks } from '../../utils/links';
 import { Icon } from '../icon/icon';
 import { PlateTool, type ProcessedPhoto } from '../plate-tool/plate-tool';
 import { ScrollService } from '../../services/scroll.service';
@@ -135,6 +136,8 @@ export class Talleres {
   protected mapsUrl(s: Workshop) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.maps_query || `${s.name} ${s.area ?? ''}`)}`;
   }
+
+  protected readonly linkParts = linkParts;
 
   protected telUrl(s: Workshop) {
     return `tel:+34${(s.phone ?? '').replace(/\D/g, '')}`;
@@ -322,7 +325,21 @@ export class Talleres {
     }
   }
 
+  /** Fotos subidas en esta edición de la ficha (se borran si se cancela o se quitan). */
+  private shopUploads = new Set<string>();
+
+  private discardShopUploads() {
+    if (this.shopUploads.size) void this.pass.removePhotos([...this.shopUploads]);
+    this.shopUploads.clear();
+  }
+
+  protected cancelEdit() {
+    this.discardShopUploads();
+    this.editing.set(null);
+  }
+
   protected startEdit(w: Workshop) {
+    this.discardShopUploads();
     this.editing.set(w);
     this.editPhotos.set([...w.photos]);
     this.editQueue.set([]);
@@ -341,6 +358,7 @@ export class Talleres {
     try {
       const r = await this.pass.uploadPhoto({ 640: p[640], 1400: p[1400] }, 'workshops');
       if (!r.src) return this.msg.set({ shop, ok: false, text: r.error ?? 'No se ha podido subir la foto.' });
+      this.shopUploads.add(r.src);
       this.editPhotos.update((list) => [...list, { src: r.src!, w: p.w, h: p.h, color: p.color }]);
       this.editQueue.update((q) => q.slice(1));
     } finally {
@@ -356,6 +374,7 @@ export class Talleres {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
     const get = (k: string) => String(f.get(k) ?? '').trim();
+    if (!onlyHttpsLinks(get('booking'))) return this.msg.set({ shop: w.id, ok: false, text: 'Los enlaces para pedir cita tienen que empezar por https://.' });
     const r = await this.pass.call('owner_update_workshop', {
       p_workshop: w.id,
       p: {
@@ -366,6 +385,11 @@ export class Talleres {
     });
     this.msg.set({ shop: w.id, ok: r.ok, text: r.ok ? 'Ficha actualizada.' : r.error });
     if (r.ok) {
+      // Las que se han quitado (guardadas o recién subidas) ya no las usa nadie
+      const kept = new Set(this.editPhotos().map((p) => p.src));
+      const gone = [...new Set([...w.photos.map((p) => p.src), ...this.shopUploads])].filter((s) => s.startsWith('w/') && !kept.has(s));
+      this.shopUploads.clear();
+      if (gone.length) void this.pass.removePhotos(gone);
       this.editing.set(null);
       await this.pass.refreshWorkshops();
     }

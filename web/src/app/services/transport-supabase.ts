@@ -112,7 +112,17 @@ export class SupabaseTransport implements Transport {
   }
 
   async remove(bucket: string, paths: string[]) {
-    await this.db.storage.from(bucket).remove(paths);
+    const { data, error } = await this.db.storage.from(bucket).remove(paths);
+    SupabaseTransport.fail(error);
+    return data?.length ?? 0;
+  }
+
+  async signedUrls(bucket: string, paths: string[], seconds: number) {
+    const { data, error } = await this.db.storage.from(bucket).createSignedUrls(paths, seconds);
+    SupabaseTransport.fail(error);
+    const urls: Record<string, string> = {};
+    for (const d of data ?? []) if (d.path && d.signedUrl) urls[d.path] = d.signedUrl;
+    return urls;
   }
 
   publicUrl(bucket: string, path: string) {

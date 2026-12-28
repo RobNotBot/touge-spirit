@@ -104,6 +104,8 @@ export class Dealer {
    const r=await this.pass.call<{id:string}>('ts_dealer_api',{op,p:{id:this.selected()?.id??null,car}});
    if(!r.ok){this.error.set(r.error);this.busy.set(false);return;}
    this.uploads=this.uploads.filter(x=>!this.photos().includes(x));
+   // Al guardar, las fotos que se han quitado del anuncio se borran del almacenamiento
+   if(op==='save'){const gone=(this.selected()?.photos??[]).filter(x=>!this.photos().includes(x));if(gone.length)void this.pass.removePhotos(gone);}
    this.back();this.selected.set(null);this.reset(true);await this.reload();
  }
 }

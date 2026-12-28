@@ -22,7 +22,7 @@ await db.exec(`
   create schema storage;
   grant usage on schema storage to anon, authenticated;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, created_at timestamptz default now());
   alter table storage.objects enable row level security;
   grant select, insert, delete on storage.objects to anon, authenticated;
   create function storage.foldername(name text) returns text[] language sql immutable as
@@ -58,6 +58,10 @@ async function as(user, sql, params = []) {
     await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [user ?? '']);
     return tx.query(sql, params);
   });
+}
+/** La versión del coche que tiene delante el admin (updated_at con toda su precisión). */
+async function seenAt(carId) {
+  return (await db.query('select updated_at::text as t from public.user_cars where id = $1', [carId])).rows[0].t;
 }
 async function fails(user, sql, params = []) {
   try { await as(user, sql, params); return false; } catch { return true; }
@@ -202,8 +206,8 @@ for (const [media, what] of [
 }
 r = (await as(A, `select public.delete_review('cda-sport-service') as r`)).rows[0].r;
 ok(r.ok && r.media?.length === 4, 'al borrar la reseña devuelve sus fotos y vídeo para limpiarlos');
-ok(!(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('reviews', '${A}/v.mp4', '${A}')`)), 'subir vídeo de reseña a su carpeta');
-ok(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('reviews', '${B}/v.mp4', '${A}')`), 'NO a la carpeta de otro');
+ok(!(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('reviews', '${A}/0f0f0f0f-0000-4000-8000-000000000001.mp4', '${A}')`)), 'subir vídeo de reseña a su carpeta');
+ok(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('reviews', '${B}/0f0f0f0f-0000-4000-8000-000000000001.mp4', '${A}')`), 'NO a la carpeta de otro');
 
 // --- Mi garaje
 const saveCar = async (user, id, car) => (await as(user, 'select public.save_my_car($1, $2) as r', [id, JSON.stringify(car)])).rows[0].r;
@@ -235,14 +239,14 @@ for (const [car, re, what] of [
 }
 r = await saveCar(B, celicaId, { ...celica, photos: [] });
 ok(!r.ok && /No encontramos/.test(r.error), 'NO puede editar el coche de otro');
-ok(!(await as(A, `select public.admin_decide('${celicaId}', true) as r`)).rows[0].r.ok, 'quien no es admin NO puede aprobar');
+ok(!(await as(A, `select public.admin_decide('${celicaId}', true, null, '${await seenAt(celicaId)}') as r`)).rows[0].r.ok, 'quien no es admin NO puede aprobar');
 ok(!(await as(A, 'select public.admin_queue() as r')).rows[0].r.ok, 'quien no es admin NO ve la cola de revisión');
 await db.exec(`update public.profiles set is_admin = true where id = '${D}'`);
 let queue = (await as(D, 'select public.admin_queue() as r')).rows[0].r;
 ok(queue.ok && queue.items.length === 1 && queue.items[0].alias === 'Ghosty', 'el admin ve el coche pendiente con el apodo del dueño');
 r = (await as(D, `select public.admin_decide('${celicaId}', false, '') as r`)).rows[0].r;
 ok(!r.ok && /motivo/.test(r.error), 'rechazar exige un motivo');
-r = (await as(D, `select public.admin_decide('${celicaId}', true) as r`)).rows[0].r;
+r = (await as(D, `select public.admin_decide('${celicaId}', true, null, '${await seenAt(celicaId)}') as r`)).rows[0].r;
 let pubList = await pub();
 ok(r.ok && pubList.length === 1 && pubList[0].owner === 'Ghosty' && pubList[0].model === 'Celica T23' && pubList[0].joined, `aprobado y público: ${pubList[0]?.brand} ${pubList[0]?.model} de ${pubList[0]?.owner}`);
 ok(!('user_id' in pubList[0]) && !('admin_note' in pubList[0]), 'lo público no expone el id del usuario ni notas');
@@ -275,11 +279,11 @@ r = (await as(A, `select public.delete_my_car('${celicaId}') as r`)).rows[0].r;
 ok(r.ok && Array.isArray(r.photos), 'el dueño borra su coche y recibe sus fotos para limpiarlas');
 // Fotos en el almacenamiento
 const up = (user, name) => as(user, `insert into storage.objects (bucket_id, name, owner) values ('garage', $1, $2)`, [name, user]);
-ok(!(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('garage', '${A}/x-640.webp', '${A}')`)), 'subir fotos a su propia carpeta');
-ok(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('garage', '${B}/x-640.webp', '${A}')`), 'NO a la carpeta de otro');
+ok(!(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('garage', '${A}/0f0f0f0f-0000-4000-8000-000000000001-640.webp', '${A}')`)), 'subir fotos a su propia carpeta');
+ok(await fails(A, `insert into storage.objects (bucket_id, name, owner) values ('garage', '${B}/0f0f0f0f-0000-4000-8000-000000000001-640.webp', '${A}')`), 'NO a la carpeta de otro');
 ok(await fails(null, `insert into storage.objects (bucket_id, name) values ('garage', 'x/x-640.webp')`), 'anónimo NO sube fotos');
-await as(B, `delete from storage.objects where name = '${A}/x-640.webp'`);
-ok((await db.query(`select count(*)::int n from storage.objects where name = '${A}/x-640.webp'`)).rows[0].n === 1, 'NO puede borrar fotos de otro');
+await as(B, `delete from storage.objects where name = '${A}/0f0f0f0f-0000-4000-8000-000000000001-640.webp'`);
+ok((await db.query(`select count(*)::int n from storage.objects where name = '${A}/0f0f0f0f-0000-4000-8000-000000000001-640.webp'`)).rows[0].n === 1, 'NO puede borrar fotos de otro');
 void up;
 ok((await db.query(`select public, allowed_mime_types from storage.buckets where id = 'garage'`)).rows[0]?.public === true, 'bucket "garage" creado (público, WebP o JPEG)');
 
@@ -333,7 +337,7 @@ me = await prof(A);
 ok(me.xp === 250 && me.level === 2 && me.level_start === 200 && me.next_at === 300 && mis('solidario').done, 'media actividad (50 XP): 250 XP, a mitad del nivel 3; completa Solidario');
 // Foto de perfil: por defecto la de su coche publicado
 r = await saveCar(A, null, { brand: 'Toyota', model: 'Celica', photos: [photo(A, 7)] });
-await as(D, `select public.admin_decide('${r.id}', true)`);
+await as(D, `select public.admin_decide('${r.id}', true, null, $1)`, [await seenAt(r.id)]);
 me = await prof(A);
 ok(me.avatar?.src === photo(A, 7).src && !me.avatar_custom, 'la foto de perfil por defecto es la de su coche');
 r = (await as(A, 'select public.set_profile($1) as r', [JSON.stringify({ avatar: photo(A, 8) })])).rows[0].r;
@@ -489,7 +493,7 @@ ok((await as(C, 'select helpful from public.workshop_reviews() where id = $1', [
 await call(D, `public.admin_hide_review($1, true)`, [revId]);
 ok((await as(null, 'select * from public.workshop_reviews() where id = $1', [revId])).rows.length === 0, 'el admin puede ocultar una reseña');
 ok((await as(D, 'select is_hidden from public.workshop_reviews() where id = $1', [revId])).rows[0].is_hidden, 'y la sigue viendo para poder restaurarla');
-ok(!(await fails(B, `insert into storage.objects (bucket_id, name, owner) values ('workshops', '${B}/x-640.webp', '${B}')`)), 'el propietario sube fotos a su carpeta');
+ok(!(await fails(B, `insert into storage.objects (bucket_id, name, owner) values ('workshops', '${B}/0f0f0f0f-0000-4000-8000-000000000001-640.webp', '${B}')`)), 'el propietario sube fotos a su carpeta');
 r = await call(D, `public.admin_save_workshop('taller-nuevo', 'Taller Nuevo')`);
 ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el admin añade un negocio nuevo');
 
@@ -500,8 +504,8 @@ ok(r.ok && (await call(null, 'public.workshops_public()')).length === 3, 'el adm
   const carA = r.id;
   r = await call(A, `public.route_signup($1, $2, null, '')`, [R1, carA]);
   ok(!r.ok && /garaje/.test(r.error), 'un coche pendiente no permite apuntarse a una ruta');
-  ok((await call(D, 'public.admin_decide($1, true)', [carA])).ok, 'aprobar coche de Ghosty');
-  ok((await call(D, 'public.admin_decide($1, true)', [bCar.id])).ok, 'aprobar coche reclamado por Rob');
+  ok((await call(D, 'public.admin_decide($1, true, null, $2)', [carA, await seenAt(carA)])).ok, 'aprobar coche de Ghosty');
+  ok((await call(D, 'public.admin_decide($1, true, null, $2)', [bCar.id, await seenAt(bCar.id)])).ok, 'aprobar coche reclamado por Rob');
   r = await call(null, `public.route_signup($1, null, 'Celica', '')`, [R1]).catch(() => ({ ok: false }));
   ok(!r?.ok, 'sin cuenta NO se puede apuntar');
   r = await call(A, `public.route_signup($1, $2, null, 'Llevo walkies')`, [R1, carA]);

@@ -287,7 +287,7 @@ export class MyGarage {
   protected async decide(item: AdminItem, approve: boolean) {
     this.busy.set(true);
     try {
-      const r = await this.pass.adminDecide(item.id, approve, approve ? null : this.notes()[item.id] ?? '');
+      const r = await this.pass.adminDecide(item.id, approve, approve ? null : this.notes()[item.id] ?? '', item.updatedAt);
       this.msg.set({ ok: r.ok, text: r.message });
       if (r.ok && approve) this.announce.set({ text: this.account.announcement(item, item.alias, !!item.published), copied: null });
     } finally {

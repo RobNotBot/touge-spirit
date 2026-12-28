@@ -139,8 +139,9 @@ export class PassApi {
       published: r['published'] ? (({ claimCarId: _c, ...x }) => x)(toInput(r['published'] as Row)) : null,
     }));
   }
-  adminDecide(id: string, approve: boolean, note: string | null) {
-    return this.t.rpc<SimpleResult>('admin_decide', { p_id: id, p_approve: approve, p_note: note });
+  /** `seen` es el updated_at de la versión que el admin tiene delante: si el dueño la ha cambiado, no se decide. */
+  adminDecide(id: string, approve: boolean, note: string | null, seen: string) {
+    return this.t.rpc<SimpleResult>('admin_decide', { p_id: id, p_approve: approve, p_note: note, p_seen: seen });
   }
 
   // ------------------------------------------------------------ Avisos y tesorería
@@ -174,14 +175,30 @@ export class PassApi {
     await this.t.upload('reviews', `${userId}/${name}`, file, file.type || 'video/mp4');
     return `r/${userId}/${name}`;
   }
-  /** Borra fotos (sus dos tamaños) y vídeos. Si falla, solo queda un archivo huérfano. */
+  /** URL temporales de fotos de un almacén privado (los reclamos): src → URL de cada tamaño. */
+  async signedPhotos(srcs: string[], seconds: number) {
+    const out: Record<string, { 640: string; 1400: string }> = {};
+    const list = [...new Set(srcs)].filter((s) => s.startsWith('c/'));
+    if (!list.length) return out;
+    const urls = await this.t.signedUrls('claims', list.flatMap((s) => [`${s.slice(2)}-640.webp`, `${s.slice(2)}-1400.webp`]), seconds);
+    for (const s of list) out[s] = { 640: urls[`${s.slice(2)}-640.webp`] ?? '', 1400: urls[`${s.slice(2)}-1400.webp`] ?? '' };
+    return out;
+  }
+
+  /**
+   * Borra fotos (sus dos tamaños) y vídeos. Devuelve cuántos archivos no se han borrado:
+   * los que siguen en uso (p. ej. de foto de perfil) o por un fallo.
+   */
   async removePhotos(srcs: string[]) {
+    let missing = 0;
     for (const [prefix, bucket] of Object.entries(BUCKETS)) {
       const paths = srcs.filter((s) => s.startsWith(`${prefix}/`)).flatMap((s) => {
         const path = s.slice(2);
         return isVideo(path) ? [path] : [`${path}-640.webp`, `${path}-1400.webp`];
       });
-      if (paths.length) await this.t.remove(bucket, paths).catch(() => undefined);
+      if (paths.length) missing += paths.length - await this.t.remove(bucket, paths).catch(() => 0);
     }
+    if (missing) console.warn(`[archivos] ${missing} sin borrar (siguen en uso o ha fallado)`);
+    return missing;
   }
 }

@@ -13,6 +13,7 @@
     "assets": "node scripts/build-assets.mjs",
     "deploy": "npx --yes vercel@latest deploy --prod",
     "test:pase": "node scripts/test-pase.mjs",
+    "test:seguridad": "node scripts/test-seguridad.mjs",
     "catalog": "node scripts/build-catalog.mjs"
   },
   "devDependencies": {

@@ -232,7 +232,7 @@ export class OfficialRoutes {
         this.pass.routePeople(id).catch(() => null),
       ]);
       if (!checkins.ok || !Array.isArray(checkins.items)) throw new Error('Asistencias no disponibles');
-      const cars = new Map((signup?.ok ? signup.people : []).map(p => [p.alias, p.car] as const));
+      const cars = new Map((signup?.ok ? signup.people : []).filter(p => !p.hidden).map(p => [p.alias, p.car] as const));
       return { rows: checkins.items.map(p => ({ alias: p.alias, car: cars.get(p.alias)?.trim() || null })), partial: false };
     }
     const roster = await this.pass.call<{items: {alias: string; car: string | null}[]}>('completed_route_roster', args);
@@ -240,7 +240,7 @@ export class OfficialRoutes {
     // Compatibilidad con instalaciones anteriores a completed_route_roster.
     const signup = await this.pass.routePeople(id);
     if (!signup.ok || !Array.isArray(signup.people)) throw new Error('Asistencias no disponibles');
-    return { rows: signup.people.filter(p => p.checked === true)
+    return { rows: signup.people.filter(p => p.checked === true && !p.hidden)
       .map(p => ({alias: p.alias, car: p.car?.trim() || null})), partial: true };
   }
 

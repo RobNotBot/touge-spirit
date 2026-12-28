@@ -424,6 +424,18 @@ estaba en El Garaje («¿Es tu coche? Reclámalo» en su ficha).
   aprobar, reclamar, subir fotos…). En desarrollo, `/?pase-demo` permite probar
   el flujo entero (la cuenta demo es admin; las fotos no salen del navegador).
 
+## Archivos subidos (Supabase Storage)
+
+- Cada cuenta sube solo a su carpeta y con el nombre que genera la web. En `workshops`, solo
+  los propietarios verificados y los admins; en `rewards`, solo los admins.
+- **Límites por usuario** (archivos en total y al día) en la tabla `ts_storage.limits`. Cada
+  foto son 2 archivos. Se cambian desde el SQL Editor:
+  `update ts_storage.limits set max_files = 400 where bucket = 'garage';`
+- **`claims` es privado:** esas fotos solo las leen los admins, con enlaces que caducan.
+- Un archivo se borra cuando ya no lo usa ningún coche, perfil, anuncio, reseña o taller. La
+  ruta de una foto que se ha enviado a revisión no se puede volver a usar.
+- `npm run test:seguridad` prueba estas reglas, y las de mesas, apodos y perfiles privados.
+
 ## Ajustes
 
 `web/src/app/config.ts`:

@@ -136,7 +136,12 @@
             <li class="adm__member">
               <span><strong>{{ r.alias }} · {{ r.text }}</strong>
                 <small>{{ r.source }} · {{ r.season_name }} · reclamada {{ dt(r.claimed_at) }}@if (r.delivered_at) { · entregada {{ dt(r.delivered_at) }} por {{ r.delivered_by || '—' }} }</small>
-                @if (r.photo; as ph) { <a class="adm__photo" [href]="pass.photoUrl(ph.src, 1400)" target="_blank" rel="noopener"><img [src]="thumb(ph)" alt="Foto adjunta">Ver la foto adjunta</a> }
+                @if (r.photo; as ph) {
+                  @if (claimPhotos()[ph.src]; as url) {
+                    @if (url[640]) { <a class="adm__photo" [href]="url[1400]" target="_blank" rel="noopener noreferrer"><img [src]="url[640]" alt="Foto adjunta">Ver la foto adjunta</a> }
+                    @else { <small>La foto adjunta no está disponible.</small> }
+                  } @else { <small>No se ha podido cargar la foto adjunta. Vuelve a abrir esta pestaña.</small> }
+                }
               </span>
               <button class="btn btn--sm" [class.btn--primary]="!r.delivered_at" [class.btn--ghost]="!!r.delivered_at" type="button" (click)="deliver(r)">
                 <span>{{ r.delivered_at ? 'Deshacer' : 'Marcar entregada' }}</span>

@@ -6,7 +6,8 @@ type Person={pos:number;name:string;me:boolean;owner:boolean};
 type Order={ticket:string;pos:number;items:Record<string,number>;sent:boolean;at:string};
 type Due={pos:number;ref:string;cents:number;version:number;status:string;method:string|null;flags:string|null};
 type Room={prices?:Record<string,number>;phone?:string;suggested?:Record<string,number>;dues?:Due[];code:string;label:string;closed:string|null;host:boolean;people:Person[];orders:Order[];menu:string[]};
-type Listing=Pick<Room,'code'|'label'|'closed'> & {billing?:boolean;joined:boolean;opened:string;manager:string;total:number};
+/** El código solo llega si es tu mesa, ya estás sentado o eres admin. */
+type Listing=Pick<Room,'label'|'closed'> & {code:string|null;billing?:boolean;joined:boolean;opened:string;manager:string;total:number};
 type ResponseData=Room & {image?:string;tables:Listing[];allowed:boolean};
 
 export function product(raw:string){
@@ -188,7 +189,7 @@ export class Mesas implements OnDestroy {
   ngOnDestroy(){clearInterval(this.timer)}
   protected stop(){this.ngOnDestroy();this.invite.set("");this.back(false)}
   protected back(refresh=true){
-    this.paying.set(false);this.proof.set("");this.selectedBar.set("");this.copied.set(false);this.demo.set(false);this.revision++;this.room.set(null);this.tables.set([]);this.allowed.set(false);this.ready.set(false);
+    this.paying.set(false);this.proof.set("");this.selectedBar.set("");this.codeError.set('');this.copied.set(false);this.demo.set(false);this.revision++;this.room.set(null);this.tables.set([]);this.allowed.set(false);this.ready.set(false);
     this.basket.set({});this.choice.set(0);this.notice.set('');this.error.set('');this.busy.set(false);this.ticket='';
     if(refresh) void this.run('list');
   }
@@ -208,6 +209,15 @@ export class Mesas implements OnDestroy {
     const qty=(map.get(key)??0)+delta;
     if(qty>0)map.set(key,Math.min(qty,30));else map.delete(key);
     this.basket.set(Object.fromEntries(map));this.ticket='';
+  }
+  protected codeError=signal('');
+  /** Entra con el código escrito (o el enlace de invitación pegado). */
+  protected async joinCode(raw:string){
+    const text=raw.trim().toUpperCase(), code=/[?&]MESA=([A-F0-9]{10})/.exec(text)?.[1]??text.replace(/[\s-]/g,'');
+    this.codeError.set('');
+    if(!/^[A-F0-9]{10}$/.test(code)){this.codeError.set('El código tiene 10 caracteres: números y letras de la A a la F.');return}
+    await this.run('join',{},code);
+    if(!this.room()&&this.error()){this.codeError.set(this.error());this.error.set('')}
   }
   protected order(){
     this.ticket ||= crypto.randomUUID();

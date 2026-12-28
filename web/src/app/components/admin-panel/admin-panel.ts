@@ -60,6 +60,8 @@ export class AdminPanel {
   protected readonly members = signal<Member[]>([]);
   protected readonly memberQuery = signal('');
   protected readonly rewards = signal<RewardItem[]>([]);
+  /** Fotos de los reclamos: almacén privado, con enlaces que caducan en una hora. */
+  protected readonly claimPhotos = signal<Record<string, { 640: string; 1400: string }>>({});
   protected readonly showHistory = signal(false);
   protected readonly detail = signal<MemberDetail | null>(null);
   protected readonly rewardTypes = Object.entries(REWARD_TYPE) as [RewardType, { label: string }][];
@@ -135,7 +137,11 @@ export class AdminPanel {
       this.members.set((await get<{ items: Member[] }>('admin_members', { p_q: this.memberQuery() }))?.items ?? []);
       if (!this.missions().length) this.missions.set((await get<{ items: AdminMission[] }>('admin_missions'))?.items ?? []);
     }
-    if (t === 'recompensas') this.rewards.set((await get<{ items: RewardItem[] }>('admin_rewards'))?.items ?? []);
+    if (t === 'recompensas') {
+      const items = (await get<{ items: RewardItem[] }>('admin_rewards'))?.items ?? [];
+      this.claimPhotos.set(await this.pass.signedPhotos(items.flatMap((r) => (r.photo ? [r.photo.src] : []))));
+      this.rewards.set(items);
+    }
     if (t === 'finanzas') this.finance.set(await get<Finance>('admin_finance'));
     if (t === 'temporada') {
       this.seasons.set((await get<{ items: Season[] }>('admin_seasons'))?.items ?? []);

@@ -25,7 +25,7 @@ const STUBS = `
   create schema storage;
   grant usage on schema storage to anon, authenticated;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid, created_at timestamptz default now());
   alter table storage.objects enable row level security;
   create function storage.foldername(name text) returns text[] language sql immutable as
     $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
@@ -163,11 +163,17 @@ export class DevTransport implements Transport {
   }
 
   async remove(bucket: string, paths: string[]) {
+    let n = 0;
     for (const p of paths) {
       const url = this.files.get(`${bucket}/${p}`);
       if (url) URL.revokeObjectURL(url);
-      this.files.delete(`${bucket}/${p}`);
+      if (this.files.delete(`${bucket}/${p}`)) n++;
     }
+    return n;
+  }
+
+  async signedUrls(bucket: string, paths: string[]) {
+    return Object.fromEntries(paths.map((p) => [p, this.publicUrl(bucket, p)]));
   }
 
   publicUrl(bucket: string, path: string) {

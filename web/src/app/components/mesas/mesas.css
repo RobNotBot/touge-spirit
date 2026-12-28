@@ -49,3 +49,5 @@ progress{width:100%;accent-color:#69e8c1}
 .host-list .dish{display:flex;gap:6px;align-items:stretch;width:100%}
 .host-list .dish button:first-child{flex:1;text-align:left;border-radius:12px}
 .options .edit-cost,.edit-cost{color:#b4daff;border:1px solid #4068ac;background:#162844;font-size:13px;border-radius:12px;flex-shrink:0}
+
+.join-code input{text-transform:uppercase;letter-spacing:.08em}.join-code input::placeholder{text-transform:none;letter-spacing:0}.room-code strong{font-family:var(--font-tech,monospace);font-size:20px;letter-spacing:.12em;user-select:all}

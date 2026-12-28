@@ -23,7 +23,10 @@ export interface Transport {
   sendReset(email: string): Promise<void>;
   setPassword(password: string): Promise<void>;
   upload(bucket: string, path: string, file: Blob, contentType: string): Promise<void>;
-  remove(bucket: string, paths: string[]): Promise<void>;
+  /** Borra archivos y dice cuántos ha borrado de verdad (Supabase no da error si no puede). */
+  remove(bucket: string, paths: string[]): Promise<number>;
+  /** URL temporales de archivos de un almacén privado (ruta → URL). */
+  signedUrls(bucket: string, paths: string[], seconds: number): Promise<Record<string, string>>;
   /** URL pública de un archivo subido. */
   publicUrl(bucket: string, path: string): string;
 }
@@ -283,6 +286,8 @@ export interface RoutePerson {
   leader: boolean;
   spot: string | null;
   is_me: boolean;
+  /** Perfil privado: solo se sabe que alguien va (el alias es un texto de relleno). */
+  hidden?: boolean;
   /** Ya validado en la actividad. */
   checked: boolean;
   /** Solo la ven los organizadores. */
@@ -340,7 +345,7 @@ export interface AdminItem extends CarInput {
   updatedAt: string;
 }
 
-export type SimpleResult = { ok: true; id?: string; photos?: CarPhoto[] } | { ok: false; error: string };
+export type SimpleResult = { ok: true; id?: string; photos?: CarPhoto[]; removed?: string[] } | { ok: false; error: string; changed?: boolean };
 
 // ------------------------------------------------------------ Avisos y tesorería
 
@@ -377,6 +382,8 @@ export function authErrorText(message: string): string {
   if (m.includes('rate limit') || m.includes('too many')) return 'Demasiados intentos seguidos. Espera un poco y vuelve a probar.';
   if (m.includes('alias_format') || m.includes('profiles_alias_key') || m.includes('database error saving new user'))
     return 'Ese apodo no es válido o ya está cogido.';
+  if (m.includes('row-level security') || m.includes('unauthorized'))
+    return 'No se ha podido subir. Puede que hayas llegado al límite de archivos: borra los que no uses o prueba mañana.';
   if (m.includes('failed to fetch') || m.includes('network')) return 'No hay conexión con el servidor. Inténtalo de nuevo.';
   return 'Algo ha fallado. Inténtalo de nuevo en un momento.';
 }

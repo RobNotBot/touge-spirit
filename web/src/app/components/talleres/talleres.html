@@ -85,7 +85,7 @@
           @if (s.offer) { <p class="shop__offer"><i appIcon="gift"></i><span><strong>Oferta para miembros</strong>{{ s.offer }}</span></p> }
           @if (s.about) { <p class="shop__about">{{ s.about }}</p> }
           <dl class="shop__facts">
-            @if (s.booking) { <div><dt>Cita</dt><dd>{{ s.booking }}</dd></div> }
+            @if (s.booking) { <div><dt>Cita</dt><dd>@for (part of linkParts(s.booking); track $index) {@if (part.href) {<a [href]="part.href" target="_blank" rel="noopener noreferrer nofollow">{{ part.text }}</a>} @else {<span>{{ part.text }}</span>}}</dd></div> }
             @if (s.hours) { <div><dt>Horario</dt><dd>{{ s.hours }}</dd></div> }
             @if (s.services) { <div><dt>Servicios</dt><dd>{{ s.services }}</dd></div> }
           </dl>
@@ -110,7 +110,7 @@
           @if (pass.status() === 'ready') {
             <div class="shop__owner">
               @if (s.is_mine || pass.isAdmin()) {
-                <button class="link-btn" type="button" (click)="editing()?.id === s.id ? editing.set(null) : startEdit(s)"><i appIcon="pen"></i>{{ editing()?.id === s.id ? 'Cancelar edición' : 'Editar la ficha' }}</button>
+                <button class="link-btn" type="button" (click)="editing()?.id === s.id ? cancelEdit() : startEdit(s)"><i appIcon="pen"></i>{{ editing()?.id === s.id ? 'Cancelar edición' : 'Editar la ficha' }}</button>
               }
               @if (!s.is_mine) {
                 @if (s.claim_pending) {
@@ -141,7 +141,7 @@
                 <label>Teléfono<input name="phone" maxlength="30" [value]="ed.phone ?? ''"></label>
                 <label>WhatsApp <small>(con prefijo, solo números)</small><input name="whatsapp" maxlength="15" inputmode="numeric" [value]="ed.whatsapp ?? ''" placeholder="34600000000"></label>
                 <label>Instagram <small>(sin @)</small><input name="instagram" maxlength="31" [value]="ed.instagram ?? ''"></label>
-                <label class="wide">Cómo pedir cita<input name="booking" maxlength="300" [value]="ed.booking ?? ''"></label>
+                <label class="wide">Cómo pedir cita <small>(si pones un enlace, con https://)</small><input name="booking" maxlength="300" [value]="ed.booking ?? ''"></label>
                 <label class="wide">Horario<input name="hours" maxlength="300" [value]="ed.hours ?? ''" placeholder="L-V 9:00-14:00 y 16:00-19:00"></label>
                 <label class="wide">Servicios<textarea name="services" rows="2" maxlength="1000">{{ ed.services ?? '' }}</textarea></label>
                 <label class="wide">Sobre el negocio<textarea name="about" rows="3" maxlength="1000">{{ ed.about ?? '' }}</textarea></label>
@@ -164,7 +164,7 @@
                 </fieldset>
                 <div class="review-form__foot wide">
                   <button class="btn btn--primary btn--sm" type="submit"><span>Guardar ficha</span></button>
-                  <button class="link-btn" type="button" (click)="editing.set(null)">Cancelar</button>
+                  <button class="link-btn" type="button" (click)="cancelEdit()">Cancelar</button>
                 </div>
               </form>
             }
