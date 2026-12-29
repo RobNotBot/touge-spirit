@@ -4,27 +4,27 @@ import {MusicFocus} from './music-focus';
 const state=(now:number,speaking=false,capturing=false)=>({enabled:true,participating:true,speaking,capturing,now});
 const media=(volume=.8)=>({volume,paused:false,muted:false});
 describe('Walkies music focus',()=>{
- it('requests transient voice priority and releases music after a short gap',()=>{
-  const focus=new MusicFocus(),song=media(),session={type:'auto'},env={session,media:[song],allowSession:true};
-  expect(focus.update(state(0),env)).toBe(false);expect(session.type).toBe('ambient');
-  expect(focus.update(state(10,true),env)).toBe(true);expect(song.volume).toBeCloseTo(.144);expect(session.type).toBe('transient');
-  expect(focus.update(state(200),env)).toBe(true);expect(song.volume).toBeCloseTo(.144);
-  expect(focus.update(state(400),env)).toBe(false);expect(song.volume).toBe(.8);expect(session.type).toBe('ambient');
-  focus.reset();expect(session.type).toBe('auto');
+ it('leaves the session and music untouched while the PTT is armed',()=>{
+  const focus=new MusicFocus(),song=media(),session={type:'playback'},env={session,media:[song],allowSession:true};
+  expect(focus.update(state(0),env)).toBe(false);expect(session.type).toBe('playback');expect(song.volume).toBe(.8);
+  expect(focus.update(state(5,false,true),env)).toBe(false);expect(session.type).toBe('playback');expect(song.volume).toBe(.8);
  });
- it('never switches to a transient or ambient session while capture is pending or open',()=>{
-  const focus=new MusicFocus(),session={type:'auto'},env={session,media:[],allowSession:true};
-  focus.update(state(0,false,true),env);expect(session.type).toBe('play-and-record');
-  focus.update(state(30,true,true),env);expect(session.type).toBe('play-and-record');
-  focus.update(state(500,false,true),env);expect(session.type).toBe('play-and-record');
-  focus.update(state(600,false,false),env);expect(session.type).toBe('ambient');
-  focus.reset();expect(session.type).toBe('auto');
+ it('requests only transient priority for receiving and keeps music audible',()=>{
+  const focus=new MusicFocus(),song=media(),session={type:'auto'},env={session,media:[song],allowSession:true};
+  expect(focus.update(state(0,true),env)).toBe(true);expect(song.volume).toBeCloseTo(.24);expect(session.type).toBe('transient');
+  expect(focus.update(state(200),env)).toBe(true);expect(session.type).toBe('auto');expect(song.volume).toBeCloseTo(.24);
+  expect(focus.update(state(400),env)).toBe(false);expect(song.volume).toBe(.8);
+ });
+ it('never forces call mode on transmission and restores music after release',()=>{
+  const focus=new MusicFocus(),song=media(),session={type:'auto'},env={session,media:[song],allowSession:true};
+  focus.update(state(0,true,true),env);expect(session.type).toBe('auto');expect(song.volume).toBeCloseTo(.24);
+  focus.update(state(500,false,false),env);expect(session.type).toBe('auto');expect(song.volume).toBe(.8);
  });
  it('ducks media starting mid-burst and preserves user volume changes',()=>{
   const focus=new MusicFocus(),song=media(),late=media(.6);
   focus.update(state(0,true),{media:[song],allowSession:false});
   focus.update(state(100,true),{media:[song,late],allowSession:false});
-  expect(late.volume).toBeCloseTo(.108);
+  expect(late.volume).toBeCloseTo(.18);
   song.volume=.42;focus.reset();
   expect(song.volume).toBe(.42);expect(late.volume).toBe(.6);
  });
@@ -35,13 +35,6 @@ describe('Walkies music focus',()=>{
   expect(focus.update({...state(10,true),enabled:false},env)).toBe(false);
   expect(song.volume).toBe(.8);expect(session.type).toBe('playback');
  });
- it('disabling priority while recording does not restore an incompatible original mode',()=>{
-  const focus=new MusicFocus(),session={type:'playback'},env={session,media:[media()],allowSession:true};
-  focus.update(state(0,true,true),env);
-  expect(focus.update({...state(10,true,true),enabled:false},env)).toBe(false);
-  expect(session.type).toBe('play-and-record');expect(env.media[0].volume).toBe(.8);
-  focus.update({...state(20),enabled:false},env);expect(session.type).toBe('playback');
- });
  it('does not overwrite a session changed by another feature on cleanup',()=>{
   const focus=new MusicFocus(),session={type:'auto'},env={session,media:[],allowSession:true};
   focus.update(state(0,true),env);session.type='play-and-record';focus.reset();
@@ -49,7 +42,7 @@ describe('Walkies music focus',()=>{
  });
  it('works on browsers without Audio Session and releases at network loss',()=>{
   const focus=new MusicFocus(),song=media(1),env={media:[song],allowSession:true};
-  expect(focus.update(state(0,true),env)).toBe(true);expect(song.volume).toBe(.18);
+  expect(focus.update(state(0,true),env)).toBe(true);expect(song.volume).toBe(.30);
   expect(focus.update({...state(1),participating:false},env)).toBe(false);expect(song.volume).toBe(1);
  });
 });

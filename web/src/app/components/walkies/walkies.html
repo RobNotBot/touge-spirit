@@ -115,7 +115,7 @@
      </div>
      @if(callAudio;as player){@if(player.paused()){<button class="test" (click)="player.resume(true)">Reanudar audio</button>}}
      @if(auto()){<p class="warn">Micro abierto por voz. La música y el ruido también pueden activar la transmisión.</p>}
-     @else{<p class="radioHint">{{mic()?'Solo transmites mientras mantienes pulsado PTT.':'Entras en escucha. El micro solo se activa cuando tú lo pidas.'}}</p>}
+     @else{<p class="radioHint">{{mic()?'Micro preparado. Se abre únicamente al mantener pulsado PTT; la primera vez puede solicitar permiso.':'Entras en escucha. El micro solo se activa cuando tú lo pidas.'}}</p>}
     }@else{<p class="radioHint">Elige tu canal. La radio entra en escucha sin activar el micrófono.</p>}
    </div>
    <div class="console">
@@ -129,7 +129,7 @@
       </div>
      }@empty{<p>Esperando participantes…</p>}
      </div>
-     @if(mic()){<details class="settings"><summary>Modo de transmisión <span>{{auto()?'Manos libres':'Pulsar para hablar'}}</span></summary><button class="test" [attr.aria-pressed]="auto()" (click)="handsFree()">{{auto()?'Volver a pulsar para hablar':'Activar manos libres'}}</button><p>En manos libres, la música y el ruido del coche también pueden activar la transmisión. Usa PTT si quieres decidir cuándo hablar.</p></details>}
+     @if(mic()){<details class="settings"><summary>Modo de transmisión <span>{{auto()?'Manos libres':'Pulsar para hablar'}}</span></summary><button class="test" [attr.aria-pressed]="auto()" (click)="handsFree()">{{auto()?'Volver a pulsar para hablar':'Activar manos libres'}}</button><p>En manos libres el micrófono queda abierto y el sistema puede afectar a Spotify. Usa PTT para mantener el micro cerrado entre mensajes.</p></details>}
     }@else{
      <div class="sectionHeading"><div><h3>Tus canales</h3><p>Selecciona una frecuencia de convoy.</p></div>@if(pass.userId()){<button class="quiet refresh" [disabled]="saving()" (click)="directory()">{{saving()?'Actualizando…':'Actualizar'}}</button>}</div>
      @if(!pass.userId()){<p>Inicia sesión para ver tus canales.</p>}
@@ -152,8 +152,8 @@
     <details class="settings" open>
      <summary>Prioridad de voz <span>{{musicPriority()?(musicFocusActive()?'VOZ ACTIVA':'Activada'):'Desactivada'}}</span></summary>
      <label class="toggle"><input type="checkbox" [checked]="musicPriority()" (change)="setMusicPriority($any($event.target).checked)"> Priorizar la voz frente a la música</label>
-     <p>Reduce la música de esta web mientras hablas o recibes voz. Spotify, YouTube y otras apps dependen del sistema del teléfono.</p>
-     @if(systemFocusSupported()){<p>El modo llamada puede mantener la música reducida mientras el micro esté abierto.</p>}
+     <p>Durante la transmisión o recepción, la música de esta web queda al 30 % de su volumen anterior y vuelve al terminar. El micro preparado no interrumpe la música.</p>
+     @if(systemFocusSupported()){<p>Spotify y YouTube dependen del teléfono: se solicita prioridad temporal no exclusiva al recibir voz. El sistema decide si reduce o pausa esas aplicaciones.</p>}
      @else{<p>Este navegador no permite bajar directamente otras apps. El sistema puede reducir o pausar su reproducción.</p>}
     </details>
     <details class="settings">

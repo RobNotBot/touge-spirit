@@ -20,7 +20,7 @@ export class FounderBadge {
     const medal = this.owned() ? null : this.pass.profile()?.inventory.badges.find(b => seasonPin(b.name,b.season) === pin);
     const date = this.earned() ?? medal?.earned_on;
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Conseguida el ' + date.split('-').reverse().join('/');
-    return this.owned() || medal ? 'Conseguida · Fecha no disponible' : pin.level === -1 ? 'Lidera un convoy en una ruta oficial' : pin.level === 0 ? 'Asiste a 10 actividades durante la temporada' : 'Pase de temporada · ' + (pin.level === 20 ? 'Premium' : 'Gratis');
+    return this.owned() || medal ? 'Conseguida · Fecha no disponible' : pin.level < -1 ? 'Insignia exclusiva del equipo' : pin.level === -1 ? 'Lidera un convoy en una ruta oficial' : pin.level === 0 ? 'Asiste a 10 actividades durante la temporada' : 'Pase de temporada · ' + (pin.level === 20 ? 'Premium' : 'Gratis');
   });
 
   private pointer: number | null = null;
